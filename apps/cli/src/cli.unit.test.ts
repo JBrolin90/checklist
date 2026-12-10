@@ -72,6 +72,26 @@ describe('AdminHttpClient', () => {
     });
   });
 
+  it('includes field-level validation details in ApiError messages', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      jsonResponse(
+        {
+          error: 'Validation failed',
+          details: [{ path: ['newPassword'], message: 'Too small: expected string to have >=8 characters' }],
+        },
+        400,
+      ),
+    );
+    const client = new AdminHttpClient({
+      baseUrl: 'http://127.0.0.1:3001',
+      token: null,
+      fetchImpl: fetchMock,
+    });
+    await expect(client.post('/api/v1/auth/activate', {}, false)).rejects.toThrow(
+      'HTTP 400: Validation failed (newPassword: Too small: expected string to have >=8 characters)',
+    );
+  });
+
   it('saves and loads tokens from disk securely', async () => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'checklist-cli-test-'));
     const tokenPath = path.join(tmpDir, 'token.json');
