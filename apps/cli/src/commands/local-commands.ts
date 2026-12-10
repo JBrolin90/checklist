@@ -1,18 +1,45 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Command } from 'commander';
 import { createAuthRepo, createDb, createDbPool, runMigrations } from '@checklist/db';
 import { generateOralOtp, hashOtp } from '@checklist/shared/otp';
 import type { OutputWriter } from './api-commands.js';
 
+function loadRootEnv(): Record<string, string> {
+  const result: Record<string, string> = {};
+  const candidates = [
+    path.resolve(process.cwd(), '.env'),
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '.env'),
+  ];
+  for (const filePath of candidates) {
+    if (!fs.existsSync(filePath)) continue;
+    for (const rawLine of fs.readFileSync(filePath, 'utf8').split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#')) continue;
+      const idx = line.indexOf('=');
+      if (idx <= 0) continue;
+      const k = line.slice(0, idx).trim();
+      const v = line.slice(idx + 1).trim().replace(/^['"]|['"]$/g, '');
+      if (!(k in result)) result[k] = v;
+    }
+    break;
+  }
+  return result;
+}
+
 function requireDatabaseUrl(): string {
-  const url = process.env['DATABASE_URL']?.trim();
+  const fileEnv = loadRootEnv();
+  const url = (process.env['DATABASE_URL'] ?? fileEnv['DATABASE_URL'])?.trim();
   if (!url) {
-    throw new Error('DATABASE_URL environment variable is required for local DB commands.');
+    throw new Error('DATABASE_URL environment variable (or root .env) is required for local DB commands.');
   }
   return url;
 }
 
 function resolveSchema(schemaFlag?: string): string {
-  return (schemaFlag ?? process.env['DATABASE_SCHEMA'] ?? 'public').trim();
+  const fileEnv = loadRootEnv();
+  return (schemaFlag ?? process.env['DATABASE_SCHEMA'] ?? fileEnv['DATABASE_SCHEMA'] ?? 'public').trim();
 }
 
 export function registerLocalCommands(

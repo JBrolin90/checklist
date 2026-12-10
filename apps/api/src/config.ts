@@ -19,6 +19,14 @@ export interface ApiConfig {
   retentionInactivateMonths: number;
   retentionPurgeYears: number;
   enableRetentionTimer: boolean;
+  hemsSql?: {
+    host: string;
+    port: number;
+    database: string;
+    user: string;
+    password: string;
+    trustServerCertificate: boolean;
+  };
 }
 
 function loadDotEnvFile(): Record<string, string> {
@@ -89,6 +97,20 @@ export function loadConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
     retentionInactivateMonths: envInt(fileEnv, 'RETENTION_INACTIVATE_MONTHS', 24),
     retentionPurgeYears: envInt(fileEnv, 'RETENTION_PURGE_YEARS', 2),
     enableRetentionTimer: envStr(fileEnv, 'ENABLE_RETENTION_TIMER', 'false') === 'true',
+    ...(envStr(fileEnv, 'HEMS_SQL_HOST', '') &&
+    envStr(fileEnv, 'HEMS_SQL_USER', '') &&
+    envStr(fileEnv, 'HEMS_SQL_PASSWORD', '')
+      ? {
+          hemsSql: {
+            host: envStr(fileEnv, 'HEMS_SQL_HOST', ''),
+            port: envInt(fileEnv, 'HEMS_SQL_PORT', 1433),
+            database: envStr(fileEnv, 'HEMS_SQL_DATABASE', 'HEMS_Econ'),
+            user: envStr(fileEnv, 'HEMS_SQL_USER', ''),
+            password: envStr(fileEnv, 'HEMS_SQL_PASSWORD', ''),
+            trustServerCertificate: envStr(fileEnv, 'HEMS_SQL_TRUST_CERT', 'true') === 'true',
+          },
+        }
+      : {}),
     ...overrides,
   };
 }

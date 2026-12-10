@@ -92,6 +92,7 @@ describe('checklist-admin CLI commands', () => {
     expect(names).toEqual(
       expect.arrayContaining([
         'health',
+        'activate',
         'login',
         'invite-user',
         'list-users',
@@ -140,10 +141,10 @@ describe('checklist-admin CLI commands', () => {
     ]);
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://checklist.example.com/api/v1/admin/sync/hems');
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://checklist.example.com/api/v1/sync/hems');
     expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ dryRun: true }));
 
-    expect(fetchMock.mock.calls[1]?.[0]).toBe('https://checklist.example.com/api/v1/users/invite');
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('https://checklist.example.com/api/v1/auth/invite');
     expect(fetchMock.mock.calls[1]?.[1]?.body).toBe(
       JSON.stringify({ username: 'maria.lopez', displayName: 'Maria Lopez', role: 'employee' }),
     );

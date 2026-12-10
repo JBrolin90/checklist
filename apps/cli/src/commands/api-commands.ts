@@ -37,6 +37,21 @@ export function registerApiCommands(
     });
 
   program
+    .command('activate <username> <otp> <newPassword>')
+    .description('Activate an invited/bootstrapped account using its oral OTP and save the access token')
+    .option('--tenant-slug <slug>', 'Tenant slug (optional when single-tenant)', 'default')
+    .action(async (username: string, otp: string, newPassword: string, opts: { tenantSlug?: string }) => {
+      const client = getClient();
+      const result = await client.post<AuthTokensResponse>(
+        '/api/v1/auth/activate',
+        { username, otp, newPassword, tenantSlug: opts.tenantSlug },
+        false,
+      );
+      const savedPath = await client.persistToken(result.accessToken, result.refreshToken);
+      out(`Activated and logged in as ${result.user.username} (${result.user.role}). Token saved to ${savedPath}`);
+    });
+
+  program
     .command('login <username> <password>')
     .description('Authenticate against the API and save the access token locally')
     .action(async (username: string, password: string) => {
@@ -71,7 +86,7 @@ export function registerApiCommands(
         if (opts.phone) payload['phone'] = opts.phone;
         if (opts.lang) payload['preferredLanguage'] = opts.lang;
 
-        const result = await getClient().post<InviteUserResponse>('/api/v1/users/invite', payload);
+        const result = await getClient().post<InviteUserResponse>('/api/v1/auth/invite', payload);
         printJson(out, result);
       },
     );
@@ -133,7 +148,7 @@ export function registerApiCommands(
         }
         body['activeWindowDays'] = parsed;
       }
-      const result = await getClient().post<Record<string, unknown>>('/api/v1/admin/sync/hems', body);
+      const result = await getClient().post<Record<string, unknown>>('/api/v1/sync/hems', body);
       printJson(out, result);
     });
 
@@ -142,7 +157,7 @@ export function registerApiCommands(
     .description('Trigger customer inactivity and retention lifecycle job')
     .option('--dry-run', 'Preview retention transitions without mutating data', false)
     .action(async (opts: { dryRun?: boolean }) => {
-      const result = await getClient().post<Record<string, unknown>>('/api/v1/admin/retention/run', {
+      const result = await getClient().post<Record<string, unknown>>('/api/v1/retention/run', {
         dryRun: Boolean(opts.dryRun),
       });
       printJson(out, result);

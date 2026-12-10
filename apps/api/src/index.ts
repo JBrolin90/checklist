@@ -1,25 +1,10 @@
 import { createDb, createDbPool, tenants } from '@checklist/db';
-import { HemsEconSyncProvider, type HemsSqlConfig } from '@checklist/hems-sync';
+import { HemsEconSyncProvider } from '@checklist/hems-sync';
 import { loadConfig } from './config.js';
 import { buildServer } from './server.js';
 import type { MasterDataSyncProvider } from './types.js';
 
 const DAILY_INTERVAL_MS = 24 * 60 * 60 * 1000;
-
-function buildHemsConfigFromEnv(): HemsSqlConfig | null {
-  const host = process.env.HEMS_SQL_HOST;
-  const user = process.env.HEMS_SQL_USER;
-  const password = process.env.HEMS_SQL_PASSWORD;
-  if (!host || !user || !password) return null;
-  return {
-    host,
-    port: Number.parseInt(process.env.HEMS_SQL_PORT ?? '1433', 10) || 1433,
-    database: process.env.HEMS_SQL_DATABASE ?? 'HEMS_Econ',
-    user,
-    password,
-    trustServerCertificate: (process.env.HEMS_SQL_TRUST_CERT ?? 'true') === 'true',
-  };
-}
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -27,10 +12,9 @@ async function main(): Promise<void> {
     connectionString: config.databaseUrl,
     schema: config.databaseSchema,
   });
-  const hemsConfig = buildHemsConfigFromEnv();
   let masterDataSyncProvider: MasterDataSyncProvider | undefined;
-  if (hemsConfig) {
-    const hems = new HemsEconSyncProvider({ db: createDb(pool), hemsConfig });
+  if (config.hemsSql) {
+    const hems = new HemsEconSyncProvider({ db: createDb(pool), hemsConfig: config.hemsSql });
     masterDataSyncProvider = {
       async sync(tenantId, options) {
         const summary = await hems.sync(tenantId, options);
