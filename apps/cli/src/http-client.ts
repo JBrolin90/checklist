@@ -152,11 +152,37 @@ export class AdminHttpClient {
   }
 }
 
+function formatValidationDetails(details: unknown): string {
+  if (!details || typeof details !== 'object') return '';
+  if (Array.isArray(details)) {
+    const parts = details
+      .map((item) => {
+        if (!item || typeof item !== 'object') return '';
+        const rec = item as Record<string, unknown>;
+        const p = Array.isArray(rec['path']) ? rec['path'].join('.') : String(rec['path'] ?? '');
+        const m = typeof rec['message'] === 'string' ? rec['message'] : '';
+        return p && m ? `${p}: ${m}` : m;
+      })
+      .filter(Boolean);
+    return parts.length > 0 ? ` (${parts.join('; ')})` : '';
+  }
+  const rec = details as Record<string, unknown>;
+  const fieldErrors = rec['fieldErrors'];
+  if (fieldErrors && typeof fieldErrors === 'object') {
+    const parts = Object.entries(fieldErrors as Record<string, unknown>)
+      .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`)
+      .filter(Boolean);
+    if (parts.length > 0) return ` (${parts.join('; ')})`;
+  }
+  return '';
+}
+
 function extractErrorMessage(body: unknown, status: number, statusText: string): string {
   if (body && typeof body === 'object') {
     const record = body as Record<string, unknown>;
-    if (typeof record['message'] === 'string') return `HTTP ${status}: ${record['message']}`;
-    if (typeof record['error'] === 'string') return `HTTP ${status}: ${record['error']}`;
+    const detailSuffix = formatValidationDetails(record['details']);
+    if (typeof record['message'] === 'string') return `HTTP ${status}: ${record['message']}${detailSuffix}`;
+    if (typeof record['error'] === 'string') return `HTTP ${status}: ${record['error']}${detailSuffix}`;
   }
   return `HTTP ${status}: ${statusText || 'Request failed'}`;
 }
