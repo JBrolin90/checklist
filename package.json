@@ -11,7 +11,7 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "lint": "eslint \"packages/*/src/**/*.{ts,tsx}\" \"apps/*/src/**/*.{ts,tsx}\" \"apps/mobile/**/*.{ts,tsx}\"",
+    "lint": "eslint --no-error-on-unmatched-pattern \"packages/*/src/**/*.{ts,tsx}\" \"apps/*/src/**/*.{ts,tsx}\" \"apps/mobile/**/*.{ts,tsx}\"",
     "test:unit": "npm run test:unit --workspaces --if-present",
     "test:integration": "npm run test:integration --workspaces --if-present",
     "test": "npm run test:unit && npm run test:integration",
@@ -23,7 +23,9 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.20.0",
+    "@types/mssql": "^12.3.2",
     "@types/node": "^22.13.0",
+    "@types/pg": "^8.23.1",
     "eslint": "^9.20.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",
@@ -32,5 +34,15 @@
   },
   "engines": {
     "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.4.3",
+    "@fastify/multipart": "^10.1.9",
+    "commander": "^15.1.0",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.8",
+    "mssql": "^12.8.4",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
   }
 }

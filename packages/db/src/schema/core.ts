@@ -1,0 +1,165 @@
+import {
+  boolean,
+  index,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+export type UserRole = 'employee' | 'customer' | 'ops_lead' | 'sys_admin';
+export type CustomerStatus = 'active' | 'inactivity_warned' | 'inactive' | 'purged';
+
+export const tenants = pgTable('tenants', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  defaultLanguage: text('default_language').notNull().default('en'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const customers = pgTable(
+  'customers',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    status: text('status').$type<CustomerStatus>().notNull().default('active'),
+    defaultRequiresSignoff: boolean('default_requires_signoff').notNull().default(false),
+    lastSessionAt: timestamp('last_session_at', { withTimezone: true }),
+    inactivityWarnedAt: timestamp('inactivity_warned_at', { withTimezone: true }),
+    inactivatedAt: timestamp('inactivated_at', { withTimezone: true }),
+    purgeAfterAt: timestamp('purge_after_at', { withTimezone: true }),
+    externalSource: text('external_source'),
+    externalId: text('external_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_customers_tenant_status').on(t.tenantId, t.status),
+    uniqueIndex('uq_customers_tenant_external').on(t.tenantId, t.externalSource, t.externalId),
+  ],
+);
+
+export const sites = pgTable(
+  'sites',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id')
+      .notNull()
+      .references(() => customers.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    address: text('address').notNull().default(''),
+    requiresSignoffOverride: boolean('requires_signoff_override'),
+    isActive: boolean('is_active').notNull().default(true),
+    externalSource: text('external_source'),
+    externalId: text('external_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_sites_tenant_customer').on(t.tenantId, t.customerId),
+    uniqueIndex('uq_sites_tenant_external').on(t.tenantId, t.externalSource, t.externalId),
+  ],
+);
+
+export const users = pgTable(
+  'users',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    username: text('username').notNull(),
+    displayName: text('display_name').notNull(),
+    role: text('role').$type<UserRole>().notNull(),
+    email: text('email'),
+    phone: text('phone'),
+    preferredLanguage: text('preferred_language'),
+    passwordHash: text('password_hash'),
+    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'set null' }),
+    isActive: boolean('is_active').notNull().default(true),
+    activatedAt: timestamp('activated_at', { withTimezone: true }),
+    externalSource: text('external_source'),
+    externalId: text('external_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('uq_users_tenant_username').on(t.tenantId, t.username),
+    uniqueIndex('uq_users_tenant_external').on(t.tenantId, t.externalSource, t.externalId),
+    index('idx_users_tenant_role').on(t.tenantId, t.role),
+  ],
+);
+
+export const userActivationOtps = pgTable(
+  'user_activation_otps',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    otpHash: text('otp_hash').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('idx_user_otps_tenant_user').on(t.tenantId, t.userId)],
+);
+
+export const userSessions = pgTable(
+  'user_sessions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    refreshTokenHash: text('refresh_token_hash').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    userAgent: text('user_agent'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_user_sessions_tenant_user').on(t.tenantId, t.userId),
+    index('idx_user_sessions_token_hash').on(t.refreshTokenHash),
+  ],
+);
+
+export const jobTypes = pgTable(
+  'job_types',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    description: text('description'),
+    isActive: boolean('is_active').notNull().default(true),
+    externalSource: text('external_source'),
+    externalId: text('external_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('uq_job_types_tenant_code').on(t.tenantId, t.code),
+    uniqueIndex('uq_job_types_tenant_external').on(t.tenantId, t.externalSource, t.externalId),
+  ],
+);

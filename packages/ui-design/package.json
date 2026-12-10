@@ -1,0 +1,43 @@
+{
+  "name": "@checklist/ui-design",
+  "version": "0.1.0",
+  "description": "Isolated cross-platform design system tokens and themes for Checklist Management System (Web & Native Mobile)",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./tokens/colors": {
+      "types": "./dist/tokens/colors.d.ts",
+      "import": "./dist/tokens/colors.js"
+    },
+    "./tokens/typography": {
+      "types": "./dist/tokens/typography.d.ts",
+      "import": "./dist/tokens/typography.js"
+    },
+    "./tokens/layout": {
+      "types": "./dist/tokens/layout.d.ts",
+      "import": "./dist/tokens/layout.js"
+    },
+    "./web": {
+      "types": "./dist/web/css-vars.d.ts",
+      "import": "./dist/web/css-vars.js"
+    },
+    "./mobile": {
+      "types": "./dist/mobile/native-theme.d.ts",
+      "import": "./dist/mobile/native-theme.js"
+    },
+    "./status": {
+      "types": "./dist/status.d.ts",
+      "import": "./dist/status.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:unit": "vitest run"
+  }
+}
