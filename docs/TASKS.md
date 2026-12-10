@@ -1,0 +1,147 @@
+# Implementation Plan & AI Agent Task Breakdown — Checklist Management System (V1)
+
+> **Status:** Ready for Phase 0 Kickoff  
+> **Delivery Model:** AI Agent Team orchestrated by Product Owner / Human Lead  
+> **Git Strategy (V1):** `main` + short-lived feature branches (`feat/<scope>-<name>`, `fix/<scope>-<name>`), Conventional Commits, automated quality gates before merge
+
+---
+
+## 1. AI Agent Development Roles & Ownership
+
+To enforce **SRP**, **DRY**, and clean boundaries, work is divided across specialized AI agent roles with clear directory ownership:
+
+| Role | Owned Directories / Artifacts | Core Responsibilities |
+|---|---|---|
+| **Principal Architect** | `docs/*`, `packages/shared`, ADRs, PR architecture reviews | Owns API/DTO contracts, dependency graph enforcement (zero cycles), DB bounded contexts, and cross-module design decisions |
+| **UI Designer** | `packages/ui-design` | Owns visual tokens (colors, spacing, typography), semantic states, responsive web & native mobile layout specifications, and isolated component style refinement—decoupled from business logic so UI can evolve independently |
+| **Backend / Platform Engineer** | `packages/db`, `packages/llm`, `packages/storage`, `packages/time-tracking`, `packages/hems-sync`, `apps/api` | Implements extractable libraries, Drizzle migrations, fail-closed auth/RBAC, Fastify route modules, SSE peer hub, translation pipeline, and retention jobs |
+| **Web Engineer** | `apps/web` | Implements React + Vite SPA views for Employee, Customer, Operation Lead, and Sys Admin using `packages/ui-design` and `packages/shared` |
+| **Mobile Engineer** | `apps/mobile` | Implements unified Expo SDK 58 Android & iOS app (native navigation, Keychain/Keystore auth, SSE peer sync, sandboxed JPEG capture & 2-day synced purge) consuming `packages/ui-design` |
+| **CLI & Ops Engineer** | `apps/cli`, `deploy/systemd/*` | Implements `checklist-admin` CLI, native Linux `systemd` units, Caddyfile TLS config, DDNS integration, and local PostgreSQL test-schema setup |
+| **QA & Security Reviewer** | `**/*.test.ts`, security & integration suites | Verifies unit tests per module/submodule, PostgreSQL test-schema integration tests, fail-closed auth/RBAC, tenant isolation, and `en`/`sv`/`es` i18n completeness |
+
+---
+
+## 2. Quality Gates (Mandatory Before Merging Any Feature Branch)
+
+1. **Static Safety & File Size:** `pnpm typecheck` and `pnpm lint` pass across all workspaces with zero errors, including the **~200-line target / strict < 300-line maximum** per source code file (`max-lines`).
+2. **Module Isolation:** No circular imports; `packages/*` never imports from `apps/*`; routes never import raw `pg.Pool` directly.
+3. **Unit Tests:** Every extractable package and API submodule has passing unit tests (`pnpm test:unit`).
+4. **Database Integration Tests:** Passing tests against the isolated PostgreSQL **test schema** (`checklist_test`) on the dev PostgreSQL server (`pnpm test:integration`).
+5. **Security Check:** Every new endpoint explicitly declares auth + role + tenant/resource guards; negative `401`/`403` tests are mandatory.
+6. **UI Separation Check:** UI components consume design tokens/primitives from `packages/ui-design` rather than scattering hardcoded colors/spacing.
+
+---
+
+## 3. Phased Delivery & Parallel Workstream Graph
+
+```mermaid
+flowchart LR
+    P0["Phase 0: Monorepo Bootstrap & Tooling"]
+    P1["Phase 1: Extractable Core Packages (shared, db, llm, storage, time, ui-design)"]
+    P2["Phase 2: Backend API, Fail-Closed Auth & SSE Peer Hub"]
+    P3A["Phase 3A: Web SPA (All 4 Roles)"]
+    P3B["Phase 3B: Unified Mobile App (Expo iOS/Android)"]
+    P3C["Phase 3C: Sys Admin CLI & HEMS_Econ Sync"]
+    P4["Phase 4: Retention Engine, i18n Pipeline & E2E Hardening"]
+    P5["Phase 5: Native Linux systemd & Caddy Deployment"]
+
+    P0 --> P1
+    P1 --> P2
+    P2 --> P3A
+    P2 --> P3B
+    P2 --> P3C
+    P1 -. UI Designer parallel track .-> P3A
+    P1 -. UI Designer parallel track .-> P3B
+    P3A --> P4
+    P3B --> P4
+    P3C --> P4
+    P4 --> P5
+```
+
+---
+
+## 4. Detailed Task Breakdown
+
+### Phase 0 — Monorepo Bootstrap & Developer Environment
+| ID | Task | Owner | Target | Verification / Done Criteria |
+|---|---|---|---|---|
+| **T0.1** | Configure `pnpm` workspace, root `tsconfig.base.json`, ESLint/Prettier, Vitest runner, and workspace scripts (`build`, `typecheck`, `lint`, `test:unit`, `test:integration`) | Principal Architect | Repo root | `pnpm -r build` and `pnpm -r typecheck` pass cleanly |
+| **T0.2** | Configure dev environment templates (`.env.example`) & PostgreSQL test-schema bootstrap helper (`checklist_test`) targeting dev PostgreSQL (`192.168.2.9`) | CLI & Ops Engineer | `packages/db`, root | Test schema resets cleanly and passes connectivity smoke test |
+| **T0.3** | Commit initial repo hygiene (`.gitignore`, `Prompt1.md`, `docs/*`) on `main` | CLI & Ops Engineer | Git repo | Clean `git status` and conventional commit history |
+
+---
+
+### Phase 1 — Extractable Core Packages (Independent Libraries)
+| ID | Task | Owner | Target | Verification / Done Criteria |
+|---|---|---|---|---|
+| **T1.1** | Build `packages/shared`: domain types, Zod API schemas, `en`/`sv`/`es` static UI i18n scaffold, pure JIT resolver (`base + add/subtract` with optional cadence hook), OTP alphabet utilities | Principal Architect | `packages/shared` | 100% unit test coverage on JIT resolver, schemas, and OTP helpers |
+| **T1.2** | Build `packages/db`: Drizzle schema (Core Master Data + Checklist Domain + Translation Cache + Sync Runs), SQL migrations, tenant-scoped repository interfaces | Backend Engineer | `packages/db` | Migrations apply idempotently to `checklist_test`; repo integration tests pass |
+| **T1.3** | Build `packages/llm`: `TranslationProvider` port + `OpenAiCompatibleTranslationProvider` (batched JSON translation, Qwen4 `enable_thinking: false`, `<think>` stripping, timeout/graceful degradation) + `NoopTranslationProvider` | Backend Engineer | `packages/llm` | Unit tests with mocked HTTP (success, timeout, `<think>` tags) + optional live smoke test against `192.168.2.5:9931` |
+| **T1.4** | Build `packages/storage`: `StorageProvider` port + `LocalDiskStorageProvider` (tenant/date partitioning, SHA-256 verification, stream read, retention delete) | Backend Engineer | `packages/storage` | Unit tests using temp directory verifying put/get/delete & path-traversal protection |
+| **T1.5** | Build `packages/time-tracking`: `TimeTrackingProvider` port + `ClockEventMetadata` (GPS-ready optional location payload) + V1 PostgreSQL-backed Start/Stop adapter | Backend Engineer | `packages/time-tracking` | Unit + DB integration tests for start/stop transitions and metadata persistence |
+| **T1.6** | Build `packages/ui-design`: isolated design tokens (colors, typography, spacing, radii, semantic statuses), layout blueprints, and platform-adaptive design specs for Web & Native Mobile | UI Designer | `packages/ui-design` | Storybook/preview or snapshot tests; zero dependency on `apps/*` or network logic |
+
+---
+
+### Phase 2 — Backend API (`apps/api`), Fail-Closed Security & Real-Time Peer Hub
+| ID | Task | Owner | Target | Verification / Done Criteria |
+|---|---|---|---|---|
+| **T2.1** | Fastify composition root + Zod/OpenAPI 3.1 auto-docs + `pino` redacted logging + `/health` and `/ready` endpoints | Backend Engineer | `apps/api` | OpenAPI JSON served; `/ready` checks PG + storage |
+| **T2.2** | Fail-closed Auth & RBAC module: `invite` (oral 8-char OTP), `activate` (`username + otp -> password + tokens`), `login`, `refresh`, `logout`, `me`, global `requireAuth`, `requireRole`, resource ownership guards | Backend Engineer | `apps/api/src/modules/auth` | Integration tests confirm **every** protected route rejects unauthenticated/wrong-role/wrong-tenant calls with `401`/`403` |
+| **T2.3** | Master Data & Template modules: CRUD for Customers, Sites (1:N), Job Types, Job-Type Templates (per-item `source_language`), and Site Add/Subtract Overrides | Backend Engineer | `apps/api/src/modules/master-data`, `templates` | Integration tests verify multi-site overrides & tenant isolation |
+| **T2.4** | Jobs, JIT Session Generation & Translation Orchestration: schedule/assign jobs (1..N crew), `GET /api/v1/my-jobs/today` (daily pre-generation + PG cache + batched LLM call + graceful fallback) | Backend Engineer | `apps/api/src/modules/jobs`, `translations` | Integration tests verify immutable snapshots, mixed-language items (`sv`/`es`), cache reuse, and degraded fallback |
+| **T2.5** | Execution, SSE Peer Sync, Notes, Immutable Photos & Sign-Off: item toggle + `job_item_events` audit, SSE stream (`/api/v1/jobs/:id/events`), append-only notes + async LLM translation, multipart JPEG upload (no employee delete), Start/Stop time entries, optional customer sign-off | Backend Engineer | `apps/api/src/modules/jobs`, `realtime`, `media` | Integration tests verify SSE broadcast to peers, photo immutability, note translation, and sign-off gating |
+
+---
+
+### Phase 3 — Clients & External Sync (Parallel Workstreams)
+
+#### Phase 3A — Unified Web SPA (`apps/web`)
+| ID | Task | Owner | Target | Verification / Done Criteria |
+|---|---|---|---|---|
+| **T3A.1** | Web shell: React + Vite, typed API client, auth flow (oral OTP activation + login), language switcher (`en`/`sv`/`es`), consuming `packages/ui-design` | Web Engineer + UI Designer | `apps/web` | Builds cleanly; i18n switches live; strict role routing |
+| **T3A.2** | Operation Lead Web views: Customer/Site management, Template & Site-Override editor (with per-item language tag), Job dispatch & multi-employee crew assignment, live monitor (15–30s refresh + manual refresh + visible timestamp), Inactivity Warning inbox, HEMS Sync trigger | Web Engineer | `apps/web` | All O-L workflows verified end-to-end against local API |
+| **T3A.3** | Customer Web view: Live job tracker (15–30s auto-refresh + manual refresh + visible timestamp), translated notes with "Show original" toggle, exception photo viewer, conditional Sign-Off button (visible only when enabled) | Web Engineer | `apps/web` | Verified that sign-off button is hidden when disabled and functional when enabled |
+| **T3A.4** | Employee & Sys Admin Web views: Employee daily checklist execution on web; Sys Admin health/config/user/retention/sync overview | Web Engineer | `apps/web` | Role-scoped views verified against `403` guard boundaries |
+
+#### Phase 3B — Unified Mobile App (`apps/mobile` — Expo SDK 58, Android & iOS)
+| ID | Task | Owner | Target | Verification / Done Criteria |
+|---|---|---|---|---|
+| **T3B.1** | Expo SDK 58 monorepo setup (Metro hoisting, `react-native-safe-area-context`, native stack/tab navigation), `expo-secure-store` auth, `expo-localization` default language, consuming `packages/ui-design` | Mobile Engineer + UI Designer | `apps/mobile` | Clean Android & iOS native look/feel; zero status-bar overlap on edge-to-edge Android |
+| **T3B.2** | Employee Mobile flow: Daily shift pre-fetch (multiple jobs/day), Start/Stop time tracking, real-time SSE peer updates, complete/uncomplete checkboxes, append-only notes | Mobile Engineer | `apps/mobile` | Live two-device (or device + web) test confirms instant peer checkbox sync |
+| **T3B.3** | Sandboxed BYOD Exception Photo manager: `expo-camera` + `expo-image-manipulator` JPEG compression → cellular upload → private app dir storage (never personal gallery) + automatic 2-day purge of **server-confirmed synced** files only (with pending-upload warning) | Mobile Engineer | `apps/mobile` | Unit tests for purge logic (never deletes unsynced); device verification confirms gallery untouched |
+| **T3B.4** | Customer & Operation Lead Mobile views: Customer live tracking (15–30s refresh + timestamp + conditional sign-off on customer's device); O-L quick status, crew overview, and OTP invite helper | Mobile Engineer | `apps/mobile` | Verified role-adaptive navigation for Employee, Customer, and O-L in single app |
+
+#### Phase 3C — Sys Admin CLI (`apps/cli`) & `HEMS_Econ` Sync (`packages/hems-sync`)
+| ID | Task | Owner | Target | Verification / Done Criteria |
+|---|---|---|---|---|
+| **T3C.1** | Build `packages/hems-sync`: read-only SQL Server `HEMS_Econ` provider syncing `dbo.Jobs`, `dbo.Customers` (+ default `sites`), and `dbo.Employees` (strictly excluding `PersonalNumber`, payroll, bank, pricing; `--dry-run` + `sync_runs` audit) | Backend Engineer | `packages/hems-sync` | Unit tests for field mapping/exclusion + idempotent live dry-run/run verification against dev SQL Server |
+| **T3C.2** | Build `apps/cli` (`checklist-admin`): authenticated Admin API commands (`health`, `login`, `invite-user`, `list-users`, `deactivate-user`, `list-customers`, `list-job-types`, `sync-hems`, `run-retention`) + local `bootstrap-admin` and `migrate` | CLI & Ops Engineer | `apps/cli` | CLI command tests + verified help output & live API execution |
+
+---
+
+### Phase 4 — Retention Engine, LLM Static i18n & Security/QA Hardening
+| ID | Task | Owner | Target | Verification / Done Criteria |
+|---|---|---|---|---|
+| **T4.1** | Customer Retention Scheduler: daily job detecting 23-month inactivity (creates O-L warning notification), 24-month auto-inactivation, and +2-year post-inactivation purge (DB + `StorageProvider.delete` for expired photos) | Backend Engineer | `apps/api/src/modules/retention` | Time-mocked integration tests (`Clock` port) verify exact 23m / 24m / +2y transitions |
+| **T4.2** | LLM-assisted Static UI Translation script: translates English UI bundle (`en`) → `sv` & `es` via `packages/llm` with key-completeness validation | Backend Engineer + QA | `packages/shared/scripts` | Automated check guarantees zero missing UI keys across `en`, `sv`, `es` |
+| **T4.3** | Full Security & Multi-Tenant Audit: cross-tenant leakage tests, employee/customer IDOR attempts, SSE auth tests, photo non-deletability checks, and graceful LLM outage testing | QA & Security Reviewer | Cross-repo | Full `pnpm test:unit` + `pnpm test:integration` green; zero high/medium security findings |
+
+---
+
+### Phase 5 — Native Linux (`systemd`) & Caddy Production Readiness
+| ID | Task | Owner | Target | Verification / Done Criteria |
+|---|---|---|---|---|
+| **T5.1** | Author native Linux `systemd` unit files (`checklist-api.service`, `ddns-updater.timer`), production `Caddyfile` (auto Let's Encrypt TLS + static `apps/web/dist` + SSE flush config), and operational runbook | CLI & Ops Engineer | `deploy/systemd/*` | Verified local service startup, clean reload/restart, and HTTPS/SSE proxying |
+| **T5.2** | End-to-End Dry Run on Fedora Dev Server + Android/iOS Device Testing: oral OTP onboarding → HEMS sync → site override → multi-employee live check-off + JPEG photo + translated note → customer sign-off | QA + Product Owner | Full stack | All V1 acceptance criteria signed off for Release 1.0 |
+
+---
+
+## 5. Deferred Post-1.0 Backlog (Tracked Cleanly)
+- **Automated `rclone` encrypted cloud backups** (nightly `pg_dump` + photo directory sync + restore test).
+- **Rolling cadence checklist rules** (`cadence_interval`, `cadence_offset` + O-L JIT preview).
+- **GPS-enhanced `TimeTrackingProvider` adapter** (check-in coordinates / geofencing).
+- **Offline-first mobile execution** (local SQLite mutation queue + conflict merge).
+- **RTL layout support** and additional languages beyond `en`/`sv`/`es`.
+- **Unified PostgreSQL ERP modules** (Scheduling, Invoicing, Salary) retiring MS Access / `HEMS_Econ`.
