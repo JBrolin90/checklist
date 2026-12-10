@@ -1,0 +1,22 @@
+[Unit]
+Description=Dynu Dynamic DNS IP Updater
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=checklist
+Group=checklist
+# /etc/checklist/ddns.env should define:
+#   DYNU_HOSTNAME=checklist.ddnsfree.com
+#   DYNU_USERNAME=your-dynu-username
+#   DYNU_PASSWORD_MD5=md5-hash-of-dynu-ip-update-password
+EnvironmentFile=/etc/checklist/ddns.env
+ExecStart=/usr/bin/curl --fail --silent --show-error --max-time 15 "https://api.dynu.com/nic/update?hostname=${DYNU_HOSTNAME}&username=${DYNU_USERNAME}&password=${DYNU_PASSWORD_MD5}"
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ddns-updater

@@ -1,0 +1,89 @@
+import type { Pool } from 'pg';
+import type {
+  AuthRepo,
+  ChecklistDb,
+  ExecutionRepo,
+  JobRepo,
+  MasterDataRepo,
+  RetentionRepo,
+  SyncRepo,
+  TemplateRepo,
+  TranslationRepo,
+} from '@checklist/db';
+import type { TranslationProvider } from '@checklist/llm';
+import type { StorageProvider } from '@checklist/storage';
+import type { SupportedLocale, UserRole } from '@checklist/shared';
+import type { TimeTrackingProvider } from '@checklist/time-tracking';
+import type { ApiConfig } from './config.js';
+import type { TokenService } from './modules/auth/tokens.js';
+import type { SseHub } from './modules/realtime/sse-hub.js';
+import type { TranslationOrchestrator } from './modules/translations/service.js';
+import type { JobService } from './modules/jobs/service.js';
+import type { RetentionService } from './modules/retention/service.js';
+
+export interface Clock {
+  now(): Date;
+}
+
+export const systemClock: Clock = {
+  now: () => new Date(),
+};
+
+export interface MasterDataSyncOptions {
+  dryRun: boolean;
+  activeWindowDays?: number;
+}
+
+export interface MasterDataSyncResult {
+  runId?: string;
+  dryRun: boolean;
+  summary: Record<string, unknown>;
+}
+
+export interface MasterDataSyncProvider {
+  sync(tenantId: string, options: MasterDataSyncOptions): Promise<MasterDataSyncResult>;
+}
+
+export interface AuthUser {
+  userId: string;
+  tenantId: string;
+  username: string;
+  displayName: string;
+  role: UserRole;
+  customerId: string | null;
+  preferredLanguage: SupportedLocale | null;
+}
+
+export interface ApiRepos {
+  auth: AuthRepo;
+  master: MasterDataRepo;
+  template: TemplateRepo;
+  job: JobRepo;
+  execution: ExecutionRepo;
+  translation: TranslationRepo;
+  retention: RetentionRepo;
+  sync: SyncRepo;
+}
+
+export interface ApiContext {
+  config: ApiConfig;
+  pool: Pool;
+  db: ChecklistDb;
+  repos: ApiRepos;
+  clock: Clock;
+  tokens: TokenService;
+  sseHub: SseHub;
+  storageProvider: StorageProvider;
+  translationProvider: TranslationProvider;
+  translationOrchestrator: TranslationOrchestrator;
+  timeTrackingProvider: TimeTrackingProvider;
+  jobService: JobService;
+  retentionService: RetentionService;
+  masterDataSyncProvider?: MasterDataSyncProvider;
+}
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    authUser?: AuthUser;
+  }
+}

@@ -1,0 +1,30 @@
+# Checklist Management System V2 — Production Caddyfile
+# Copy to /etc/caddy/Caddyfile and replace checklist.example.com with your Dynu DDNS domain.
+# Caddy automatically provisions and renews Let's Encrypt TLS certificates on :443.
+
+checklist.example.com {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Fastify API + SSE real-time peer sync (flush_interval -1 disables buffering for SSE!)
+	@backend path /api/* /health /ready
+	handle @backend {
+		reverse_proxy 127.0.0.1:3001 {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	# Static Unified Web SPA (React + Vite)
+	handle {
+		root * /opt/checklist/apps/web/dist
+		try_files {path} /index.html
+		file_server
+	}
+}

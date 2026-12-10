@@ -1,0 +1,12 @@
+[Unit]
+Description=Refresh Dynu DDNS A-record every 5 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+RandomizedDelaySec=15s
+Persistent=true
+Unit=ddns-updater.service
+
+[Install]
+WantedBy=timers.target

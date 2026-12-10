@@ -1,0 +1,37 @@
+[Unit]
+Description=Checklist Management System V2 API Server
+Documentation=file:///opt/checklist/deploy/README.md
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=checklist
+Group=checklist
+WorkingDirectory=/opt/checklist
+EnvironmentFile=/etc/checklist/api.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node /opt/checklist/apps/api/dist/index.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+
+# Filesystem & privilege hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/lib/checklist/uploads
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=checklist-api
+
+[Install]
+WantedBy=multi-user.target

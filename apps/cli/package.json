@@ -1,0 +1,20 @@
+{
+  "name": "@checklist/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "checklist-admin": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "tsx src/index.ts",
+    "test:unit": "vitest run src/*.unit.test.ts"
+  },
+  "dependencies": {
+    "@checklist/db": "*",
+    "@checklist/shared": "*",
+    "commander": "^15.1.0"
+  }
+}
