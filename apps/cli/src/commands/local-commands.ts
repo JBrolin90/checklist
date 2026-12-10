@@ -1,6 +1,6 @@
 import type { Command } from 'commander';
 import { createAuthRepo, createDb, createDbPool, runMigrations } from '@checklist/db';
-import { generateOralOtp, hashOtp } from '@checklist/shared';
+import { generateOralOtp, hashOtp } from '@checklist/shared/otp';
 import type { OutputWriter } from './api-commands.js';
 
 function requireDatabaseUrl(): string {

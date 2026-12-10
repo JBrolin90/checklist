@@ -87,7 +87,7 @@ export function PhotoCaptureModal({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#0F172A' },
+  root: { flex: 1, backgroundColor: colors.text.primary },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -102,8 +102,8 @@ const styles = StyleSheet.create({
   permissionText: { color: colors.text.inverse, textAlign: 'center', fontSize: typography.scale.md.fontSize },
   cameraContainer: { flex: 1 },
   camera: { flex: 1 },
-  footer: { padding: spacing[4], gap: spacing[2], backgroundColor: 'rgba(15, 23, 42, 0.85)' },
-  hint: { color: '#CBD5E1', fontSize: typography.scale.xs.fontSize, textAlign: 'center' },
+  footer: { padding: spacing[4], gap: spacing[2], backgroundColor: colors.surface.overlay },
+  hint: { color: colors.border.default, fontSize: typography.scale.xs.fontSize, textAlign: 'center' },
   captureBtn: {
     backgroundColor: colors.accent.primary,
     borderRadius: radii.md,

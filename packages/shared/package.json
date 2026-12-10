@@ -8,6 +8,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./otp": {
+      "types": "./dist/otp.d.ts",
+      "default": "./dist/otp.js"
     }
   },
   "scripts": {

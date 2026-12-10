@@ -3,15 +3,13 @@ import type { FastifyInstance } from 'fastify';
 import { users } from '@checklist/db';
 import {
   activateAccountRequestSchema,
-  generateOralOtp,
-  hashOtp,
   inviteUserRequestSchema,
   loginRequestSchema,
   logoutRequestSchema,
   refreshTokenRequestSchema,
-  verifyOtp,
   type SupportedLocale,
 } from '@checklist/shared';
+import { generateOralOtp, hashOtp, verifyOtp } from '@checklist/shared/otp';
 import type { ApiContext } from '../../types.js';
 import { badRequest, forbidden, notFound, parseOrThrow, unauthorized } from '../../http-errors.js';
 import { hashPassword, verifyPassword } from './password.js';
