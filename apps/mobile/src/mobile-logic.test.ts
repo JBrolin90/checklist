@@ -1,0 +1,109 @@
+import { describe, expect, it, vi } from 'vitest';
+import { MobileApiClient } from './services/api-client';
+import { parseSseChunk } from './services/sse-client';
+import { resolveRoleScreen } from './services/types';
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+describe('MobileApiClient auth, lang propagation, and auto-refresh', () => {
+  it('attaches Bearer Authorization header and propagates ?lang= on job queries', async () => {
+    const calls: Array<{ url: string; headers: RequestInit['headers'] }> = [];
+    const mockFetch: typeof fetch = vi.fn(async (input, init) => {
+      calls.push({ url: String(input), headers: init?.headers });
+      return jsonResponse({
+        viewerLanguage: 'sv',
+        serverTimestamp: '2026-06-05T10:00:00.000Z',
+        jobs: [],
+      });
+    });
+
+    const api = new MobileApiClient({ baseUrl: 'https://api.example.com/', fetchImpl: mockFetch });
+    api.setTokens('access-123', 'refresh-456');
+    api.setLocale('sv');
+
+    await api.getMyJobsToday('2026-06-05');
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe('https://api.example.com/api/v1/my-jobs/today?date=2026-06-05&lang=sv');
+    const hdrs = calls[0]?.headers as Record<string, string>;
+    expect(hdrs.Authorization).toBe('Bearer access-123');
+    expect(hdrs['Accept-Language']).toBe('sv');
+  });
+
+  it('auto-refreshes tokens on 401 and retries the original request once', async () => {
+    const updatedTokens: Array<{ accessToken: string; refreshToken: string }> = [];
+    let attempt = 0;
+
+    const mockFetch: typeof fetch = vi.fn(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/auth/refresh')) {
+        return jsonResponse({
+          accessToken: 'new-access',
+          refreshToken: 'new-refresh',
+          expiresInSeconds: 900,
+          user: {
+            id: 'u1',
+            tenantId: 't1',
+            username: 'anna',
+            displayName: 'Anna',
+            role: 'employee',
+            customerId: null,
+            preferredLanguage: 'sv',
+            isActive: true,
+          },
+        });
+      }
+
+      attempt += 1;
+      const hdrs = init?.headers as Record<string, string>;
+      if (attempt === 1) {
+        expect(hdrs.Authorization).toBe('Bearer expired-access');
+        return jsonResponse({ message: 'Expired' }, 401);
+      }
+
+      expect(hdrs.Authorization).toBe('Bearer new-access');
+      return jsonResponse({ serverTimestamp: '2026-06-05T10:00:00.000Z', jobs: [] });
+    });
+
+    const api = new MobileApiClient({
+      baseUrl: 'https://api.example.com',
+      fetchImpl: mockFetch,
+      onTokensUpdated: (tokens) => {
+        updatedTokens.push(tokens);
+      },
+    });
+    api.setTokens('expired-access', 'valid-refresh-token-123456');
+
+    const res = await api.listJobs();
+    expect(res.jobs).toEqual([]);
+    expect(attempt).toBe(2);
+    expect(updatedTokens).toEqual([{ accessToken: 'new-access', refreshToken: 'new-refresh' }]);
+  });
+});
+
+describe('Role screen selector & SSE parser', () => {
+  it('maps each user role to the proper role-adaptive mobile workspace', () => {
+    expect(resolveRoleScreen('employee')).toBe('employee');
+    expect(resolveRoleScreen('customer')).toBe('customer');
+    expect(resolveRoleScreen('ops_lead')).toBe('ops_lead');
+    expect(resolveRoleScreen('sys_admin')).toBe('ops_lead');
+  });
+
+  it('parses complete SSE event blocks and retains partial trailing frames', () => {
+    const chunk =
+      'event: heartbeat\ndata: {"type":"heartbeat","serverTimestamp":"2026-06-05T10:00:00Z"}\n\n' +
+      'event: job_status_changed\ndata: {"type":"job_status_changed","jobId":"j1","status":"in_progress","occurredAt":"2026-06-05T10:01:00Z"}\n\n' +
+      'data: {"type":"partial';
+
+    const { events, remainder } = parseSseChunk(chunk);
+    expect(events).toHaveLength(2);
+    expect(events[0]?.type).toBe('heartbeat');
+    expect(events[1]?.type).toBe('job_status_changed');
+    expect(remainder).toBe('data: {"type":"partial');
+  });
+});

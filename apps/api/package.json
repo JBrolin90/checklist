@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@checklist/db": "*",
+    "@checklist/hems-sync": "*",
     "@checklist/llm": "*",
     "@checklist/shared": "*",
     "@checklist/storage": "*",
