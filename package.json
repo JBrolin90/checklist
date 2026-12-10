@@ -9,7 +9,7 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build --workspace=@checklist/shared && npm run build --workspace=@checklist/db && npm run build --workspace=@checklist/cli && npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint --no-error-on-unmatched-pattern \"packages/*/src/**/*.{ts,tsx}\" \"apps/*/src/**/*.{ts,tsx}\" \"apps/mobile/**/*.{ts,tsx}\"",
     "test:unit": "npm run test:unit --workspaces --if-present",

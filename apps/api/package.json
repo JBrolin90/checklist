@@ -9,7 +9,7 @@
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
     "test:unit": "vitest run src/*.unit.test.ts",
-    "test:integration": "vitest run src/*.integration.test.ts"
+    "test:integration": "vitest run --no-file-parallelism src/*.integration.test.ts"
   },
   "dependencies": {
     "@checklist/db": "*",
@@ -24,5 +24,8 @@
     "fastify": "^5.12.8",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@checklist/cli": "*"
   }
 }
