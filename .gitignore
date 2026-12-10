@@ -3,6 +3,21 @@
 .env.*
 !.env.example
 
+# Dependencies & build outputs
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Mobile / Expo
+.expo/
+apps/mobile/.expo/
+
+# Runtime uploads & logs
+uploads/
+*.log
+
 # OS & editor files
 .DS_Store
 Thumbs.db
