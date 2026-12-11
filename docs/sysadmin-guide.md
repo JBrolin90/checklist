@@ -1,0 +1,282 @@
+# Sys Admin Guide — Checklist Management System (V1)
+
+> **Audience:** System Administrators & Technical Operators  
+> **CLI Binary:** `checklist-admin` (invoked in development via `npm run cli -- <command>`)  
+> **Related Docs:** [PRD.md](PRD.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [deploy/README.md](../deploy/README.md)
+
+---
+
+## Chapter 1: Initial Setup & Configuration
+
+This chapter walks through standing up a new Checklist Management System instance from scratch—configuring the PostgreSQL database and LLM translation target, initializing the schema, bootstrapping the first Sys Admin account, synchronizing master data from `HEMS_Econ`, inviting employees, and importing checklist templates.
+
+### 1.1 Initial Setup Workflow
+
+```mermaid
+flowchart TD
+    Env["1. Configure DB & LLM (.env via config db / config llm)"]
+    Mig["2. Apply PostgreSQL Migrations (migrate)"]
+    Boot["3. Bootstrap Tenant & Sys Admin (bootstrap-admin -> Oral OTP)"]
+    Srv["4. Start API Server & Verify (dev:api or systemd -> health)"]
+    Act["5. Activate Sys Admin Account (activate -> Saves Admin JWT)"]
+    Sync["6. Pull Master Data from HEMS_Econ (sync-hems --dry-run -> sync-hems)"]
+    Imp["7. Import Checklist Templates (import-template JSON / PDF / Excel)"]
+    Emp["8. Onboard Operations Lead & Employees (invite-user / invite-employee)"]
+
+    Env --> Mig --> Boot --> Srv --> Act --> Sync --> Imp --> Emp
+```
+
+---
+
+### 1.2 Environment & CLI Configuration Basics
+
+The server (`apps/api`) and local CLI commands (`migrate`, `bootstrap-admin`, `config db`, `config llm`, `import-template`) read runtime configuration from the repository root `.env` file (mode `0600`, never committed to Git). See [.env.example](../.env.example) for the complete reference.
+
+| Environment Variable | Default | Purpose |
+|---|---|---|
+| `CHECKLIST_API_URL` | `http://127.0.0.1:3001` | Base URL used by remote CLI commands |
+| `CHECKLIST_ADMIN_TOKEN` | *(reads `~/.config/checklist-admin/token.json`)* | Optional Bearer JWT override for scripted/CI usage |
+| `DATABASE_URL` | *(required)* | PostgreSQL connection string (`postgres://user:pass@host:5432/db`) |
+| `DATABASE_SCHEMA` | `checklist_v2` (dev) / `public` (prod) | Target PostgreSQL schema (`search_path`) isolating V2 tables |
+| `LLM_BASE_URL` | `http://192.168.2.5:9931/v1` | OpenAI-compatible LLM endpoint (`llama.cpp` or cloud API) |
+| `LLM_MODEL` | `Qwen4-35B-Quality` | Model name sent to `/v1/chat/completions` |
+| `LLM_API_KEY` | *(optional for local)* | Bearer API key for the LLM endpoint |
+| `LLM_TIMEOUT_MS` | `30000` | Request timeout before graceful untranslated fallback |
+
+---
+
+### 1.3 Step-by-Step Initial Setup Commands
+
+#### Step 1 — Configure & Test the Main PostgreSQL Database (`config db`)
+Inspect or update `DATABASE_URL` and `DATABASE_SCHEMA` in `.env` (passwords are always masked in output) and verify live connectivity:
+
+```bash
+# Inspect current DB configuration (masked password)
+npm run cli -- config db
+
+# Configure database URL and target schema, then test live connection
+npm run cli -- config db \
+  --url "postgres://checklist:<password>@192.168.2.9:5432/checklist" \
+  --schema checklist_v2 \
+  --test
+```
+
+| Option | Description |
+|---|---|
+| `--url <postgresUrl>` | Saves `DATABASE_URL` into `.env` (`0600`). |
+| `--schema <schema>` | Saves `DATABASE_SCHEMA` into `.env` (validated against `^[a-z_][a-z0-9_]*$`). Use `checklist_v2` on shared dev databases so legacy schemas stay untouched. |
+| `--test` | Opens a live PostgreSQL connection and runs `SELECT current_schema(), NOW()` to confirm reachability and permissions. |
+
+---
+
+#### Step 2 — Configure & Test the LLM Translation Target (`config llm`)
+Configure the OpenAI-compatible endpoint used for dynamic checklist/note/job-type translation and PDF/Excel template import:
+
+```bash
+# Inspect current LLM configuration (masked API key)
+npm run cli -- config llm
+
+# Configure on-prem llama.cpp (or any OpenAI-compatible cloud API) and run a live translation ping
+npm run cli -- config llm \
+  --base-url "http://192.168.2.5:9931/v1" \
+  --model "Qwen4-35B-Quality" \
+  --api-key "<your-api-key>" \
+  --timeout-ms 30000 \
+  --test
+```
+
+| Option | Description |
+|---|---|
+| `--base-url <url>` | Base URL of the OpenAI-compatible `/v1` API (`llama.cpp`, OpenAI, Gemini OpenAI-compat, etc.). |
+| `--model <model>` | Model identifier sent in `/chat/completions`. |
+| `--api-key <key>` | API key persisted to `.env` (`0600`) and masked in terminal output. |
+| `--timeout-ms <ms>` | Timeout in milliseconds before graceful degradation to source text. |
+| `--test` | Sends a live Swedish-to-English test translation (`"Torka köksbänkar"`) and reports whether it succeeded cleanly with zero degraded keys. |
+
+---
+
+#### Step 3 — Apply PostgreSQL Migrations (`migrate`)
+Creates the target schema if needed, initializes the `_migrations` ledger, and applies all pending SQL migrations idempotently (`0001_initial.sql`, `0002_names_jobtypes_defaults.sql`, etc.):
+
+```bash
+npm run cli -- migrate
+# Optional override:
+npm run cli -- migrate --schema checklist_v2
+```
+
+| Option | Description |
+|---|---|
+| `--schema <schema>` | Overrides `DATABASE_SCHEMA` for this run only. |
+
+---
+
+#### Step 4 — Bootstrap Initial Tenant & Sys Admin (`bootstrap-admin`)
+Creates the initial organization tenant and `sys_admin` user directly in PostgreSQL and prints a single-use **8-character oral OTP** (ambiguity-free alphabet excluding `0/O/1/I`):
+
+```bash
+npm run cli -- bootstrap-admin \
+  --tenant-slug default \
+  --tenant-name "Your Cleaning Company" \
+  --username sysadmin \
+  --display-name "Joachim Brolin" \
+  --otp-hours 48
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `--schema <schema>` | `DATABASE_SCHEMA` | Target PostgreSQL schema. |
+| `--tenant-slug <slug>` | `default` | Unique URL-safe tenant identifier. |
+| `--tenant-name <name>` | `Default Organization` | Organization display name. |
+| `--username <username>` | `sysadmin` | Login username for the first Sys Admin. |
+| `--display-name <name>` | `System Administrator` | Display name shown in UI/audit logs. |
+| `--otp-hours <hours>` | `48` | OTP expiration window (`1`–`168` hours). |
+
+---
+
+#### Step 5 — Start the API Server & Verify Liveness (`health`)
+Start the API server in a second terminal (or via `systemd` in production—see [deploy/README.md](../deploy/README.md)):
+
+```bash
+npm run dev:api
+```
+
+Verify the server responds:
+
+```bash
+npm run cli -- health
+```
+
+---
+
+#### Step 6 — Activate & Authenticate the Sys Admin CLI (`activate` / `login`)
+Activate the bootstrapped account with its oral OTP and choose a password (**minimum 8 characters**). Both `activate` and `login` save your JWT securely (`0600`) to `~/.config/checklist-admin/token.json`:
+
+```bash
+# First-time activation using the 8-char OTP from Step 4:
+npm run cli -- activate sysadmin <OTP> "<StrongPassword8+Chars>"
+
+# Subsequent logins whenever your token expires:
+npm run cli -- login sysadmin "<StrongPassword8+Chars>"
+```
+
+| Option (`activate`) | Default | Description |
+|---|---|---|
+| `--tenant-slug <slug>` | `default` | Tenant slug when activating in a multi-tenant deployment. |
+
+---
+
+#### Step 7 — Synchronize Master Data from `HEMS_Econ` (`sync-hems`)
+Pulls **Job Types** (`source_language = 'sv'`), **Customers** (with `givenName`, `familyName`, and a default primary **Site**), and **Employees** (with `givenName` and `familyName`) read-only from SQL Server `HEMS_Econ`. Strictly excludes `PersonalNumber`, salary, bank, and pricing columns and never imports schedules.
+
+```bash
+# Preview counts without writing master data:
+npm run cli -- sync-hems --dry-run
+
+# Run live idempotent upsert:
+npm run cli -- sync-hems
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `--dry-run` | `false` | Queries `HEMS_Econ` and logs the audit run without mutating PostgreSQL master tables. |
+| `--active-window-days <days>` | `180` | Customers/employees with a recent `HEMS_Econ` schedule within this window are marked active. |
+
+Inspect synced data:
+
+```bash
+npm run cli -- list-job-types --lang en   # Returns translated job type names (en | sv | es)
+npm run cli -- list-customers             # Shows givenName, familyName, status, defaultJobTypeId
+npm run cli -- list-employees             # Shows employees with givenName, familyName, username
+```
+
+---
+
+#### Step 8 — Onboard Operations Lead & Employees (`invite-user` / `invite-employee`)
+Generate an oral 8-character OTP to hand verbally to staff:
+
+```bash
+# Invite an Operations Lead:
+npm run cli -- invite-user opslead "Anna Lind" ops_lead --given-name Anna --family-name Lind --lang sv
+
+# Invite a Cleaning Employee (shorthand employee command):
+npm run cli -- invite-employee maria.lopez Maria Lopez --lang es --phone "+46701234567"
+
+# Deactivate a departing employee (revokes sessions immediately):
+npm run cli -- deactivate-employee <employee-uuid>
+```
+
+| Command | Arguments & Key Options |
+|---|---|
+| `list-employees` | Lists all employees (`role = employee`) with `givenName`, `familyName`, `displayName`, `username`, `isActive`. |
+| `invite-employee <username> <givenName> <familyName>` | Creates/re-invites an employee and prints an oral 8-char OTP. Options: `--lang <en\|sv\|es>`, `--email`, `--phone`. |
+| `deactivate-employee <employeeId>` | Deactivates the employee account and revokes active refresh sessions. |
+| `list-users [--role <role>]` | Lists accounts across all roles (`employee`, `customer`, `ops_lead`, `sys_admin`). |
+| `invite-user <username> <displayName> [role]` | Invites any role. Options: `--given-name`, `--family-name`, `--customer-id <uuid>` (required for `customer`), `--lang`, `--email`, `--phone`. |
+
+---
+
+#### Step 9 — Import Checklist Templates (`import-template`)
+You can import templates in two ways:
+1. **Direct Canonical JSON (`.json`):** Deterministic, Zod-validated import—no LLM call required.
+2. **On-the-Fly PDF / Excel / CSV / Text (`.pdf`, `.xlsx`, `.xls`, `.csv`, `.txt`, `.md`):** Extracts raw text/rows locally (`pdftotext` for PDF, `xlsx` for spreadsheets) and converts it on the fly into Canonical JSON using the configured LLM (`config llm`).
+
+##### Canonical Template Import JSON Specification (`version: 1`)
+```json
+{
+  "version": 1,
+  "jobTypeCode": "hems-hemstadning-1",
+  "templateName": "Standard Hemstädning",
+  "defaultSourceLanguage": "sv",
+  "items": [
+    {
+      "itemKey": "kitchen_counters",
+      "sourceLanguage": "sv",
+      "sourceText": "Torka köksbänkar och diskho",
+      "sortOrder": 10
+    },
+    {
+      "itemKey": "bathroom_mirror",
+      "sourceLanguage": "sv",
+      "sourceText": "Putsa badrumsspegel och rengör handfat",
+      "sortOrder": 20
+    }
+  ]
+}
+```
+
+##### Recommended Safe Import Workflow (Convert → Review → Apply)
+```bash
+# 1. Convert an existing PDF or Excel template on the fly, save the canonical JSON, and preview without writing DB:
+npm run cli -- import-template ./templates/hemstadning.xlsx \
+  --job-type-code hems-hemstadning-1 \
+  --template-name "Standard Hemstädning" \
+  --lang sv \
+  --out ./templates/hemstadning.canonical.json \
+  --dry-run
+
+# 2. Review ./templates/hemstadning.canonical.json, then import deterministically:
+npm run cli -- import-template ./templates/hemstadning.canonical.json
+```
+
+| Option | Description |
+|---|---|
+| `--job-type-code <code>` | Target job type code (from `list-job-types`). Required if not inside the file. |
+| `--job-type-id <uuid>` | Alternative to `--job-type-code` using the job type UUID directly. |
+| `--template-name <name>` | Overrides or hints the template display name. |
+| `--lang <en\|sv\|es>` | Default `sourceLanguage` hint when converting raw PDF/Excel files. |
+| `--out <jsonPath>` | Writes the validated Canonical JSON to disk so you can inspect, edit, or version-control it. |
+| `--dry-run` | Runs conversion & server validation without creating or replacing template items in PostgreSQL. |
+
+---
+
+#### Step 10 — Verify Retention Policy (`run-retention`)
+Preview or execute the automated customer inactivity and 2-year retention policy (23-month warning to Operation Lead → 24-month auto-inactivation → +2-year post-inactivation purge):
+
+```bash
+npm run cli -- run-retention --dry-run
+npm run cli -- run-retention
+```
+
+---
+
+*Planned future chapters for this guide: Chapter 2 — Production `systemd` & Caddy TLS Deployment · Chapter 3 — Backup & Restore (`rclone` Encrypted Off-Site) · Chapter 4 — Multi-Tenant SaaS Onboarding & Monitoring.*

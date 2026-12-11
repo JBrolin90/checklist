@@ -28,6 +28,8 @@ export const inviteUserRequestSchema = z
   .object({
     username: usernameSchema,
     displayName: z.string().trim().min(1).max(120),
+    givenName: z.string().trim().min(1).max(100).nullable().optional(),
+    familyName: z.string().trim().min(1).max(100).nullable().optional(),
     role: userRoleSchema,
     customerId: z.string().uuid().nullable().optional(),
     preferredLanguage: supportedLocaleSchema.nullable().optional(),
@@ -80,6 +82,8 @@ export const userSummarySchema = z.object({
   tenantId: z.string().uuid(),
   username: z.string(),
   displayName: z.string(),
+  givenName: z.string().nullable().optional(),
+  familyName: z.string().nullable().optional(),
   role: userRoleSchema,
   customerId: z.string().uuid().nullable(),
   preferredLanguage: supportedLocaleSchema.nullable(),

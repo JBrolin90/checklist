@@ -1,10 +1,14 @@
 import { z } from 'zod';
 import { CUSTOMER_STATUSES } from '../types.js';
+import { supportedLocaleSchema } from './auth.js';
 
 export const customerStatusSchema = z.enum(CUSTOMER_STATUSES);
 
 export const createCustomerRequestSchema = z.object({
   name: z.string().trim().min(1).max(200),
+  givenName: z.string().trim().min(1).max(100).nullable().optional(),
+  familyName: z.string().trim().min(1).max(100).nullable().optional(),
+  defaultJobTypeId: z.string().uuid().nullable().optional(),
   defaultRequiresSignoff: z.boolean().default(false),
   defaultSiteName: z.string().trim().min(1).max(200).optional(),
   defaultSiteAddress: z.string().trim().max(400).nullable().optional(),
@@ -12,6 +16,9 @@ export const createCustomerRequestSchema = z.object({
 
 export const updateCustomerRequestSchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
+  givenName: z.string().trim().min(1).max(100).nullable().optional(),
+  familyName: z.string().trim().min(1).max(100).nullable().optional(),
+  defaultJobTypeId: z.string().uuid().nullable().optional(),
   defaultRequiresSignoff: z.boolean().optional(),
   status: z.enum(['active', 'inactive']).optional(),
 });
@@ -20,12 +27,14 @@ export const createSiteRequestSchema = z.object({
   customerId: z.string().uuid(),
   name: z.string().trim().min(1).max(200),
   address: z.string().trim().max(400).nullable().optional(),
+  defaultJobTypeId: z.string().uuid().nullable().optional(),
   requiresSignoffOverride: z.boolean().nullable().optional(),
 });
 
 export const updateSiteRequestSchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
   address: z.string().trim().max(400).nullable().optional(),
+  defaultJobTypeId: z.string().uuid().nullable().optional(),
   requiresSignoffOverride: z.boolean().nullable().optional(),
   isActive: z.boolean().optional(),
 });
@@ -38,11 +47,13 @@ export const createJobTypeRequestSchema = z.object({
     .max(64)
     .regex(/^[a-zA-Z0-9._-]+$/),
   name: z.string().trim().min(1).max(200),
+  sourceLanguage: supportedLocaleSchema.default('sv'),
   description: z.string().trim().max(1000).nullable().optional(),
 });
 
 export const updateJobTypeRequestSchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
+  sourceLanguage: supportedLocaleSchema.optional(),
   description: z.string().trim().max(1000).nullable().optional(),
   isActive: z.boolean().optional(),
 });

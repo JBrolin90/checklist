@@ -212,4 +212,32 @@ describe('@checklist/llm', () => {
     expect(res2.translations).toEqual({ k1: 'Clean kitchen', k2: 'Skura badrum' });
     expect(res2.degradedKeys).toEqual(['k2']);
   });
+
+  it('supports job_type translation context with category-specific prompt', async () => {
+    const fetchFn = vi.fn<FetchLike>(async (_url, init) => {
+      const body = JSON.parse(String(init?.body)) as {
+        messages: Array<{ role: string; content: string }>;
+      };
+      expect(body.messages[0]?.content).toContain('job-type category names');
+      const userPayload = JSON.parse(body.messages[1]?.content ?? '{}') as { context?: string };
+      expect(userPayload.context).toBe('job_type');
+      return jsonResponse({
+        choices: [{ message: { content: JSON.stringify({ jt1: 'Office Cleaning' }) } }],
+      });
+    });
+
+    const provider = new OpenAiCompatibleTranslationProvider({
+      baseUrl: 'http://localhost:9931/v1',
+      model: 'qwen4',
+      fetchFn,
+    });
+
+    const result = await provider.translateBatch(
+      [{ key: 'jt1', text: 'Kontorsstädning', sourceLanguage: 'sv' }],
+      'en',
+      'job_type',
+    );
+    expect(result.translations).toEqual({ jt1: 'Office Cleaning' });
+    expect(result.degradedKeys).toEqual([]);
+  });
 });

@@ -85,8 +85,48 @@ export const updateSiteOverrideRequestSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
+export const templateImportItemSchema = z.object({
+  itemKey: itemKeySchema,
+  sourceLanguage: supportedLocaleSchema,
+  sourceText: z.string().trim().min(1).max(500),
+  sortOrder: z.number().int().min(0).max(100_000),
+});
+
+export const templateImportPayloadSchema = z
+  .object({
+    version: z.literal(1),
+    jobTypeCode: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .regex(/^[a-zA-Z0-9._-]+$/)
+      .optional(),
+    jobTypeId: z.string().uuid().optional(),
+    templateName: z.string().trim().min(1).max(200),
+    defaultSourceLanguage: supportedLocaleSchema,
+    items: z.array(templateImportItemSchema).min(1).max(200),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.jobTypeCode && !data.jobTypeId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['jobTypeCode'],
+        message: 'Either jobTypeCode or jobTypeId is required',
+      });
+    }
+  });
+
+export const templateImportRequestSchema = z.object({
+  payload: templateImportPayloadSchema,
+  dryRun: z.boolean().default(false),
+});
+
 export type TemplateItemInput = z.infer<typeof templateItemInputSchema>;
 export type CreateTemplateRequest = z.infer<typeof createTemplateRequestSchema>;
 export type UpdateTemplateRequest = z.infer<typeof updateTemplateRequestSchema>;
 export type CreateSiteOverrideRequest = z.infer<typeof createSiteOverrideRequestSchema>;
 export type UpdateSiteOverrideRequest = z.infer<typeof updateSiteOverrideRequestSchema>;
+export type TemplateImportItem = z.infer<typeof templateImportItemSchema>;
+export type TemplateImportPayload = z.infer<typeof templateImportPayloadSchema>;
+export type TemplateImportRequest = z.infer<typeof templateImportRequestSchema>;

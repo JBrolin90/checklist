@@ -17,6 +17,8 @@ export interface CreateTenantInput {
 export interface CreateUserInput {
   username: string;
   displayName: string;
+  givenName?: string | null;
+  familyName?: string | null;
   role: UserRole;
   email?: string | null;
   phone?: string | null;
@@ -58,6 +60,8 @@ export function createAuthRepo(db: ChecklistDb) {
           tenantId,
           username: input.username,
           displayName: input.displayName,
+          givenName: input.givenName ?? null,
+          familyName: input.familyName ?? null,
           role: input.role,
           email: input.email ?? null,
           phone: input.phone ?? null,

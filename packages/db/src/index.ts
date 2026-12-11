@@ -70,6 +70,7 @@ export {
   createTemplateRepo,
   type CreateSiteOverrideInput,
   type CreateTemplateItemInput,
+  type ReplaceTemplateItemInput,
   type TemplateRepo,
 } from './repos/template-repo.js';
 

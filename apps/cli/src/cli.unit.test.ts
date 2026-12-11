@@ -106,25 +106,50 @@ describe('AdminHttpClient', () => {
 });
 
 describe('checklist-admin CLI commands', () => {
-  it('registers all required remote API and local DB commands', () => {
+  it('registers all required remote API, config, employee, template, and local DB commands', () => {
     const program = createProgram();
     const names = program.commands.map((cmd) => cmd.name());
     expect(names).toEqual(
       expect.arrayContaining([
-        'health',
-        'activate',
-        'login',
-        'invite-user',
-        'list-users',
-        'deactivate-user',
-        'list-customers',
-        'list-job-types',
-        'sync-hems',
-        'run-retention',
-        'migrate',
-        'bootstrap-admin',
+        'health', 'activate', 'login', 'invite-user', 'list-users', 'deactivate-user',
+        'list-employees', 'invite-employee', 'deactivate-employee',
+        'list-customers', 'list-job-types', 'import-template', 'config',
+        'sync-hems', 'run-retention', 'migrate', 'bootstrap-admin',
       ]),
     );
+    const jobTypesCmd = program.commands.find((cmd) => cmd.name() === 'list-job-types');
+    expect(jobTypesCmd?.options.some((o) => o.long === '--lang')).toBe(true);
+  });
+
+  it('executes employee commands and list-job-types --lang against the Admin API', async () => {
+    const outputs: string[] = [];
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse([{ username: 'anna.s', givenName: 'Anna', familyName: 'Svensson', displayName: 'Anna Svensson', isActive: true }]),
+      )
+      .mockResolvedValueOnce(jsonResponse({ userId: 'u-1', username: 'erik.l', otp: 'ZXCVBN23', expiresAt: '2026-03-12T12:00:00.000Z' }))
+      .mockResolvedValueOnce(jsonResponse({ deactivated: true }))
+      .mockResolvedValueOnce(jsonResponse([{ code: 'HOME', name: 'Hemstädning', translatedName: 'Home Cleaning' }]));
+
+    const program = createProgram({
+      clientOptions: { baseUrl: 'https://checklist.example.com', token: 'admin-jwt', fetchImpl: fetchMock },
+      out: (line) => outputs.push(line),
+    });
+
+    await program.parseAsync(['node', 'checklist-admin', 'list-employees']);
+    await program.parseAsync(['node', 'checklist-admin', 'invite-employee', 'erik.l', 'Erik', 'Lind', '--lang', 'sv']);
+    await program.parseAsync(['node', 'checklist-admin', 'deactivate-employee', 'u-1']);
+    await program.parseAsync(['node', 'checklist-admin', 'list-job-types', '--lang', 'en']);
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://checklist.example.com/api/v1/employees');
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('https://checklist.example.com/api/v1/auth/invite');
+    expect(fetchMock.mock.calls[1]?.[1]?.body).toBe(
+      JSON.stringify({ username: 'erik.l', givenName: 'Erik', familyName: 'Lind', displayName: 'Erik Lind', role: 'employee', preferredLanguage: 'sv' }),
+    );
+    expect(fetchMock.mock.calls[2]?.[0]).toBe('https://checklist.example.com/api/v1/users/u-1/deactivate');
+    expect(fetchMock.mock.calls[3]?.[0]).toBe('https://checklist.example.com/api/v1/job-types?lang=en');
+    expect(outputs[0]).toContain('Anna');
   });
 
   it('executes sync-hems --dry-run and invite-user against the Admin API', async () => {

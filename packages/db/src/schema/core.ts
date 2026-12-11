@@ -20,6 +20,29 @@ export const tenants = pgTable('tenants', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const jobTypes = pgTable(
+  'job_types',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    description: text('description'),
+    sourceLanguage: text('source_language').notNull().default('sv'),
+    isActive: boolean('is_active').notNull().default(true),
+    externalSource: text('external_source'),
+    externalId: text('external_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('uq_job_types_tenant_code').on(t.tenantId, t.code),
+    uniqueIndex('uq_job_types_tenant_external').on(t.tenantId, t.externalSource, t.externalId),
+  ],
+);
+
 export const customers = pgTable(
   'customers',
   {
@@ -28,6 +51,11 @@ export const customers = pgTable(
       .notNull()
       .references(() => tenants.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
+    givenName: text('given_name'),
+    familyName: text('family_name'),
+    defaultJobTypeId: uuid('default_job_type_id').references(() => jobTypes.id, {
+      onDelete: 'set null',
+    }),
     status: text('status').$type<CustomerStatus>().notNull().default('active'),
     defaultRequiresSignoff: boolean('default_requires_signoff').notNull().default(false),
     lastSessionAt: timestamp('last_session_at', { withTimezone: true }),
@@ -41,6 +69,7 @@ export const customers = pgTable(
   },
   (t) => [
     index('idx_customers_tenant_status').on(t.tenantId, t.status),
+    index('idx_customers_default_job_type').on(t.tenantId, t.defaultJobTypeId),
     uniqueIndex('uq_customers_tenant_external').on(t.tenantId, t.externalSource, t.externalId),
   ],
 );
@@ -57,6 +86,9 @@ export const sites = pgTable(
       .references(() => customers.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     address: text('address').notNull().default(''),
+    defaultJobTypeId: uuid('default_job_type_id').references(() => jobTypes.id, {
+      onDelete: 'set null',
+    }),
     requiresSignoffOverride: boolean('requires_signoff_override'),
     isActive: boolean('is_active').notNull().default(true),
     externalSource: text('external_source'),
@@ -79,6 +111,8 @@ export const users = pgTable(
       .references(() => tenants.id, { onDelete: 'cascade' }),
     username: text('username').notNull(),
     displayName: text('display_name').notNull(),
+    givenName: text('given_name'),
+    familyName: text('family_name'),
     role: text('role').$type<UserRole>().notNull(),
     email: text('email'),
     phone: text('phone'),
@@ -139,27 +173,5 @@ export const userSessions = pgTable(
   (t) => [
     index('idx_user_sessions_tenant_user').on(t.tenantId, t.userId),
     index('idx_user_sessions_token_hash').on(t.refreshTokenHash),
-  ],
-);
-
-export const jobTypes = pgTable(
-  'job_types',
-  {
-    id: uuid('id').defaultRandom().primaryKey(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id, { onDelete: 'cascade' }),
-    code: text('code').notNull(),
-    name: text('name').notNull(),
-    description: text('description'),
-    isActive: boolean('is_active').notNull().default(true),
-    externalSource: text('external_source'),
-    externalId: text('external_id'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex('uq_job_types_tenant_code').on(t.tenantId, t.code),
-    uniqueIndex('uq_job_types_tenant_external').on(t.tenantId, t.externalSource, t.externalId),
   ],
 );

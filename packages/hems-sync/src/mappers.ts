@@ -27,10 +27,10 @@ export function formatDisplayName(
   lastName: string | null | undefined,
   fallbackLabel: string,
 ): string {
-  const popular = popularName?.trim();
-  if (popular) return popular;
   const combined = [firstName?.trim(), lastName?.trim()].filter(Boolean).join(' ');
-  return combined || fallbackLabel;
+  if (combined) return combined;
+  const popular = popularName?.trim();
+  return popular || fallbackLabel;
 }
 
 export interface AddressFields {
@@ -94,6 +94,7 @@ export interface MappedJobType {
   code: string;
   name: string;
   description: string | null;
+  sourceLanguage: string;
 }
 
 export function mapHemsJobRow(row: HemsJobRow): MappedJobType {
@@ -106,6 +107,7 @@ export function mapHemsJobRow(row: HemsJobRow): MappedJobType {
     code: buildJobTypeCode(row.ID, row.JobName),
     name: row.JobName?.trim() || `Job #${row.ID}`,
     description: flags.length > 0 ? `HEMS_Econ (${flags.join('/')})` : null,
+    sourceLanguage: 'sv',
   };
 }
 
@@ -115,6 +117,8 @@ export interface MappedCustomerAndSite {
     externalSource: typeof HEMS_SOURCE_NAME;
     externalId: string;
     name: string;
+    givenName: string | null;
+    familyName: string | null;
     status: CustomerStatus;
     lastSessionAt: Date | null;
   };
@@ -131,6 +135,8 @@ export function mapHemsCustomerRow(
   cutoffMs: number,
 ): MappedCustomerAndSite {
   const isActive = row.LatestWorkDate ? row.LatestWorkDate.getTime() >= cutoffMs : false;
+  const givenName = row.FirstName?.trim() || null;
+  const familyName = row.LastName?.trim() || null;
   const displayName = formatDisplayName(
     row.PopularName,
     row.FirstName,
@@ -146,6 +152,8 @@ export function mapHemsCustomerRow(
       externalSource: HEMS_SOURCE_NAME,
       externalId: String(row.ID),
       name: displayName,
+      givenName,
+      familyName,
       status: isActive ? 'active' : 'inactive',
       lastSessionAt: row.LatestWorkDate ?? null,
     },
@@ -163,12 +171,16 @@ export interface MappedEmployee {
   externalId: string;
   username: string;
   displayName: string;
+  givenName: string | null;
+  familyName: string | null;
   email: string | null;
   isActive: boolean;
 }
 
 export function mapHemsEmployeeRow(row: HemsEmployeeRow, cutoffMs: number): MappedEmployee {
   const email = row.Mail?.trim().toLowerCase() || null;
+  const givenName = row.FirstName?.trim() || null;
+  const familyName = row.LastName?.trim() || null;
   const isRecent = row.LatestWorkDate ? row.LatestWorkDate.getTime() >= cutoffMs : false;
   return {
     externalSource: HEMS_SOURCE_NAME,
@@ -180,6 +192,8 @@ export function mapHemsEmployeeRow(row: HemsEmployeeRow, cutoffMs: number): Mapp
       row.LastName,
       `Employee #${row.ID}`,
     ),
+    givenName,
+    familyName,
     email,
     isActive: isRecent,
   };

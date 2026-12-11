@@ -15,6 +15,13 @@ export interface CreateTemplateItemInput {
   sortOrder?: number;
 }
 
+export interface ReplaceTemplateItemInput {
+  itemKey: string;
+  sourceLanguage: string;
+  sourceText: string;
+  sortOrder?: number;
+}
+
 export interface CreateSiteOverrideInput {
   siteId: string;
   templateId: string;
@@ -57,6 +64,10 @@ export function createTemplateRepo(db: ChecklistDb) {
         )
         .limit(1);
       return row ?? null;
+    },
+
+    async findTemplateByJobTypeId(tenantId: string, jobTypeId: string) {
+      return this.findTemplateByJobType(tenantId, jobTypeId);
     },
 
     async findTemplateById(tenantId: string, templateId: string) {
@@ -115,6 +126,34 @@ export function createTemplateRepo(db: ChecklistDb) {
         .where(and(eq(templateItems.tenantId, tenantId), eq(templateItems.id, itemId)))
         .returning();
       return row ?? null;
+    },
+
+    async replaceTemplateItems(
+      tenantId: string,
+      templateId: string,
+      items: ReplaceTemplateItemInput[],
+    ) {
+      return db.transaction(async (tx) => {
+        await tx
+          .delete(templateItems)
+          .where(
+            and(eq(templateItems.tenantId, tenantId), eq(templateItems.templateId, templateId)),
+          );
+        if (items.length === 0) return [];
+        return tx
+          .insert(templateItems)
+          .values(
+            items.map((item, idx) => ({
+              tenantId,
+              templateId,
+              itemKey: item.itemKey,
+              sourceLanguage: item.sourceLanguage,
+              sourceText: item.sourceText,
+              sortOrder: item.sortOrder ?? idx,
+            })),
+          )
+          .returning();
+      });
     },
 
     async createSiteOverride(tenantId: string, input: CreateSiteOverrideInput) {

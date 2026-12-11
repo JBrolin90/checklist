@@ -120,8 +120,55 @@ describe('checklist-admin CLI <-> live Fastify API integration', () => {
     const customersOut = JSON.parse(await runCli(['list-customers'])) as { customers: unknown[] };
     expect(Array.isArray(customersOut.customers)).toBe(true);
 
-    const jobTypesOut = JSON.parse(await runCli(['list-job-types'])) as { jobTypes: unknown[] };
+    const jobTypesOut = JSON.parse(await runCli(['list-job-types', '--lang', 'en'])) as {
+      jobTypes: unknown[];
+    };
     expect(Array.isArray(jobTypesOut.jobTypes)).toBe(true);
+
+    const empInvite = JSON.parse(
+      await runCli(['invite-employee', 'maria.lopez', 'Maria', 'Lopez', '--lang', 'es']),
+    ) as { userId: string; username: string; otp: string };
+    expect(empInvite.username).toBe('maria.lopez');
+    expect(empInvite.otp).toHaveLength(8);
+
+    const empList = JSON.parse(await runCli(['list-employees'])) as {
+      employees: Array<{ username: string; givenName: string | null; familyName: string | null }>;
+    };
+    expect(empList.employees).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ username: 'maria.lopez', givenName: 'Maria', familyName: 'Lopez' }),
+      ]),
+    );
+
+    const empDeact = JSON.parse(await runCli(['deactivate-employee', empInvite.userId])) as {
+      user: { isActive: boolean };
+    };
+    expect(empDeact.user.isActive).toBe(false);
+
+    // Seed a job type and verify live `import-template` from a canonical JSON file
+    const tenant = await server.ctx.repos.auth.findTenantBySlug('default');
+    const jt = await server.ctx.repos.master.createJobType(tenant!.id, {
+      code: 'home-clean',
+      name: 'Hemstädning',
+      sourceLanguage: 'sv',
+    });
+    const tplFile = path.join(tmpDir, 'hemstadning.json');
+    await fs.writeFile(
+      tplFile,
+      JSON.stringify({
+        version: 1,
+        jobTypeCode: jt.code,
+        templateName: 'Standard Hemstädning',
+        defaultSourceLanguage: 'sv',
+        items: [{ itemKey: 'kitchen_sink', sourceLanguage: 'sv', sourceText: 'Rengör diskho', sortOrder: 10 }],
+      }),
+    );
+    const importOut = JSON.parse(await runCli(['import-template', tplFile])) as {
+      dryRun: boolean;
+      items: Array<{ itemKey: string }>;
+    };
+    expect(importOut.dryRun).toBe(false);
+    expect(importOut.items[0]?.itemKey).toBe('kitchen_sink');
 
     const syncOut = JSON.parse(await runCli(['sync-hems', '--dry-run'])) as {
       result: { dryRun: boolean };

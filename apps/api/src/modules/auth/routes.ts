@@ -28,6 +28,8 @@ function serializeUserSummary(user: typeof users.$inferSelect) {
     tenantId: user.tenantId,
     username: user.username,
     displayName: user.displayName,
+    givenName: user.givenName,
+    familyName: user.familyName,
     role: user.role,
     customerId: user.customerId,
     preferredLanguage: toLocale(user.preferredLanguage),
@@ -109,6 +111,8 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: ApiContext):
         user = await ctx.repos.auth.createUser(actor.tenantId, {
           username: body.username,
           displayName: body.displayName,
+          givenName: body.givenName ?? null,
+          familyName: body.familyName ?? null,
           role: body.role,
           customerId: body.customerId ?? null,
           preferredLanguage: body.preferredLanguage ?? null,

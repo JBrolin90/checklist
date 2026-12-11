@@ -68,6 +68,8 @@ export function createDrizzleSyncPersistence(db: ChecklistDb): SyncPersistence {
         .values({
           tenantId,
           name: input.customer.name,
+          givenName: input.customer.givenName,
+          familyName: input.customer.familyName,
           status: input.customer.status,
           lastSessionAt: input.customer.lastSessionAt,
           externalSource: input.customer.externalSource,
@@ -77,6 +79,8 @@ export function createDrizzleSyncPersistence(db: ChecklistDb): SyncPersistence {
           target: [customers.tenantId, customers.externalSource, customers.externalId],
           set: {
             name: input.customer.name,
+            givenName: input.customer.givenName,
+            familyName: input.customer.familyName,
             lastSessionAt: sql`GREATEST(${customers.lastSessionAt}, ${input.customer.lastSessionAt})`,
             status: sql`CASE WHEN ${customers.status} = 'purged' THEN ${customers.status} ELSE ${input.customer.status} END`,
             updatedAt: now,
@@ -105,6 +109,8 @@ export function createDrizzleSyncPersistence(db: ChecklistDb): SyncPersistence {
           tenantId,
           username: input.username,
           displayName: input.displayName,
+          givenName: input.givenName,
+          familyName: input.familyName,
           role: 'employee',
           email: input.email,
           isActive: input.isActive,
@@ -115,6 +121,8 @@ export function createDrizzleSyncPersistence(db: ChecklistDb): SyncPersistence {
           target: [users.tenantId, users.externalSource, users.externalId],
           set: {
             displayName: input.displayName,
+            givenName: input.givenName,
+            familyName: input.familyName,
             email: input.email,
             isActive: input.isActive,
             updatedAt: now,

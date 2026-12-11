@@ -93,15 +93,18 @@ stateDiagram-v2
 
 ### FR-2: Master Data (`Customer -> Site`) & `HEMS_Econ` Sync
 - **FR-2.1:** A **Customer** can have **1..N Sites** (`Customer -> Site`), each with its own address and checklist customizations.
-- **FR-2.2:** Support read-only, idempotent master-data synchronization from SQL Server `HEMS_Econ` (`dbo.Jobs` → job types, `dbo.Customers` → customers + default site, `dbo.Employees` → employee records) keyed by `(external_source, external_id)`.
-- **FR-2.3:** Sync MUST strictly exclude sensitive PII, payroll, bank, and pricing fields (`PersonalNumber`, `SalaryPerHour`, `Bank`, `Account`, `PriceLow`, `PriceHigh`, etc.) and MUST NOT import schedules (schedules remain owned by PostgreSQL).
-- **FR-2.4:** Sync never hard-deletes PostgreSQL records and logs every run (including `--dry-run` mode) to an audit table.
+- **FR-2.2:** Both **Customers** and **Employees** store and display explicit **`given_name`** and **`family_name`** (alongside display/company name fallback for business customers).
+- **FR-2.3:** Each **Customer** has an optional **`default_job_type_id`** (optionally overridable per Site and always changeable on a per-assignment/job basis when dispatching).
+- **FR-2.4:** Support read-only, idempotent master-data synchronization from SQL Server `HEMS_Econ` (`dbo.Jobs` → job types tagged with `source_language = 'sv'`, `dbo.Customers` → customers with given/family names + default site, `dbo.Employees` → employee records with given/family names) keyed by `(external_source, external_id)`.
+- **FR-2.5:** Sync MUST strictly exclude sensitive PII, payroll, bank, and pricing fields (`PersonalNumber`, `SalaryPerHour`, `Bank`, `Account`, `PriceLow`, `PriceHigh`, etc.) and MUST NOT import schedules (schedules remain owned by PostgreSQL).
+- **FR-2.6:** Sync never hard-deletes PostgreSQL records and logs every run (including `--dry-run` mode) to an audit table.
 
-### FR-3: Checklist Templates & Site-Level Overrides
+### FR-3: Checklist Templates, Site-Level Overrides & Template Import
 - **FR-3.1:** Operation Leads manage standardized **Checklist Templates**, one per **Job Type**.
-- **FR-3.2:** Each template item and each custom site-override item is authored in **one language** and explicitly tagged with its `source_language` (typically `sv`, occasionally `es`, rarely `en`).
+- **FR-3.2:** Each template item, each custom site-override item, and each **Job Type** is authored in **one language** and explicitly tagged with its `source_language` (typically `sv`, occasionally `es`, rarely `en`).
 - **FR-3.3:** Each **Site** may customize a job-type template by **adding** site-specific items and **removing (subtracting)** base template items.
-- **FR-3.4:** Data model leaves clean optional fields for V1.1 rolling cadence rules (`cadence_interval`, `cadence_offset`) without complicating V1 UI.
+- **FR-3.4:** **Template Import (Canonical JSON + On-the-Fly PDF/Excel LLM Conversion):** Support importing existing templates via a versioned, Zod-validated **Canonical JSON** format (`version: 1`, `jobTypeCode`/`jobTypeId`, `templateName`, `defaultSourceLanguage`, `items[]`), AND support importing directly from **PDF, Excel (`.xlsx`/`.xls`/`.csv`), or plain text** by extracting raw text and converting it on the fly into the Canonical JSON format via the configured LLM (with `--dry-run` preview/export before applying).
+- **FR-3.5:** Data model leaves clean optional fields for V1.1 rolling cadence rules (`cadence_interval`, `cadence_offset`) without complicating V1 UI.
 
 ### FR-4: Just-In-Time (JIT) Session Generation & Shift Pre-Fetch
 - **FR-4.1:** Checklists are generated just-in-time from the resolved `Base Template + Site Overrides` for each job session and stored as an **immutable snapshot** so later template or override edits never alter historical sessions.
@@ -127,7 +130,7 @@ stateDiagram-v2
 ### FR-8: Localization & Dynamic LLM Translation
 - **FR-8.1:** **Static App UI:** Authored in **English (`en`)**; V1 ships with **English (`en`), Swedish (`sv`), and Spanish (`es`)** (LTR only in V1). UI translation files can be generated/updated via the same configurable LLM pipeline.
 - **FR-8.2:** **User Language Selection:** Each user selects their preferred display language, defaulting to their device/browser display language.
-- **FR-8.3:** **Dynamic Checklist Translation:** Because items carry per-item `source_language` tags, a single checklist may contain mixed source languages and be viewed simultaneously in different languages by each employee, the Operation Lead, and the Customer.
+- **FR-8.3:** **Dynamic Checklist & Job-Type Translation:** Because checklist items AND **Job Types** carry `source_language` tags, a single checklist may contain mixed source languages and both job-type names and checklist items are translated via the LLM + PostgreSQL cache into each viewer's language.
 - **FR-8.4:** **Note Translation:** Free-text employee notes are LLM-translated on demand (and cached) into the viewer's language, with a **"Show original"** toggle.
 - **FR-8.5:** **Configurable LLM & Cache:** Uses a configurable OpenAI-compatible HTTP endpoint (starting with on-prem `llama.cpp` serving `Qwen4-A35B`, swappable to any cloud API via config) backed by a PostgreSQL translation cache keyed by `(source_language, target_language, content_hash, context_type)`.
 - **FR-8.6:** **Graceful Degradation:** If no cached translation exists and the LLM endpoint is unavailable or times out, the system displays the original untranslated text with a subtle indicator and never blocks fieldwork. Manual translation overrides are deferred past V1.0.
@@ -137,9 +140,10 @@ stateDiagram-v2
 - **FR-9.2:** A customer with no job sessions for **24 months (2 years)** is automatically transitioned to `inactive`.
 - **FR-9.3:** Customer data (jobs, checklists, notes, photos) is retained for the entire active lifetime plus **2 years after inactivation**, after which scheduled retention jobs purge/anonymize expired records.
 
-### FR-10: Sys Admin CLI & Web Administration
-- **FR-10.1:** Sys Admin has both a **CLI** (`checklist-admin`) and a **Web** admin interface.
-- **FR-10.2:** CLI communicates primarily via the Server's authenticated Admin REST API (working locally on the mini PC or remotely over HTTPS) plus local-only bootstrap/migration commands: `health`, `login`, `bootstrap-admin`, `migrate`, `invite-user`, `list-users`, `deactivate-user`, `list-customers`, `list-job-types`, `sync-hems [--dry-run]`, `run-retention [--dry-run]`.
+### FR-10: Sys Admin CLI, Configuration & Web Administration
+- **FR-10.1:** Sys Admin has both a **CLI** (`checklist-admin`) and a **Web** admin interface, documented in `/docs/sysadmin-guide.md`.
+- **FR-10.2:** CLI uses operator-friendly **employee** terminology (`list-employees`, `invite-employee`, `deactivate-employee`) alongside full user administration (`list-users`, `invite-user`, `deactivate-user`), plus `health`, `activate`, `login`, `list-customers` (showing given & family name + default job type), `list-job-types` (translated), `sync-hems [--dry-run]`, `run-retention [--dry-run]`, and `import-template` (canonical JSON or PDF/Excel on-the-fly via LLM).
+- **FR-10.3:** CLI provides dedicated configuration & connectivity-test commands for the **main PostgreSQL database** (`config db`) and the **LLM target** (`config llm`), plus local DB lifecycle commands (`migrate`, `bootstrap-admin`).
 
 ---
 

@@ -4,6 +4,9 @@ import { customers, jobTypes, sites, type CustomerStatus } from '../schema/core.
 
 export interface CreateCustomerInput {
   name: string;
+  givenName?: string | null;
+  familyName?: string | null;
+  defaultJobTypeId?: string | null;
   defaultRequiresSignoff?: boolean;
   externalSource?: string | null;
   externalId?: string | null;
@@ -13,6 +16,7 @@ export interface CreateSiteInput {
   customerId: string;
   name: string;
   address?: string;
+  defaultJobTypeId?: string | null;
   requiresSignoffOverride?: boolean | null;
   externalSource?: string | null;
   externalId?: string | null;
@@ -22,6 +26,7 @@ export interface CreateJobTypeInput {
   code: string;
   name: string;
   description?: string | null;
+  sourceLanguage?: string;
   externalSource?: string | null;
   externalId?: string | null;
 }
@@ -34,6 +39,9 @@ export function createMasterDataRepo(db: ChecklistDb) {
         .values({
           tenantId,
           name: input.name,
+          givenName: input.givenName ?? null,
+          familyName: input.familyName ?? null,
+          defaultJobTypeId: input.defaultJobTypeId ?? null,
           defaultRequiresSignoff: input.defaultRequiresSignoff ?? false,
           externalSource: input.externalSource ?? null,
           externalId: input.externalId ?? null,
@@ -61,7 +69,15 @@ export function createMasterDataRepo(db: ChecklistDb) {
     async updateCustomer(
       tenantId: string,
       customerId: string,
-      patch: Partial<{ name: string; defaultRequiresSignoff: boolean; status: CustomerStatus; lastSessionAt: Date | null }>,
+      patch: Partial<{
+        name: string;
+        givenName: string | null;
+        familyName: string | null;
+        defaultJobTypeId: string | null;
+        defaultRequiresSignoff: boolean;
+        status: CustomerStatus;
+        lastSessionAt: Date | null;
+      }>,
     ) {
       const [row] = await db
         .update(customers)
@@ -73,19 +89,32 @@ export function createMasterDataRepo(db: ChecklistDb) {
 
     async upsertCustomerByExternal(
       tenantId: string,
-      input: { externalSource: string; externalId: string; name: string },
+      input: {
+        externalSource: string;
+        externalId: string;
+        name: string;
+        givenName?: string | null;
+        familyName?: string | null;
+      },
     ) {
       const [row] = await db
         .insert(customers)
         .values({
           tenantId,
           name: input.name,
+          givenName: input.givenName ?? null,
+          familyName: input.familyName ?? null,
           externalSource: input.externalSource,
           externalId: input.externalId,
         })
         .onConflictDoUpdate({
           target: [customers.tenantId, customers.externalSource, customers.externalId],
-          set: { name: input.name, updatedAt: new Date() },
+          set: {
+            name: input.name,
+            givenName: input.givenName ?? null,
+            familyName: input.familyName ?? null,
+            updatedAt: new Date(),
+          },
         })
         .returning();
       return row!;
@@ -99,6 +128,7 @@ export function createMasterDataRepo(db: ChecklistDb) {
           customerId: input.customerId,
           name: input.name,
           address: input.address ?? '',
+          defaultJobTypeId: input.defaultJobTypeId ?? null,
           requiresSignoffOverride: input.requiresSignoffOverride ?? null,
           externalSource: input.externalSource ?? null,
           externalId: input.externalId ?? null,
@@ -131,7 +161,13 @@ export function createMasterDataRepo(db: ChecklistDb) {
     async updateSite(
       tenantId: string,
       siteId: string,
-      patch: Partial<{ name: string; address: string; requiresSignoffOverride: boolean | null; isActive: boolean }>,
+      patch: Partial<{
+        name: string;
+        address: string;
+        defaultJobTypeId: string | null;
+        requiresSignoffOverride: boolean | null;
+        isActive: boolean;
+      }>,
     ) {
       const [row] = await db
         .update(sites)
@@ -171,6 +207,7 @@ export function createMasterDataRepo(db: ChecklistDb) {
           code: input.code,
           name: input.name,
           description: input.description ?? null,
+          sourceLanguage: input.sourceLanguage ?? 'sv',
           externalSource: input.externalSource ?? null,
           externalId: input.externalId ?? null,
         })
@@ -187,14 +224,31 @@ export function createMasterDataRepo(db: ChecklistDb) {
       return row ?? null;
     },
 
+    async findJobTypeByCode(tenantId: string, code: string) {
+      const [row] = await db
+        .select()
+        .from(jobTypes)
+        .where(and(eq(jobTypes.tenantId, tenantId), eq(jobTypes.code, code)))
+        .limit(1);
+      return row ?? null;
+    },
+
     async listJobTypes(tenantId: string) {
       return db.select().from(jobTypes).where(eq(jobTypes.tenantId, tenantId)).orderBy(jobTypes.name);
     },
 
     async upsertJobTypeByExternal(
       tenantId: string,
-      input: { externalSource: string; externalId: string; code: string; name: string; description?: string | null },
+      input: {
+        externalSource: string;
+        externalId: string;
+        code: string;
+        name: string;
+        description?: string | null;
+        sourceLanguage?: string;
+      },
     ) {
+      const sourceLanguage = input.sourceLanguage ?? 'sv';
       const [row] = await db
         .insert(jobTypes)
         .values({
@@ -202,12 +256,18 @@ export function createMasterDataRepo(db: ChecklistDb) {
           code: input.code,
           name: input.name,
           description: input.description ?? null,
+          sourceLanguage,
           externalSource: input.externalSource,
           externalId: input.externalId,
         })
         .onConflictDoUpdate({
           target: [jobTypes.tenantId, jobTypes.externalSource, jobTypes.externalId],
-          set: { name: input.name, description: input.description ?? null, updatedAt: new Date() },
+          set: {
+            name: input.name,
+            description: input.description ?? null,
+            sourceLanguage,
+            updatedAt: new Date(),
+          },
         })
         .returning();
       return row!;

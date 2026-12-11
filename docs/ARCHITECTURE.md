@@ -94,11 +94,13 @@ checklist/
 │   ├── storage/             # Extractable Blob/Photo StorageProvider (LocalDisk V1 -> S3/R2 V2)
 │   ├── time-tracking/       # Extractable TimeTrackingProvider interface & V1 Start/Stop adapter
 │   ├── hems-sync/           # Extractable read-only HEMS_Econ SQL Server sync module
+│   ├── template-import/     # Extractable Canonical JSON & PDF/Excel -> LLM template importer
 │   └── ui-design/           # Isolated Design System (tokens, themes, platform-neutral UI specs/primitives)
 ├── docs/
 │   ├── PRD.md
 │   ├── ARCHITECTURE.md
 │   ├── TASKS.md
+│   ├── sysadmin-guide.md    # Operator handbook (Chapter 1: Initial Setup & Configuration)
 │   └── templates/           # Generic reusable templates for future projects
 └── deploy/
     └── systemd/             # systemd unit templates & Caddyfile.example
@@ -258,9 +260,10 @@ erDiagram
 
 ### 5.2 Key Table Design Highlights
 - **Core Master Data (`tenants`, `users`, `customers`, `sites`, `job_types`):**
-  - `users`: keyed by `(tenant_id, username)` (plus optional `email`/`phone`), `role` (`employee | customer | ops_lead | sys_admin`), `preferred_language` (nullable → defaults to device locale), `password_hash` (Argon2id/scrypt), `external_source`, `external_id`.
-  - `customers`: `status` (`active | inactivity_warned | inactive | purged`), `default_requires_signoff`, `last_session_at`, `inactivity_warned_at`, `inactivated_at`, `purge_after_at` (`inactivated_at + 2 years`), `external_source`, `external_id`.
-  - `sites`: `customer_id`, `name`, `address`, `requires_signoff_override` (nullable), `is_active`.
+  - `users`: keyed by `(tenant_id, username)`, `given_name`, `family_name`, `display_name` (plus optional `email`/`phone`), `role` (`employee | customer | ops_lead | sys_admin`), `preferred_language` (nullable → defaults to device locale), `password_hash` (scrypt), `external_source`, `external_id`.
+  - `customers`: `given_name`, `family_name`, `name`, `default_job_type_id` (nullable FK to `job_types`, overridable per site or per job), `status` (`active | inactivity_warned | inactive | purged`), `default_requires_signoff`, `last_session_at`, `inactivity_warned_at`, `inactivated_at`, `purge_after_at` (`inactivated_at + 2 years`), `external_source`, `external_id`.
+  - `sites`: `customer_id`, `name`, `address`, `default_job_type_id` (nullable override), `requires_signoff_override` (nullable), `is_active`.
+  - `job_types`: `code`, `name`, `source_language` (default `'sv'`, translated via `translation_cache` with context `'job_type'`), `description`, `is_active`, `external_source`, `external_id`.
 - **Checklist Domain (`checklist_templates`, `template_items`, `site_item_overrides`, `jobs`, `job_checklist_items`, `job_item_events`):**
   - `template_items`: `template_id`, `item_key`, `source_language`, `source_text`, `sort_order`, `is_active`.
   - `site_item_overrides`: `site_id`, `template_id`, `override_type` (`add | subtract`), `target_template_item_id` (for `subtract`), `source_language` + `source_text` (for `add`), `sort_order`, plus nullable V1.1-ready columns `cadence_interval` & `cadence_offset`.

@@ -1,10 +1,12 @@
 import type { Command } from 'commander';
 import {
+  SUPPORTED_LOCALES,
   USER_ROLES,
   type AuthTokensResponse,
   type CustomerDto,
   type InviteUserResponse,
   type JobTypeDto,
+  type SupportedLocale,
   type UserDto,
   type UserRole,
 } from '@checklist/shared';
@@ -21,6 +23,15 @@ function parseRole(rawRole: string): UserRole {
     return rawRole as UserRole;
   }
   throw new Error(`Invalid role "${rawRole}". Expected one of: ${USER_ROLES.join(', ')}`);
+}
+
+function parseLocale(rawLang: string): SupportedLocale {
+  if ((SUPPORTED_LOCALES as readonly string[]).includes(rawLang)) {
+    return rawLang as SupportedLocale;
+  }
+  throw new Error(
+    `Invalid language "${rawLang}". Expected one of: ${SUPPORTED_LOCALES.join(', ')}`,
+  );
 }
 
 export function registerApiCommands(
@@ -69,6 +80,8 @@ export function registerApiCommands(
     .command('invite-user <username> <displayName> [role]')
     .description('Invite a user and print their oral 8-character activation OTP')
     .option('--customer-id <uuid>', 'Customer UUID (required when role is customer)')
+    .option('--given-name <name>', 'Optional given (first) name')
+    .option('--family-name <name>', 'Optional family (last) name')
     .option('--email <email>', 'Optional email address')
     .option('--phone <phone>', 'Optional phone number')
     .option('--lang <locale>', 'Optional preferred language (en|sv|es)')
@@ -77,14 +90,23 @@ export function registerApiCommands(
         username: string,
         displayName: string,
         roleArg: string | undefined,
-        opts: { customerId?: string; email?: string; phone?: string; lang?: string },
+        opts: {
+          customerId?: string;
+          givenName?: string;
+          familyName?: string;
+          email?: string;
+          phone?: string;
+          lang?: string;
+        },
       ) => {
         const role = parseRole(roleArg ?? 'employee');
         const payload: Record<string, unknown> = { username, displayName, role };
         if (opts.customerId) payload['customerId'] = opts.customerId;
+        if (opts.givenName) payload['givenName'] = opts.givenName;
+        if (opts.familyName) payload['familyName'] = opts.familyName;
         if (opts.email) payload['email'] = opts.email;
         if (opts.phone) payload['phone'] = opts.phone;
-        if (opts.lang) payload['preferredLanguage'] = opts.lang;
+        if (opts.lang) payload['preferredLanguage'] = parseLocale(opts.lang);
 
         const result = await getClient().post<InviteUserResponse>('/api/v1/auth/invite', payload);
         printJson(out, result);
@@ -127,9 +149,11 @@ export function registerApiCommands(
   program
     .command('list-job-types')
     .description('List configured job types')
-    .action(async () => {
+    .option('--lang <locale>', 'Translate job type names into target language (en|sv|es)')
+    .action(async (opts: { lang?: string }) => {
+      const qs = opts.lang ? `?lang=${encodeURIComponent(parseLocale(opts.lang))}` : '';
       const result = await getClient().get<JobTypeDto[] | { jobTypes: JobTypeDto[] }>(
-        '/api/v1/job-types',
+        `/api/v1/job-types${qs}`,
       );
       printJson(out, result);
     });

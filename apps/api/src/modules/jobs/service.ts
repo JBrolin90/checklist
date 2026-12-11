@@ -9,7 +9,7 @@ import type {
 } from '@checklist/shared';
 import type { ClockEventMetadata } from '@checklist/time-tracking';
 import type { AuthUser } from '../../types.js';
-import { notFound } from '../../http-errors.js';
+import { badRequest, notFound } from '../../http-errors.js';
 import {
   addJobNote,
   recordJobTimeAction,
@@ -31,7 +31,16 @@ export class JobService {
     if (!site) throw notFound('Site not found');
     const customer = await this.deps.repos.master.findCustomerById(tenantId, site.customerId);
     if (!customer) throw notFound('Customer not found');
-    const jobType = await this.deps.repos.master.findJobTypeById(tenantId, input.jobTypeId);
+
+    const resolvedJobTypeId =
+      input.jobTypeId ?? site.defaultJobTypeId ?? customer.defaultJobTypeId;
+    if (!resolvedJobTypeId) {
+      throw badRequest(
+        'jobTypeId is required when neither site nor customer has a defaultJobTypeId',
+      );
+    }
+
+    const jobType = await this.deps.repos.master.findJobTypeById(tenantId, resolvedJobTypeId);
     if (!jobType) throw notFound('Job type not found');
 
     const requiresSignoff =

@@ -31,6 +31,7 @@ export const TRANSLATION_CONTEXTS = [
   'checklist_item',
   'employee_note',
   'ui_string',
+  'job_type',
 ] as const;
 export type TranslationContext = (typeof TRANSLATION_CONTEXTS)[number];
 
@@ -65,6 +66,8 @@ export interface UserDto {
   tenantId: string;
   username: string;
   displayName: string;
+  givenName: string | null;
+  familyName: string | null;
   role: UserRole;
   customerId: string | null;
   preferredLanguage: SupportedLocale | null;
@@ -79,6 +82,9 @@ export interface CustomerDto {
   id: string;
   tenantId: string;
   name: string;
+  givenName: string | null;
+  familyName: string | null;
+  defaultJobTypeId: string | null;
   status: CustomerStatus;
   defaultRequiresSignoff: boolean;
   lastSessionAt: string | null;
@@ -96,6 +102,7 @@ export interface SiteDto {
   customerId: string;
   name: string;
   address: string | null;
+  defaultJobTypeId: string | null;
   requiresSignoffOverride: boolean | null;
   isActive: boolean;
   createdAt: string;
@@ -106,10 +113,29 @@ export interface JobTypeDto {
   tenantId: string;
   code: string;
   name: string;
+  sourceLanguage: SupportedLocale;
+  translatedName?: string;
+  translated?: boolean;
   description: string | null;
   isActive: boolean;
   externalSource: string | null;
   externalId: string | null;
+}
+
+export interface TemplateImportItemDto {
+  itemKey: string;
+  sourceLanguage: SupportedLocale;
+  sourceText: string;
+  sortOrder: number;
+}
+
+export interface TemplateImportPayloadDto {
+  version: 1;
+  jobTypeCode?: string;
+  jobTypeId?: string;
+  templateName: string;
+  defaultSourceLanguage: SupportedLocale;
+  items: TemplateImportItemDto[];
 }
 
 export interface TemplateItemDto {

@@ -17,8 +17,9 @@ import {
 } from './index.js';
 
 describe('hems-sync pure mappers', () => {
-  it('formats display name preferring PopularName then First+Last then fallback', () => {
-    expect(formatDisplayName('  Kalle AB ', 'Karl', 'Svensson', 'Fallback')).toBe('Kalle AB');
+  it('formats display name preferring First+Last then PopularName then fallback', () => {
+    expect(formatDisplayName('Kalle', 'Karl', 'Svensson', 'Fallback')).toBe('Karl Svensson');
+    expect(formatDisplayName('  Kalle AB ', null, '', 'Fallback')).toBe('Kalle AB');
     expect(formatDisplayName('', 'Åsa', 'Lindström', 'Fallback')).toBe('Åsa Lindström');
     expect(formatDisplayName(null, null, '  ', 'Customer #9')).toBe('Customer #9');
   });
@@ -83,6 +84,9 @@ describe('hems-sync pure mappers', () => {
     const mappedCust = mapHemsCustomerRow(pollutedCustomer, Date.parse('2026-01-01T00:00:00Z'));
     expect(JSON.stringify(mappedCust)).not.toContain('19800101');
     expect(JSON.stringify(mappedCust)).not.toContain('InvoiceFolder');
+    expect(mappedCust.customer.name).toBe('Anna Berg');
+    expect(mappedCust.customer.givenName).toBe('Anna');
+    expect(mappedCust.customer.familyName).toBe('Berg');
     expect(mappedCust.defaultSite.externalId).toBe('customer-10-default');
     expect(mappedCust.defaultSite.address).toBe('Sveavägen 1, 11157 Stockholm');
 
@@ -104,16 +108,20 @@ describe('hems-sync pure mappers', () => {
     const mappedEmp = mapHemsEmployeeRow(pollutedEmp, Date.parse('2026-01-01T00:00:00Z'));
     expect(JSON.stringify(mappedEmp)).not.toContain('19900202');
     expect(JSON.stringify(mappedEmp)).not.toContain('5000-1234567');
+    expect(mappedEmp.displayName).toBe('Maria Lopez');
+    expect(mappedEmp.givenName).toBe('Maria');
+    expect(mappedEmp.familyName).toBe('Lopez');
     expect(mappedEmp.email).toBe('maria@clean.se');
     expect(mappedEmp.isActive).toBe(true);
   });
 
-  it('maps HEMS job types with RUT/ROT flags', () => {
+  it('maps HEMS job types with RUT/ROT flags and sv sourceLanguage', () => {
     const mapped = mapHemsJobRow({ ID: 3, JobName: 'Hemstädning', RUT: true, ROT: false });
     expect(mapped.externalSource).toBe(HEMS_SOURCE_NAME);
     expect(mapped.externalId).toBe('3');
     expect(mapped.code).toBe('hems-hemstadning-3');
     expect(mapped.description).toBe('HEMS_Econ (RUT)');
+    expect(mapped.sourceLanguage).toBe('sv');
   });
 });
 

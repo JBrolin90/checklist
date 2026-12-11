@@ -143,4 +143,33 @@ export class TranslationOrchestrator {
 
     return result;
   }
+
+  async translateJobTypes<T extends { id: string; name: string; sourceLanguage: string }>(
+    tenantId: string,
+    jobTypes: T[],
+    targetLanguage: SupportedLocale,
+  ): Promise<
+    Array<T & { sourceLanguage: SupportedLocale; translatedName: string; translated: boolean }>
+  > {
+    const translatedMap = await this.translateEntries(
+      tenantId,
+      'job_type',
+      targetLanguage,
+      jobTypes.map((jt) => ({
+        key: jt.id,
+        sourceLanguage: jt.sourceLanguage,
+        sourceText: jt.name,
+      })),
+    );
+
+    return jobTypes.map((jt) => {
+      const tr = translatedMap.get(jt.id);
+      return {
+        ...jt,
+        sourceLanguage: normalizeLocale(jt.sourceLanguage) ?? 'sv',
+        translatedName: tr?.translatedText ?? jt.name,
+        translated: tr?.translated ?? false,
+      };
+    });
+  }
 }

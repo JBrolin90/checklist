@@ -1,4 +1,4 @@
-export type TranslationContext = 'checklist_item' | 'employee_note' | 'ui_string';
+export type TranslationContext = 'checklist_item' | 'employee_note' | 'ui_string' | 'job_type';
 
 export interface TranslationItemInput {
   key: string;

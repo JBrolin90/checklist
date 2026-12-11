@@ -41,9 +41,11 @@ describe('@checklist/db PostgreSQL integration', () => {
     await resetTestSchema(pool, TEST_SCHEMA);
     const first = await runMigrations(pool, TEST_SCHEMA);
     expect(first.applied).toContain('0001_initial.sql');
+    expect(first.applied).toContain('0002_names_jobtypes_defaults.sql');
     const second = await runMigrations(pool, TEST_SCHEMA);
     expect(second.applied).toEqual([]);
     expect(second.skipped).toContain('0001_initial.sql');
+    expect(second.skipped).toContain('0002_names_jobtypes_defaults.sql');
     db = createDb(pool);
   });
 
@@ -88,14 +90,30 @@ describe('@checklist/db PostgreSQL integration', () => {
     const tenant = await auth.createTenant({ slug: 'ops-tenant', name: 'Ops Tenant' });
     const emp = await auth.createUser(tenant.id, {
       username: 'maria',
-      displayName: 'Maria',
+      displayName: 'Maria Lopez',
+      givenName: 'Maria',
+      familyName: 'Lopez',
       role: 'employee',
       preferredLanguage: 'es',
     });
+    expect(emp.givenName).toBe('Maria');
+    expect(emp.familyName).toBe('Lopez');
+    const jobType = await master.createJobType(tenant.id, {
+      code: 'OFFICE',
+      name: 'Office Cleaning',
+      sourceLanguage: 'sv',
+    });
+    expect((await master.findJobTypeByCode(tenant.id, 'OFFICE'))?.sourceLanguage).toBe('sv');
     const cust = await master.createCustomer(tenant.id, {
-      name: 'CleanCo Client',
+      name: 'Anna Berg',
+      givenName: 'Anna',
+      familyName: 'Berg',
+      defaultJobTypeId: jobType.id,
       defaultRequiresSignoff: true,
     });
+    expect(cust.givenName).toBe('Anna');
+    expect(cust.familyName).toBe('Berg');
+    expect(cust.defaultJobTypeId).toBe(jobType.id);
     const custUser = await auth.createUser(tenant.id, {
       username: 'client1',
       displayName: 'Client User',
@@ -106,19 +124,19 @@ describe('@checklist/db PostgreSQL integration', () => {
       customerId: cust.id,
       name: 'Main Office',
       address: 'Storgatan 5',
+      defaultJobTypeId: jobType.id,
     });
-    const jobType = await master.createJobType(tenant.id, { code: 'OFFICE', name: 'Office Cleaning' });
+    expect(site.defaultJobTypeId).toBe(jobType.id);
     const tpl = await templates.upsertTemplate(tenant.id, {
       jobTypeId: jobType.id,
       name: 'Office Standard',
     });
-    const baseItem = await templates.addTemplateItem(tenant.id, {
-      templateId: tpl.id,
-      itemKey: 'vacuum',
-      sourceLanguage: 'sv',
-      sourceText: 'Dammsug golv',
-      sortOrder: 1,
-    });
+    expect((await templates.findTemplateByJobTypeId(tenant.id, jobType.id))?.id).toBe(tpl.id);
+    const replaced = await templates.replaceTemplateItems(tenant.id, tpl.id, [
+      { itemKey: 'vacuum', sourceLanguage: 'sv', sourceText: 'Dammsug golv', sortOrder: 1 },
+    ]);
+    expect(replaced).toHaveLength(1);
+    const baseItem = replaced[0]!;
     await templates.createSiteOverride(tenant.id, {
       siteId: site.id,
       templateId: tpl.id,

@@ -65,6 +65,7 @@ function buildMessages(
     checklist_item: 'cleaning and field-service checklist items',
     employee_note: 'short field-service employee notes',
     ui_string: 'application UI strings',
+    job_type: 'short service and job-type category names for cleaning and facility services',
   };
 
   const systemContent = [

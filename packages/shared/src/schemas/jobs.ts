@@ -22,7 +22,7 @@ export const clockEventMetadataSchema = z.object({
 
 export const createJobRequestSchema = z.object({
   siteId: z.string().uuid(),
-  jobTypeId: z.string().uuid(),
+  jobTypeId: z.string().uuid().optional(),
   scheduledDate: isoDateSchema,
   employeeUserIds: z.array(z.string().uuid()).min(1).max(50),
   requiresSignoffOverride: z.boolean().nullable().optional(),

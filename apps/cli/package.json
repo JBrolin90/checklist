@@ -22,7 +22,9 @@
   },
   "dependencies": {
     "@checklist/db": "*",
+    "@checklist/llm": "*",
     "@checklist/shared": "*",
+    "@checklist/template-import": "*",
     "commander": "^15.1.0"
   }
 }

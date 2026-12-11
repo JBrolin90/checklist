@@ -9,6 +9,7 @@ import {
 import type { ApiContext } from '../../types.js';
 import { assertUuid, notFound, parseOrThrow } from '../../http-errors.js';
 import { getAuthUser, requireRole } from '../auth/guard.js';
+import { registerTemplateImportRoute } from './import-route.js';
 
 const updateTemplateItemSchema = z.object({
   sourceLanguage: z.enum(SUPPORTED_LOCALES).optional(),
@@ -181,4 +182,6 @@ export async function registerTemplateRoutes(
       return { override: deactivated };
     },
   );
+
+  await registerTemplateImportRoute(app, ctx);
 }
