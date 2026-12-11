@@ -279,4 +279,61 @@ npm run cli -- run-retention
 
 ---
 
-*Planned future chapters for this guide: Chapter 2 — Production `systemd` & Caddy TLS Deployment · Chapter 3 — Backup & Restore (`rclone` Encrypted Off-Site) · Chapter 4 — Multi-Tenant SaaS Onboarding & Monitoring.*
+## Chapter 2: Production Server Provisioning & Operations (Fedora Mini PC)
+
+This chapter documents the native Linux (`systemd` + Caddy + PostgreSQL 18) production deployment on `sincera-mini` (`192.168.2.20`, Fedora Linux 45).
+
+### 2.1 Server Architecture & Paths
+
+| Component | Location / Unit | Notes |
+|---|---|---|
+| **Application Root** | `/opt/checklist` | Owned by unprivileged system user `checklist:checklist` |
+| **Production Environment** | `/etc/checklist/api.env` (`0600`) | Symlinked at `/opt/checklist/.env` so API and CLI share one source of truth |
+| **Photo Storage** | `/var/lib/checklist/uploads` (`0750`) | Sandboxed local disk store (`StorageProvider: local`); `ReadWritePaths` in systemd |
+| **PostgreSQL 18** | `postgresql.service` | Loopback-only (`localhost:5432`), `scram-sha-256`, database `checklist`, schema `public` |
+| **Backend API** | `checklist-api.service` | Binds strictly to `127.0.0.1:3001`, hardened systemd unit, retention timer enabled |
+| **Reverse Proxy & Web** | `caddy.service` (`/etc/caddy/Caddyfile`) | Serves `/opt/checklist/apps/web/dist` and proxies `/api/*` (SSE `flush_interval -1`), `/health`, `/ready`, `/openapi.json` |
+| **CLI Wrapper** | `/usr/local/bin/checklist-admin` | Run `su -s /bin/bash checklist -c "cd /opt/checklist && checklist-admin <cmd>"` |
+
+### 2.2 Headless Boot & Manual Desktop Access
+The server boots headless (`multi-user.target`) to save ~1+ GiB RAM while keeping KDE Plasma on disk:
+```bash
+# Check boot target
+systemctl get-default   # multi-user.target
+
+# Start desktop manually on the local console if ever needed:
+systemctl start graphical.target
+```
+
+### 2.3 Firewall & SELinux Hardening
+- **`firewalld` (`public` zone on `enp2s0`):** Allows only `ssh` (`22`), `http` (`80`), and `https` (`443`). PostgreSQL (`5432`) and Fastify (`3001`) are never exposed externally.
+- **SELinux (`Enforcing`):**
+  - `setsebool -P httpd_can_network_connect 1` allows Caddy to proxy to `127.0.0.1:3001`.
+  - `/opt/checklist/apps/web/dist` is labeled `httpd_sys_content_t` via `semanage fcontext` + `restorecon`.
+
+### 2.4 Enabling Public HTTPS via DDNS + Let's Encrypt
+Currently `/etc/caddy/Caddyfile` serves LAN HTTP on `:80` (`http://192.168.2.20/`). When you are ready to expose the server publicly with Dynu DDNS and router port-forwarding (`80/tcp` and `443/tcp` → `192.168.2.20`):
+1. Edit `/etc/caddy/Caddyfile` and replace `:80 {` with your public domain, e.g. `checklist.yourdomain.com {`.
+2. Reload Caddy:
+   ```bash
+   systemctl reload caddy.service
+   ```
+   Caddy automatically obtains and renews Let's Encrypt TLS certificates and redirects HTTP → HTTPS.
+
+### 2.5 Day-2 Operations & Redeployment
+```bash
+# Inspect service health and live logs
+systemctl status postgresql checklist-api caddy
+journalctl -u checklist-api -f
+
+# Bootstrap initial Sys Admin on sincera-mini (one-time)
+su -s /bin/bash checklist -c "cd /opt/checklist && checklist-admin bootstrap-admin --tenant-slug default --tenant-name 'Your Company' --username sysadmin --display-name 'Joachim Brolin'"
+
+# Update deployment from dev workstation
+rsync -az --delete --exclude node_modules --exclude .git --exclude .env --exclude uploads --exclude dist --exclude .expo /home/joachim/lab/prj/checklist/ root@192.168.2.20:/opt/checklist/
+ssh root@192.168.2.20 'chown -R checklist:checklist /opt/checklist && su -s /bin/bash checklist -c "cd /opt/checklist && npm ci --no-audit --no-fund && npm run build && checklist-admin migrate" && restorecon -Rv /opt/checklist/apps/web/dist && systemctl restart checklist-api caddy'
+```
+
+---
+
+*Planned future chapters: Chapter 3 — Backup & Restore (`rclone` Encrypted Off-Site) · Chapter 4 — Multi-Tenant SaaS Onboarding & Monitoring.*

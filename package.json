@@ -9,7 +9,7 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace=@checklist/shared && npm run build --workspace=@checklist/db && npm run build --workspace=@checklist/cli && npm run build --workspaces --if-present",
+    "build": "npm run build --workspace=@checklist/shared && npm run build --workspace=@checklist/db && npm run build --workspace=@checklist/llm && npm run build --workspace=@checklist/storage && npm run build --workspace=@checklist/time-tracking && npm run build --workspace=@checklist/ui-design && npm run build --workspace=@checklist/hems-sync && npm run build --workspace=@checklist/template-import && npm run build --workspace=@checklist/cli && npm run build --workspace=@checklist/api && npm run build --workspace=@checklist/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint --no-error-on-unmatched-pattern \"packages/*/src/**/*.{ts,tsx}\" \"apps/*/src/**/*.{ts,tsx}\" \"apps/mobile/**/*.{ts,tsx}\"",
     "test:unit": "npm run test:unit --workspaces --if-present",
