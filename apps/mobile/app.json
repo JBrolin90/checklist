@@ -15,7 +15,6 @@
     },
     "android": {
       "package": "com.checklist.field",
-      "edgeToEdgeEnabled": true,
       "permissions": ["android.permission.CAMERA"]
     },
     "plugins": [

@@ -13,6 +13,8 @@ coverage/
 # Mobile / Expo
 .expo/
 apps/mobile/.expo/
+apps/mobile/android/
+apps/mobile/ios/
 
 # Runtime uploads & logs
 uploads/

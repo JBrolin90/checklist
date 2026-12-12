@@ -31,7 +31,8 @@ export class ApiError extends Error {
 }
 
 export const DEFAULT_API_BASE_URL =
-  (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_API_URL) || 'http://127.0.0.1:3000';
+  (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_API_URL) ||
+  'https://sincera.casacam.net';
 
 export class MobileApiClient {
   private baseUrl: string;
