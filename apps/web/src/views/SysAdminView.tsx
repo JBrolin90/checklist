@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/endpoints.js';
 import type {
   AdminOverviewResponse,
+  CustomerDto,
   HealthResponse,
   RetentionRunSummary,
   SyncRunDto,
   UserDto,
 } from '../api/types.js';
-import { RoleBadge } from '../components/StatusBadge.js';
 import { useLocale } from '../context/LocaleContext.js';
+import { SysAdminUsersCard } from './SysAdminUsersCard.js';
 
 export function SysAdminView() {
   const { t } = useLocale();
@@ -16,6 +17,7 @@ export function SysAdminView() {
   const [ready, setReady] = useState<HealthResponse | null>(null);
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [users, setUsers] = useState<UserDto[]>([]);
+  const [customers, setCustomers] = useState<CustomerDto[]>([]);
   const [syncRuns, setSyncRuns] = useState<SyncRunDto[]>([]);
   const [retentionResult, setRetentionResult] = useState<RetentionRunSummary | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -24,17 +26,19 @@ export function SysAdminView() {
   const loadAll = useCallback(async () => {
     setError(null);
     try {
-      const [h, r, ov, u, sr] = await Promise.all([
+      const [h, r, ov, u, c, sr] = await Promise.all([
         api.health().catch(() => ({ status: 'not_ready' as const })),
         api.ready().catch(() => ({ status: 'not_ready' as const })),
         api.adminOverview(),
         api.listUsers(),
+        api.listCustomers(),
         api.listSyncRuns(),
       ]);
       setHealth(h);
       setReady(r);
       setOverview(ov);
       setUsers(u.users);
+      setCustomers(c.customers);
       setSyncRuns(sr.runs);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
@@ -188,31 +192,14 @@ export function SysAdminView() {
         </div>
       </div>
 
-      <div className="cl-card cl-stack">
-        <h3 style={{ margin: 0 }}>{t('admin.usersManagement')}</h3>
-        <ul className="cl-list">
-          {users.map((u) => (
-            <li key={u.id} className="cl-list-item cl-row-between">
-              <div className="cl-row">
-                <strong>{u.displayName}</strong>
-                <span className="cl-mono cl-muted">@{u.username}</span>
-                <RoleBadge role={u.role} />
-                {!u.isActive && <span className="cl-muted">({t('status.inactive')})</span>}
-              </div>
-              {u.isActive && (
-                <button
-                  type="button"
-                  className="cl-btn cl-btn-sm cl-btn-danger"
-                  disabled={busyAction !== null}
-                  onClick={() => void handleDeactivate(u.id)}
-                >
-                  {t('opsLead.deactivateCustomer').split(' ')[0]}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
+      <SysAdminUsersCard
+        users={users}
+        customers={customers}
+        busyAction={busyAction}
+        onDeactivate={handleDeactivate}
+        onRefresh={loadAll}
+        onError={setError}
+      />
     </div>
   );
 }

@@ -10,7 +10,7 @@ import {
 import { z } from 'zod';
 import type { ApiContext } from '../../types.js';
 import { assertUuid, forbidden, notFound, parseOrThrow } from '../../http-errors.js';
-import { getAuthUser, requireRole } from '../auth/guard.js';
+import { getAuthUser, hasRole, requireRole } from '../auth/guard.js';
 import { resolveViewerLanguage } from '../translations/service.js';
 import { registerMasterDataUserRoutes } from './user-routes.js';
 
@@ -79,11 +79,16 @@ export async function registerMasterDataRoutes(
     const { customerId } = request.params as { customerId: string };
     assertUuid(customerId, 'customerId');
 
-    if (actor.role === 'customer' && actor.customerId !== customerId) {
-      throw forbidden('Cannot access another customer');
-    }
-    if (actor.role === 'employee') {
-      throw forbidden('Employees cannot access customer master records');
+    if (!hasRole(actor, 'ops_lead', 'sys_admin')) {
+      if (hasRole(actor, 'customer') && actor.customerId === customerId) {
+        // allowed for own customer
+      } else {
+        throw forbidden(
+          hasRole(actor, 'customer')
+            ? 'Cannot access another customer'
+            : 'Employees cannot access customer master records',
+        );
+      }
     }
 
     const customer = await ctx.repos.master.findCustomerById(actor.tenantId, customerId);
@@ -110,11 +115,11 @@ export async function registerMasterDataRoutes(
 
   app.get('/api/v1/sites', async (request) => {
     const actor = getAuthUser(request);
-    if (actor.role === 'ops_lead' || actor.role === 'sys_admin') {
+    if (hasRole(actor, 'ops_lead', 'sys_admin')) {
       const sites = await ctx.repos.master.listSites(actor.tenantId);
       return { sites };
     }
-    if (actor.role === 'customer' && actor.customerId) {
+    if (hasRole(actor, 'customer') && actor.customerId) {
       const sites = await ctx.repos.master.listSitesByCustomer(actor.tenantId, actor.customerId);
       return { sites };
     }
@@ -126,11 +131,16 @@ export async function registerMasterDataRoutes(
     const { customerId } = request.params as { customerId: string };
     assertUuid(customerId, 'customerId');
 
-    if (actor.role === 'customer' && actor.customerId !== customerId) {
-      throw forbidden('Cannot access another customer sites');
-    }
-    if (actor.role === 'employee') {
-      throw forbidden('Employees cannot list customer sites');
+    if (!hasRole(actor, 'ops_lead', 'sys_admin')) {
+      if (hasRole(actor, 'customer') && actor.customerId === customerId) {
+        // allowed for own customer sites
+      } else {
+        throw forbidden(
+          hasRole(actor, 'customer')
+            ? 'Cannot access another customer sites'
+            : 'Employees cannot list customer sites',
+        );
+      }
     }
 
     const sites = await ctx.repos.master.listSitesByCustomer(actor.tenantId, customerId);

@@ -6,6 +6,7 @@ import {
   inviteUserRequestSchema,
   loginRequestSchema,
   logoutRequestSchema,
+  normalizeUserRoles,
   refreshTokenRequestSchema,
   type SupportedLocale,
 } from '@checklist/shared';
@@ -14,7 +15,7 @@ import type { ApiContext } from '../../types.js';
 import { badRequest, forbidden, notFound, parseOrThrow, unauthorized } from '../../http-errors.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { ACCESS_TOKEN_TTL_SECONDS } from './tokens.js';
-import { getAuthUser, requireRole } from './guard.js';
+import { getAuthUser, hasRole, requireRole } from './guard.js';
 
 const OTP_TTL_MS = 48 * 60 * 60 * 1000;
 
@@ -31,6 +32,7 @@ function serializeUserSummary(user: typeof users.$inferSelect) {
     givenName: user.givenName,
     familyName: user.familyName,
     role: user.role,
+    roles: user.roles && user.roles.length > 0 ? user.roles : [user.role],
     customerId: user.customerId,
     preferredLanguage: toLocale(user.preferredLanguage),
     isActive: user.isActive,
@@ -70,6 +72,7 @@ async function issueAuthTokens(
     userId: user.id,
     tenantId: user.tenantId,
     role: user.role,
+    roles: user.roles && user.roles.length > 0 ? user.roles : [user.role],
     username: user.username,
     customerId: user.customerId,
   });
@@ -96,9 +99,10 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: ApiContext):
     async (request, reply) => {
       const actor = getAuthUser(request);
       const body = parseOrThrow(inviteUserRequestSchema, request.body);
+      const { role, roles } = normalizeUserRoles(body.role, body.roles);
 
-      if (body.role === 'sys_admin' && actor.role !== 'sys_admin') {
-        throw forbidden('Only sys_admin may invite another sys_admin');
+      if (roles.includes('sys_admin') && !hasRole(actor, 'sys_admin')) {
+        throw forbidden('Only sys_admin may assign the sys_admin role');
       }
 
       if (body.customerId) {
@@ -113,12 +117,23 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: ApiContext):
           displayName: body.displayName,
           givenName: body.givenName ?? null,
           familyName: body.familyName ?? null,
-          role: body.role,
+          role,
+          roles,
           customerId: body.customerId ?? null,
           preferredLanguage: body.preferredLanguage ?? null,
           email: body.email ?? null,
           phone: body.phone ?? null,
         });
+      } else {
+        if (user.roles.includes('sys_admin') && !hasRole(actor, 'sys_admin')) {
+          throw forbidden('Only sys_admin may modify a sys_admin user');
+        }
+        const updated = await ctx.repos.auth.updateUserRoles(actor.tenantId, user.id, {
+          role,
+          roles,
+          ...(body.customerId !== undefined ? { customerId: body.customerId } : {}),
+        });
+        if (updated) user = updated;
       }
 
       const otp = generateOralOtp();

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MobileApiClient } from './services/api-client';
 import { parseSseChunk } from './services/sse-client';
-import { resolveRoleScreen } from './services/types';
+import { resolveAvailableScreens, resolveRoleScreen } from './services/types';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -52,6 +52,7 @@ describe('MobileApiClient auth, lang propagation, and auto-refresh', () => {
             username: 'anna',
             displayName: 'Anna',
             role: 'employee',
+            roles: ['employee'],
             customerId: null,
             preferredLanguage: 'sv',
             isActive: true,
@@ -92,6 +93,44 @@ describe('Role screen selector & SSE parser', () => {
     expect(resolveRoleScreen('customer')).toBe('customer');
     expect(resolveRoleScreen('ops_lead')).toBe('ops_lead');
     expect(resolveRoleScreen('sys_admin')).toBe('ops_lead');
+  });
+
+  it('computes distinct ordered mobile workspaces for multi-role users', () => {
+    expect(resolveAvailableScreens(['employee'])).toEqual(['employee']);
+    expect(resolveAvailableScreens(['sys_admin', 'employee', 'customer'])).toEqual([
+      'ops_lead',
+      'employee',
+      'customer',
+    ]);
+  });
+
+  it('sends PATCH /api/v1/users/:id/roles via updateUserRoles', async () => {
+    const calls: Array<{ url: string; method?: string; body?: string }> = [];
+    const mockFetch: typeof fetch = vi.fn(async (input, init) => {
+      calls.push({ url: String(input), method: init?.method, body: String(init?.body ?? '') });
+      return jsonResponse({
+        user: {
+          id: 'u2',
+          tenantId: 't1',
+          username: 'kalle',
+          displayName: 'Kalle',
+          role: 'ops_lead',
+          roles: ['ops_lead', 'employee'],
+          customerId: null,
+          preferredLanguage: 'sv',
+          isActive: true,
+          createdAt: '2026-06-05T10:00:00.000Z',
+        },
+      });
+    });
+
+    const api = new MobileApiClient({ baseUrl: 'https://api.example.com', fetchImpl: mockFetch });
+    api.setTokens('access-123', 'refresh-456');
+    const res = await api.updateUserRoles('u2', { roles: ['ops_lead', 'employee'] });
+    expect(res.user.roles).toEqual(['ops_lead', 'employee']);
+    expect(calls[0]?.method).toBe('PATCH');
+    expect(calls[0]?.url).toBe('https://api.example.com/api/v1/users/u2/roles');
+    expect(JSON.parse(calls[0]?.body ?? '{}')).toEqual({ roles: ['ops_lead', 'employee'] });
   });
 
   it('parses complete SSE event blocks and retains partial trailing frames', () => {

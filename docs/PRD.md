@@ -90,6 +90,7 @@ stateDiagram-v2
 - **FR-1.3:** The user activates their account using `username + OTP`, sets their credentials, and receives authenticated session tokens.
 - **FR-1.4:** Mobile clients store credentials/tokens using **OS standard secure storage** (iOS Keychain / Android Keystore).
 - **FR-1.5:** Every protected API and real-time stream endpoint MUST fail closed (`401 Unauthorized` / `403 Forbidden`) with strict tenant and role enforcement.
+- **FR-1.6:** **Multi-Role Users & Role Selector UI:** A single user account can hold **1..N roles** (`users.roles`: any non-empty subset of `employee`, `customer`, `ops_lead`, `sys_admin`), with `role` derived by priority (`sys_admin > ops_lead > employee > customer`). Web and Mobile user-invitation and user-management screens provide a multi-select **Role Selector** widget (plus a conditional Customer assignment selector when `customer` is selected) and allow editing existing users' roles via `PATCH /api/v1/users/:userId/roles` (only a `sys_admin` can grant or revoke `sys_admin`). Users with multiple roles can switch active workspaces in both Web and Mobile without re-logging in; when a user holds both `employee` and `customer`, job listings merge assigned crew jobs and customer-site jobs cleanly.
 
 ### FR-2: Master Data (`Customer -> Site`) & `HEMS_Econ` Sync
 - **FR-2.1:** A **Customer** can have **1..N Sites** (`Customer -> Site`), each with its own address and checklist customizations.
@@ -142,7 +143,7 @@ stateDiagram-v2
 
 ### FR-10: Sys Admin CLI, Configuration & Web Administration
 - **FR-10.1:** Sys Admin has both a **CLI** (`checklist-admin`) and a **Web** admin interface, documented in `/docs/sysadmin-guide.md`.
-- **FR-10.2:** CLI uses operator-friendly **employee** terminology (`list-employees`, `invite-employee`, `deactivate-employee`) alongside full user administration (`list-users`, `invite-user`, `deactivate-user`), plus `health`, `activate`, `login`, `list-customers` (showing given & family name + default job type), `list-job-types` (translated), `sync-hems [--dry-run]`, `run-retention [--dry-run]`, and `import-template` (canonical JSON or PDF/Excel on-the-fly via LLM).
+- **FR-10.2:** CLI uses operator-friendly **employee** terminology (`list-employees`, `invite-employee`, `deactivate-employee`) alongside full multi-role user administration (`list-users`, `invite-user` accepting comma-separated roles, `set-user-roles <userId> <roles>`, `deactivate-user`), plus `health`, `activate`, `login`, `list-customers` (showing given & family name + default job type), `list-job-types` (translated), `sync-hems [--dry-run]`, `run-retention [--dry-run]`, and `import-template` (canonical JSON or PDF/Excel on-the-fly via LLM).
 - **FR-10.3:** CLI provides dedicated configuration & connectivity-test commands for the **main PostgreSQL database** (`config db`) and the **LLM target** (`config llm`), plus local DB lifecycle commands (`migrate`, `bootstrap-admin`).
 
 ---

@@ -9,6 +9,7 @@ import type {
 } from '@checklist/shared';
 import type { ClockEventMetadata } from '@checklist/time-tracking';
 import type { AuthUser } from '../../types.js';
+import { hasRole } from '../auth/guard.js';
 import { badRequest, notFound } from '../../http-errors.js';
 import {
   addJobNote,
@@ -191,13 +192,26 @@ export class JobService {
 
   async listJobsForActor(actor: AuthUser, date?: string) {
     const targetDate = date ?? this.deps.clock.now().toISOString().slice(0, 10);
-    if (actor.role === 'employee') {
-      return this.deps.repos.job.listJobsForEmployeeOnDate(actor.tenantId, actor.userId, targetDate);
+    if (hasRole(actor, 'ops_lead', 'sys_admin')) {
+      return this.deps.repos.job.listJobsByDate(actor.tenantId, targetDate);
     }
-    if (actor.role === 'customer' && actor.customerId) {
-      return this.deps.repos.job.listJobsForCustomer(actor.tenantId, actor.customerId);
+    const merged = new Map<string, Awaited<ReturnType<typeof this.deps.repos.job.listJobsByDate>>[number]>();
+    if (hasRole(actor, 'employee')) {
+      const empJobs = await this.deps.repos.job.listJobsForEmployeeOnDate(
+        actor.tenantId,
+        actor.userId,
+        targetDate,
+      );
+      for (const j of empJobs) merged.set(j.id, j);
     }
-    return this.deps.repos.job.listJobsByDate(actor.tenantId, targetDate);
+    if (hasRole(actor, 'customer') && actor.customerId) {
+      const custJobs = await this.deps.repos.job.listJobsForCustomer(
+        actor.tenantId,
+        actor.customerId,
+      );
+      for (const j of custJobs) merged.set(j.id, j);
+    }
+    return Array.from(merged.values());
   }
 
   toggleItem(

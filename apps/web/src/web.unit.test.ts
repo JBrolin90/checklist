@@ -45,6 +45,7 @@ describe('ApiClient', () => {
             username: 'emp1',
             displayName: 'Emp 1',
             role: 'employee',
+            roles: ['employee'],
             customerId: null,
             preferredLanguage: 'en',
             isActive: true,
@@ -116,5 +117,7 @@ describe('resolveRoleView', () => {
     expect(resolveRoleView('customer')).toBe('customer');
     expect(resolveRoleView('ops_lead')).toBe('ops_lead');
     expect(resolveRoleView('sys_admin')).toBe('sys_admin');
+    expect(resolveRoleView('sys_admin', 'employee', ['sys_admin', 'employee'])).toBe('employee');
+    expect(resolveRoleView('ops_lead', 'sys_admin', ['ops_lead', 'employee'])).toBe('ops_lead');
   });
 });

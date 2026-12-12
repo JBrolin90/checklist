@@ -150,6 +150,10 @@ export class AdminHttpClient {
   post<T>(routePath: string, body?: unknown, auth = true): Promise<T> {
     return this.request<T>('POST', routePath, { body, auth });
   }
+
+  patch<T>(routePath: string, body?: unknown, auth = true): Promise<T> {
+    return this.request<T>('PATCH', routePath, { body, auth });
+  }
 }
 
 function formatValidationDetails(details: unknown): string {

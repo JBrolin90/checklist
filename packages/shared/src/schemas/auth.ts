@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizeUserRoles } from '../roles.js';
 import { SUPPORTED_LOCALES, USER_ROLES } from '../types.js';
 
 export const userRoleSchema = z.enum(USER_ROLES);
@@ -30,18 +31,43 @@ export const inviteUserRequestSchema = z
     displayName: z.string().trim().min(1).max(120),
     givenName: z.string().trim().min(1).max(100).nullable().optional(),
     familyName: z.string().trim().min(1).max(100).nullable().optional(),
-    role: userRoleSchema,
+    role: userRoleSchema.optional(),
+    roles: z.array(userRoleSchema).min(1).optional(),
     customerId: z.string().uuid().nullable().optional(),
     preferredLanguage: supportedLocaleSchema.nullable().optional(),
     email: z.string().trim().email().max(255).nullable().optional(),
     phone: z.string().trim().min(4).max(32).nullable().optional(),
   })
   .superRefine((data, ctx) => {
-    if (data.role === 'customer' && !data.customerId) {
+    if (!data.role && (!data.roles || data.roles.length === 0)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['roles'],
+        message: 'At least one role is required',
+      });
+      return;
+    }
+    const resolved = normalizeUserRoles(data.role, data.roles);
+    if (resolved.roles.includes('customer') && !data.customerId) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['customerId'],
-        message: 'customerId is required when inviting a customer user',
+        message: 'customerId is required when inviting a user with customer role',
+      });
+    }
+  });
+
+export const updateUserRolesRequestSchema = z
+  .object({
+    roles: z.array(userRoleSchema).min(1),
+    customerId: z.string().uuid().nullable().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.roles.includes('customer') && data.customerId === null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['customerId'],
+        message: 'customerId cannot be cleared while customer role is assigned',
       });
     }
   });
@@ -85,6 +111,7 @@ export const userSummarySchema = z.object({
   givenName: z.string().nullable().optional(),
   familyName: z.string().nullable().optional(),
   role: userRoleSchema,
+  roles: z.array(userRoleSchema).min(1),
   customerId: z.string().uuid().nullable(),
   preferredLanguage: supportedLocaleSchema.nullable(),
   isActive: z.boolean(),
@@ -103,6 +130,7 @@ export const sseTicketResponseSchema = z.object({
 });
 
 export type InviteUserRequest = z.infer<typeof inviteUserRequestSchema>;
+export type UpdateUserRolesRequest = z.infer<typeof updateUserRolesRequestSchema>;
 export type InviteUserResponse = z.infer<typeof inviteUserResponseSchema>;
 export type ActivateAccountRequest = z.infer<typeof activateAccountRequestSchema>;
 export type LoginRequest = z.infer<typeof loginRequestSchema>;

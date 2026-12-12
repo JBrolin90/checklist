@@ -24,12 +24,13 @@ To enforce **SRP**, **DRY**, and clean boundaries, work is divided across specia
 
 ## 2. Quality Gates (Mandatory Before Merging Any Feature Branch)
 
-1. **Static Safety & File Size:** `pnpm typecheck` and `pnpm lint` pass across all workspaces with zero errors, including the **~200-line target / strict < 300-line maximum** per source code file (`max-lines`).
-2. **Module Isolation:** No circular imports; `packages/*` never imports from `apps/*`; routes never import raw `pg.Pool` directly.
-3. **Unit Tests:** Every extractable package and API submodule has passing unit tests (`pnpm test:unit`).
-4. **Database Integration Tests:** Passing tests against the isolated PostgreSQL **test schema** (`checklist_test`) on the dev PostgreSQL server (`pnpm test:integration`).
-5. **Security Check:** Every new endpoint explicitly declares auth + role + tenant/resource guards; negative `401`/`403` tests are mandatory.
-6. **UI Separation Check:** UI components consume design tokens/primitives from `packages/ui-design` rather than scattering hardcoded colors/spacing.
+1. **Static Safety & File Size:** `npm run build`, `npm run typecheck`, `npm run lint`, and `npm run check:lines` pass across all workspaces with zero errors, enforcing the **~200-line target / strict < 300-line maximum** (`max-lines: 299`).
+2. **Module Isolation:** No circular imports; `packages/*` never imports from `apps/*`; routes never import raw `pg.Pool` directly; `packages/shared/src/index.ts` never imports `node:*`.
+3. **Unit Tests:** Every extractable package and API submodule has passing unit tests (`npm test`).
+4. **Database Integration Tests:** Passing tests against isolated PostgreSQL **`*_test` schemas** (`checklist_test`, `checklist_enh_test`, `checklist_cli_test`, `checklist_roles_test`, `checklist_db_roles_test`) via `vitest run --no-file-parallelism`.
+5. **Security Check:** Every new endpoint explicitly declares `requireAuth`, `requireRole` / `hasRole`, and tenant/resource guards; negative `401`/`403` tests (including `sys_admin` grant/revoke protection) are mandatory.
+6. **UI Separation Check:** UI components consume design tokens/primitives from `packages/ui-design` with zero hardcoded `#hex` literals.
+7. **Living Documentation Gate (`AGENTS.md`):** Every feature, schema, endpoint, CLI, or UI change updates `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/TASKS.md`, `docs/sysadmin-guide.md`, and `wiki/*` in the same commit with verified relative links.
 
 ---
 
@@ -88,7 +89,7 @@ flowchart LR
 | ID | Task | Owner | Target | Verification / Done Criteria |
 |---|---|---|---|---|
 | **T2.1** | Fastify composition root + Zod/OpenAPI 3.1 auto-docs + `pino` redacted logging + `/health` and `/ready` endpoints | Backend Engineer | `apps/api` | OpenAPI JSON served; `/ready` checks PG + storage |
-| **T2.2** | Fail-closed Auth & RBAC module: `invite` (oral 8-char OTP), `activate` (`username + otp -> password + tokens`), `login`, `refresh`, `logout`, `me`, global `requireAuth`, `requireRole`, resource ownership guards | Backend Engineer | `apps/api/src/modules/auth` | Integration tests confirm **every** protected route rejects unauthenticated/wrong-role/wrong-tenant calls with `401`/`403` |
+| **T2.2** | Fail-closed Auth & Multi-Role RBAC module: `invite` (oral 8-char OTP, `roles[]`), `PATCH /api/v1/users/:userId/roles`, `activate`, `login`, `refresh`, `logout`, `me`, global `requireAuth`, `hasRole` / `requireRole`, resource ownership guards | Backend Engineer | `apps/api/src/modules/auth`, `master-data` | Integration tests confirm **every** protected route rejects unauthenticated/wrong-role/wrong-tenant calls with `401`/`403` and protects `sys_admin` roles |
 | **T2.3** | Master Data & Template modules: CRUD for Customers, Sites (1:N), Job Types, Job-Type Templates (per-item `source_language`), and Site Add/Subtract Overrides | Backend Engineer | `apps/api/src/modules/master-data`, `templates` | Integration tests verify multi-site overrides & tenant isolation |
 | **T2.4** | Jobs, JIT Session Generation & Translation Orchestration: schedule/assign jobs (1..N crew), `GET /api/v1/my-jobs/today` (daily pre-generation + PG cache + batched LLM call + graceful fallback) | Backend Engineer | `apps/api/src/modules/jobs`, `translations` | Integration tests verify immutable snapshots, mixed-language items (`sv`/`es`), cache reuse, and degraded fallback |
 | **T2.5** | Execution, SSE Peer Sync, Notes, Immutable Photos & Sign-Off: item toggle + `job_item_events` audit, SSE stream (`/api/v1/jobs/:id/events`), append-only notes + async LLM translation, multipart JPEG upload (no employee delete), Start/Stop time entries, optional customer sign-off | Backend Engineer | `apps/api/src/modules/jobs`, `realtime`, `media` | Integration tests verify SSE broadcast to peers, photo immutability, note translation, and sign-off gating |
@@ -103,7 +104,7 @@ flowchart LR
 | **T3A.1** | Web shell: React + Vite, typed API client, auth flow (oral OTP activation + login), language switcher (`en`/`sv`/`es`), consuming `packages/ui-design` | Web Engineer + UI Designer | `apps/web` | Builds cleanly; i18n switches live; strict role routing |
 | **T3A.2** | Operation Lead Web views: Customer/Site management, Template & Site-Override editor (with per-item language tag), Job dispatch & multi-employee crew assignment, live monitor (15–30s refresh + manual refresh + visible timestamp), Inactivity Warning inbox, HEMS Sync trigger | Web Engineer | `apps/web` | All O-L workflows verified end-to-end against local API |
 | **T3A.3** | Customer Web view: Live job tracker (15–30s auto-refresh + manual refresh + visible timestamp), translated notes with "Show original" toggle, exception photo viewer, conditional Sign-Off button (visible only when enabled) | Web Engineer | `apps/web` | Verified that sign-off button is hidden when disabled and functional when enabled |
-| **T3A.4** | Employee & Sys Admin Web views: Employee daily checklist execution on web; Sys Admin health/config/user/retention/sync overview | Web Engineer | `apps/web` | Role-scoped views verified against `403` guard boundaries |
+| **T3A.4** | Employee & Sys Admin Web views: Employee daily checklist execution on web; Sys Admin health/config/user/retention/sync overview; multi-role `RoleSelector`, inline role editing, and header workspace switcher | Web Engineer | `apps/web` | Role-scoped views & multi-role switching verified against `403` guard boundaries |
 
 #### Phase 3B — Unified Mobile App (`apps/mobile` — Expo SDK 58, Android & iOS)
 | ID | Task | Owner | Target | Verification / Done Criteria |
@@ -111,7 +112,7 @@ flowchart LR
 | **T3B.1** | Expo SDK 58 monorepo setup (Metro hoisting, `react-native-safe-area-context`, native stack/tab navigation), `expo-secure-store` auth, `expo-localization` default language, consuming `packages/ui-design` | Mobile Engineer + UI Designer | `apps/mobile` | Clean Android & iOS native look/feel; zero status-bar overlap on edge-to-edge Android |
 | **T3B.2** | Employee Mobile flow: Daily shift pre-fetch (multiple jobs/day), Start/Stop time tracking, real-time SSE peer updates, complete/uncomplete checkboxes, append-only notes | Mobile Engineer | `apps/mobile` | Live two-device (or device + web) test confirms instant peer checkbox sync |
 | **T3B.3** | Sandboxed BYOD Exception Photo manager: `expo-camera` + `expo-image-manipulator` JPEG compression → cellular upload → private app dir storage (never personal gallery) + automatic 2-day purge of **server-confirmed synced** files only (with pending-upload warning) | Mobile Engineer | `apps/mobile` | Unit tests for purge logic (never deletes unsynced); device verification confirms gallery untouched |
-| **T3B.4** | Customer & Operation Lead Mobile views: Customer live tracking (15–30s refresh + timestamp + conditional sign-off on customer's device); O-L quick status, crew overview, and OTP invite helper | Mobile Engineer | `apps/mobile` | Verified role-adaptive navigation for Employee, Customer, and O-L in single app |
+| **T3B.4** | Customer & Operation Lead Mobile views: Customer live tracking (15–30s refresh + timestamp + conditional sign-off on customer's device); O-L quick status, crew overview, multi-role `RoleSelector` / `InviteUserCard` / `UsersRolesListCard`, and multi-role header workspace switcher | Mobile Engineer | `apps/mobile` | Verified role-adaptive navigation and workspace switching across all roles in single app |
 
 #### Phase 3C — Sys Admin CLI (`apps/cli`) & `HEMS_Econ` Sync (`packages/hems-sync`)
 | ID | Task | Owner | Target | Verification / Done Criteria |

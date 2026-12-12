@@ -6,6 +6,7 @@ export interface AuthSessionUser {
   username: string;
   displayName: string;
   role: UserRole;
+  roles: UserRole[];
   customerId: string | null;
   preferredLanguage: SupportedLocale | null;
   isActive: boolean;
@@ -46,4 +47,16 @@ export function resolveRoleScreen(role: UserRole): RoleScreenTarget {
   if (role === 'employee') return 'employee';
   if (role === 'customer') return 'customer';
   return 'ops_lead';
+}
+
+/**
+ * Returns the distinct ordered mobile workspaces available to a multi-role user.
+ */
+export function resolveAvailableScreens(roles: readonly UserRole[]): RoleScreenTarget[] {
+  const seen = new Set<RoleScreenTarget>();
+  for (const role of roles) {
+    seen.add(resolveRoleScreen(role));
+  }
+  const order: RoleScreenTarget[] = ['ops_lead', 'employee', 'customer'];
+  return order.filter((target) => seen.has(target));
 }

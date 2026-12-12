@@ -24,6 +24,7 @@ export const svMessages: TranslationBundle = {
   'nav.admin': 'Systemadmin',
   'nav.settings': 'Inställningar',
   'nav.language': 'Språk',
+  'nav.switchRole': 'Arbetsyta',
 
   'employee.todayJobs': 'Dagens uppdrag',
   'employee.noJobsToday': 'Inga tilldelade uppdrag idag.',
@@ -95,6 +96,12 @@ export const svMessages: TranslationBundle = {
   'role.customer': 'Kund',
   'role.ops_lead': 'Driftledare',
   'role.sys_admin': 'Systemadministratör',
+
+  'users.roles': 'Roller',
+  'users.selectRoles': 'Välj roller',
+  'users.editRoles': 'Ändra roller',
+  'users.saveRoles': 'Spara roller',
+  'users.selectAtLeastOneRole': 'Välj minst en roll.',
 
   'common.save': 'Spara',
   'common.cancel': 'Avbryt',

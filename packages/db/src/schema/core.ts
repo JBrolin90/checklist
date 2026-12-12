@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   index,
@@ -114,6 +115,11 @@ export const users = pgTable(
     givenName: text('given_name'),
     familyName: text('family_name'),
     role: text('role').$type<UserRole>().notNull(),
+    roles: text('roles')
+      .array()
+      .$type<UserRole[]>()
+      .notNull()
+      .default(sql`ARRAY['employee']::text[]`),
     email: text('email'),
     phone: text('phone'),
     preferredLanguage: text('preferred_language'),

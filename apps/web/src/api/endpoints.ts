@@ -14,6 +14,7 @@ import type {
   SupportedLocale,
   TemplateItemInput,
   UpdateCustomerRequest,
+  UpdateUserRolesRequest,
 } from '@checklist/shared';
 import { apiClient } from './client.js';
 import type {
@@ -90,6 +91,11 @@ export const api = {
     apiClient.request<{ jobType: JobTypeDto }>('/api/v1/job-types', { method: 'POST', body }),
   listUsers: (role?: string) =>
     apiClient.request<{ users: UserDto[] }>('/api/v1/users', { query: { role } }),
+  updateUserRoles: (userId: string, body: UpdateUserRolesRequest) =>
+    apiClient.request<{ user: UserDto }>(`/api/v1/users/${userId}/roles`, {
+      method: 'PATCH',
+      body,
+    }),
   deactivateUser: (userId: string) =>
     apiClient.request<{ user: { id: string; username: string; isActive: boolean } }>(
       `/api/v1/users/${userId}/deactivate`,

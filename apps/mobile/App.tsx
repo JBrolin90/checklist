@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, StatusBar, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { t, type JobDto, type SupportedLocale } from '@checklist/shared';
-import { colors } from '@checklist/ui-design';
+import { t, userHasRole, type JobDto, type SupportedLocale } from '@checklist/shared';
+import { colors, radii, spacing, typography } from '@checklist/ui-design';
 import { AuthScreen } from './src/components/AuthScreen';
 import { NativeHeader } from './src/components/NativeHeader';
 import { useLocale } from './src/hooks/useLocale';
@@ -12,13 +12,14 @@ import { EmployeeJobScreen } from './src/screens/EmployeeJobScreen';
 import { OpsLeadScreen } from './src/screens/OpsLeadScreen';
 import { DEFAULT_API_BASE_URL, MobileApiClient } from './src/services/api-client';
 import { secureStorage } from './src/services/secure-storage';
-import { resolveRoleScreen, type AuthSessionUser } from './src/services/types';
+import { resolveAvailableScreens, resolveRoleScreen, type AuthSessionUser, type RoleScreenTarget } from './src/services/types';
 
 function MobileAppShell() {
   const [user, setUser] = useState<AuthSessionUser | null>(null);
   const [bootstrapping, setBootstrapping] = useState(true);
   const [serverUrl, setServerUrl] = useState(DEFAULT_API_BASE_URL);
   const [activeEmployeeJob, setActiveEmployeeJob] = useState<JobDto | null>(null);
+  const [selectedScreen, setSelectedScreen] = useState<RoleScreenTarget | null>(null);
   const { locale, setLocale } = useLocale(user?.preferredLanguage);
 
   const api = useMemo(
@@ -31,6 +32,7 @@ function MobileAppShell() {
         onAuthExpired: async () => {
           await secureStorage.clearTokens();
           setUser(null);
+          setSelectedScreen(null);
           setActiveEmployeeJob(null);
         },
       }),
@@ -82,6 +84,7 @@ function MobileAppShell() {
     api.setTokens(null, null);
     await secureStorage.clearTokens();
     setActiveEmployeeJob(null);
+    setSelectedScreen(null);
     setUser(null);
   };
 
@@ -121,7 +124,11 @@ function MobileAppShell() {
     );
   }
 
-  const target = resolveRoleScreen(user.role);
+  const userRoles = user.roles?.length ? user.roles : [user.role];
+  const availableScreens = resolveAvailableScreens(userRoles);
+  const fallbackTarget = resolveRoleScreen(user.role);
+  const target: RoleScreenTarget =
+    selectedScreen && availableScreens.includes(selectedScreen) ? selectedScreen : fallbackTarget;
   const headerTitle =
     target === 'employee'
       ? activeEmployeeJob
@@ -136,11 +143,43 @@ function MobileAppShell() {
       <NativeHeader
         title={headerTitle}
         locale={locale}
-        role={user.role}
+        roles={userRoles}
         onBack={activeEmployeeJob ? () => setActiveEmployeeJob(null) : undefined}
         onLocaleChange={handleLocaleChange}
         onSignOut={() => void handleSignOut()}
       />
+      {availableScreens.length > 1 ? (
+        <View style={styles.switcherBar}>
+          <Text style={styles.switcherLabel}>{t(locale, 'nav.switchRole')}</Text>
+          <View style={styles.switcherChips}>
+            {availableScreens.map((screen) => {
+              const active = screen === target;
+              const label =
+                screen === 'employee'
+                  ? t(locale, 'role.employee')
+                  : screen === 'customer'
+                    ? t(locale, 'role.customer')
+                    : t(locale, 'role.ops_lead');
+              return (
+                <Pressable
+                  key={screen}
+                  onPress={() => {
+                    setSelectedScreen(screen);
+                    if (screen !== 'employee') setActiveEmployeeJob(null);
+                  }}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  style={[styles.switcherChip, active ? styles.switcherChipActive : null]}
+                >
+                  <Text style={[styles.switcherChipText, active ? styles.switcherChipTextActive : null]}>
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
       {target === 'employee' ? (
         activeEmployeeJob ? (
           <EmployeeJobScreen
@@ -155,7 +194,7 @@ function MobileAppShell() {
       ) : target === 'customer' ? (
         <CustomerJobsScreen api={api} locale={locale} />
       ) : (
-        <OpsLeadScreen api={api} locale={locale} />
+        <OpsLeadScreen api={api} locale={locale} allowSysAdmin={userHasRole(user, 'sys_admin')} />
       )}
     </View>
   );
@@ -173,4 +212,39 @@ export default function App() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface.canvas },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.surface.canvas },
+  switcherBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surface.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border.subtle,
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[2],
+    gap: spacing[2],
+  },
+  switcherLabel: {
+    fontSize: typography.scale.xs.fontSize,
+    fontWeight: typography.fontWeights.semibold,
+    color: colors.text.secondary,
+  },
+  switcherChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[1] },
+  switcherChip: {
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    backgroundColor: colors.surface.surfaceSubtle,
+    borderRadius: radii.full,
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[1],
+  },
+  switcherChipActive: {
+    borderColor: colors.accent.primary,
+    backgroundColor: colors.accent.primarySoft,
+  },
+  switcherChipText: {
+    fontSize: typography.scale.xs.fontSize,
+    fontWeight: typography.fontWeights.semibold,
+    color: colors.text.primary,
+  },
+  switcherChipTextActive: { color: colors.accent.primary },
 });

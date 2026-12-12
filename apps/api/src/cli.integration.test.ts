@@ -109,10 +109,16 @@ describe('checklist-admin CLI <-> live Fastify API integration', () => {
     expect(loginOut).toContain('Logged in as sysadmin (sys_admin)');
 
     const inviteOut = JSON.parse(
-      await runCli(['invite-user', 'opslead', 'Operations Lead', 'ops_lead', '--lang', 'sv']),
+      await runCli(['invite-user', 'opslead', 'Operations Lead', 'ops_lead,employee', '--lang', 'sv']),
     ) as { userId: string; username: string; otp: string; expiresAt: string };
     expect(inviteOut.username).toBe('opslead');
     expect(inviteOut.otp).toHaveLength(8);
+
+    const setRolesOut = JSON.parse(
+      await runCli(['set-user-roles', inviteOut.userId, 'ops_lead']),
+    ) as { user: { role: string; roles: string[] } };
+    expect(setRolesOut.user.role).toBe('ops_lead');
+    expect(setRolesOut.user.roles).toEqual(['ops_lead']);
 
     const usersOut = JSON.parse(await runCli(['list-users'])) as { users: Array<{ username: string }> };
     expect(usersOut.users.map((u) => u.username)).toEqual(expect.arrayContaining(['sysadmin', 'opslead']));

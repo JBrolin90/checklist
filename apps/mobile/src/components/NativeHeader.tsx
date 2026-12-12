@@ -10,6 +10,7 @@ export interface NativeHeaderProps {
   title: string;
   locale: SupportedLocale;
   role?: UserRole;
+  roles?: readonly UserRole[];
   onBack?: () => void;
   onLocaleChange: (next: SupportedLocale) => void;
   onSignOut?: () => void;
@@ -19,6 +20,7 @@ export function NativeHeader({
   title,
   locale,
   role,
+  roles,
   onBack,
   onLocaleChange,
   onSignOut,
@@ -26,6 +28,7 @@ export function NativeHeader({
   const insets = useSafeAreaInsets();
   const { tokens } = usePlatformTheme();
   const isCentered = tokens.headerTitleAlign === 'center';
+  const displayRoles = roles && roles.length > 0 ? roles : role ? [role] : [];
 
   const cycleLocale = () => {
     const idx = SUPPORTED_LOCALES.indexOf(locale);
@@ -67,7 +70,13 @@ export function NativeHeader({
               <Text numberOfLines={1} style={[styles.title, { fontFamily: tokens.fontFamily }]}>
                 {title}
               </Text>
-              {role ? <RoleBadge role={role} locale={locale} /> : null}
+              {displayRoles.length > 0 ? (
+                <View style={styles.rolesRow}>
+                  {displayRoles.map((r) => (
+                    <RoleBadge key={r} role={r} locale={locale} />
+                  ))}
+                </View>
+              ) : null}
             </View>
           ) : null}
         </View>
@@ -77,7 +86,13 @@ export function NativeHeader({
             <Text numberOfLines={1} style={[styles.title, { fontFamily: tokens.fontFamily }]}>
               {title}
             </Text>
-            {role ? <RoleBadge role={role} locale={locale} /> : null}
+            {displayRoles.length > 0 ? (
+              <View style={styles.rolesRow}>
+                {displayRoles.map((r) => (
+                  <RoleBadge key={r} role={r} locale={locale} />
+                ))}
+              </View>
+            ) : null}
           </View>
         ) : null}
 
@@ -136,6 +151,11 @@ const styles = StyleSheet.create({
   titleBlock: {
     flex: 1,
     gap: 2,
+  },
+  rolesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing[1],
   },
   title: {
     fontSize: typography.scale.lg.fontSize,

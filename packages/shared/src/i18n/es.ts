@@ -24,6 +24,7 @@ export const esMessages: TranslationBundle = {
   'nav.admin': 'Administración',
   'nav.settings': 'Ajustes',
   'nav.language': 'Idioma',
+  'nav.switchRole': 'Espacio',
 
   'employee.todayJobs': 'Trabajos de hoy',
   'employee.noJobsToday': 'No hay trabajos asignados para hoy.',
@@ -95,6 +96,12 @@ export const esMessages: TranslationBundle = {
   'role.customer': 'Cliente',
   'role.ops_lead': 'Jefe de operaciones',
   'role.sys_admin': 'Administrador de sistemas',
+
+  'users.roles': 'Roles',
+  'users.selectRoles': 'Seleccionar roles',
+  'users.editRoles': 'Editar roles',
+  'users.saveRoles': 'Guardar roles',
+  'users.selectAtLeastOneRole': 'Selecciona al menos un rol.',
 
   'common.save': 'Guardar',
   'common.cancel': 'Cancelar',

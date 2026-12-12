@@ -74,6 +74,7 @@ describe('auth schemas', () => {
       givenName: 'Anna',
       familyName: 'Lind',
       role: 'employee',
+      roles: ['employee'],
       customerId: null,
       preferredLanguage: 'sv',
       isActive: true,

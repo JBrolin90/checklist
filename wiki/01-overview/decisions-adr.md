@@ -11,7 +11,7 @@ related:
   - ../02-development/codebase-and-packages.md
 ---
 
-# Architecture Decision Records (ADR-001 — ADR-012)
+# Architecture Decision Records (ADR-001 — ADR-013)
 
 | ID | Decision | Rationale & Guardrail |
 |---|---|---|
@@ -27,3 +27,4 @@ related:
 | **ADR-010** | **Native Linux `systemd` + Caddy Auto-TLS (DDNS)** | Zero container overhead on the Celeron mini PC; Caddy handles Let's Encrypt certificates and HTTP/2+HTTP/3 automatically for `sincera.casacam.net`. |
 | **ADR-011** | **Expo SDK 58 CNG Standalone Builds** | Single React Native codebase produces genuine native iOS & Android apps (`com.checklist.field`) without Expo Go in production; `@checklist/shared/otp` isolates Node `crypto` away from Metro. |
 | **ADR-012** | **Shared Core Master Data for Future ERP** | `HEMS_Econ` sync (`@checklist/hems-sync`) populates `tenants`, `customers`, `sites`, `users`, and `job_types` idempotently while excluding PII/payroll, preparing PostgreSQL to host future Scheduling, Invoicing, and Salary modules. |
+| **ADR-013** | **Multi-Role RBAC (`users.roles TEXT[]`) & `AGENTS.md` Living-Doc Mandate** | Stores `roles TEXT[]` (with `resolvePrimaryRole` fallback `sys_admin > ops_lead > employee > customer`), exposes `RoleSelector` chips + workspace switchers on Web & Mobile and `PATCH /api/v1/users/:userId/roles` with `sys_admin` grant/revoke protection; root `AGENTS.md` auto-enforces keeping `docs/` and `wiki/` in sync on every change. |

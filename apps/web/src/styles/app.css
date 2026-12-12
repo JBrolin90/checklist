@@ -267,3 +267,32 @@
   max-width: 440px;
   margin: var(--cl-space-8) auto;
 }
+
+.cl-role-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cl-space-2);
+}
+
+.cl-role-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cl-space-2);
+  min-height: var(--cl-touch-min);
+  padding: var(--cl-space-1) var(--cl-space-3);
+  border-radius: var(--cl-radius-full);
+  border: 1px solid var(--cl-color-border-default);
+  background: var(--cl-color-surface-surface);
+  color: var(--cl-color-text-secondary);
+  font-size: var(--cl-font-size-sm);
+  font-weight: var(--cl-font-weight-medium);
+  cursor: pointer;
+  user-select: none;
+}
+
+.cl-role-chip-active {
+  background: var(--cl-color-accent-primary-muted);
+  border-color: var(--cl-color-accent-primary);
+  color: var(--cl-color-accent-primary);
+  font-weight: var(--cl-font-weight-semibold);
+}

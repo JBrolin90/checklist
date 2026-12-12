@@ -13,8 +13,9 @@
    - Each app and library owns its own directory, `package.json`, `tsconfig.json`, and dedicated unit test suite.
 2. **DRY, SRP & Small-File Discipline:**
    - Single Responsibility Principle at module, service, and component levels—no monolithic route files (`index.ts` is strictly wiring) and no single-file UI dumps.
-   - **Code File Length Limit:** Keep every source code file within **~200 lines** and **strictly under 300 lines** (enforced via ESLint `max-lines` and PR review). Split cohesive submodules, hooks, helpers, and UI components proactively rather than letting files grow.
-   - Shared schemas, DTOs, domain types, and i18n keys live once in `packages/shared` (Single Source of Truth across API, Web, Mobile, and CLI).
+   - **Code File Length Limit:** Keep every source code file within **~200 lines** and **strictly under 300 lines** (enforced via ESLint `max-lines` and `npm run check:lines`). Split cohesive submodules, hooks, helpers, and UI components proactively rather than letting files grow.
+   - Shared schemas, DTOs, domain types, role helpers (`packages/shared/src/roles.ts`), and i18n keys live once in `packages/shared` (Single Source of Truth across API, Web, Mobile, and CLI).
+   - **Workspace Rule (`AGENTS.md`):** Root [AGENTS.md](../AGENTS.md) is auto-loaded on every Antigravity session in this repository to enforce the Living Documentation Mandate, code guardrails, and mandatory verification gate.
 3. **Hexagonal Architecture (Ports & Adapters):**
    - Domain logic depends only on TypeScript interfaces (`TranslationProvider`, `StorageProvider`, `TimeTrackingProvider`, `MasterDataSyncProvider`, `RealtimeBroker`, `Clock`), never concrete HTTP clients, disk APIs, or external databases.
 4. **Fail-Closed Security by Default:**
@@ -260,7 +261,7 @@ erDiagram
 
 ### 5.2 Key Table Design Highlights
 - **Core Master Data (`tenants`, `users`, `customers`, `sites`, `job_types`):**
-  - `users`: keyed by `(tenant_id, username)`, `given_name`, `family_name`, `display_name` (plus optional `email`/`phone`), `role` (`employee | customer | ops_lead | sys_admin`), `preferred_language` (nullable → defaults to device locale), `password_hash` (scrypt), `external_source`, `external_id`.
+  - `users`: keyed by `(tenant_id, username)`, `given_name`, `family_name`, `display_name` (plus optional `email`/`phone`), `roles TEXT[]` (`employee | customer | ops_lead | sys_admin`, GIN-indexed via migration `0003_user_roles.sql`) plus primary `role` derived by `resolvePrimaryRole` (`sys_admin > ops_lead > employee > customer`), `preferred_language` (nullable → defaults to device locale), `password_hash` (scrypt), `external_source`, `external_id`.
   - `customers`: `given_name`, `family_name`, `name`, `default_job_type_id` (nullable FK to `job_types`, overridable per site or per job), `status` (`active | inactivity_warned | inactive | purged`), `default_requires_signoff`, `last_session_at`, `inactivity_warned_at`, `inactivated_at`, `purge_after_at` (`inactivated_at + 2 years`), `external_source`, `external_id`.
   - `sites`: `customer_id`, `name`, `address`, `default_job_type_id` (nullable override), `requires_signoff_override` (nullable), `is_active`.
   - `job_types`: `code`, `name`, `source_language` (default `'sv'`, translated via `translation_cache` with context `'job_type'`), `description`, `is_active`, `external_source`, `external_id`.
@@ -385,18 +386,18 @@ sequenceDiagram
 - **Mobile Token Storage:** `expo-secure-store` (iOS Keychain / Android Keystore).
 - **Authorization Guards:**
   - `requireAuth` runs globally on `/api/v1/*` (except public auth endpoints).
-  - `requireRole(...)` enforces role permissions.
-  - Resource-level scoping: Employees can only access jobs in `job_assignments` for their `user_id`; Customers can only access jobs belonging to their `customer_id`.
+  - `hasRole` / `requireRole(...)` check multi-role intersection against `actor.roles` (`sys_admin > ops_lead > employee > customer`); `POST /api/v1/auth/invite` and `PATCH /api/v1/users/:userId/roles` block non-`sys_admin` callers from granting or revoking `sys_admin`.
+  - Resource-level scoping: `assertJobAccess` and `listJobsForActor` evaluate all held roles (Employees access assigned jobs in `job_assignments`; Customers access jobs belonging to their `customer_id`; dual-role employee+customer accounts merge both views).
   - SSE streams authenticate via `Authorization` header (or short-lived single-use SSE ticket token for browser `EventSource`).
 
 ### 7.2 UI Design System & Cross-Platform Strategy
-- **`packages/ui-design`:** Owned by the **UI Designer** role. Defines color palette, semantic status colors (pending/done/warning/error), spacing scale, typography tokens, layout blueprints, and accessibility contrast rules—versioned and testable in isolation.
+- **`packages/ui-design`:** Owned by the **UI Designer** role. Defines color palette, semantic status colors (pending/done/warning/error), spacing scale, typography tokens, layout blueprints, and accessibility contrast rules—versioned and testable in isolation. Zero hardcoded `#hex` literals in client apps.
 - **Mobile (`apps/mobile` — React Native / Expo SDK 58):**
-  - Single role-aware app adapting tabs/navigation to Employee, Customer, or Operation Lead.
+  - Single multi-role app (`resolveAvailableScreens(user.roles)`) displaying all role badges in `NativeHeader`, a workspace switcher bar when a user holds multiple workspaces, and `RoleSelector` / `InviteUserCard` / `UsersRolesListCard` in Ops Lead view.
   - Uses native navigation headers/tabs (`react-native-screens` + `react-native-safe-area-context`) for authentic iOS and Android platform look & feel.
   - Local sandbox photo manager (`expo-camera` + `expo-image-manipulator` JPEG compression + `expo-file-system` private dir + startup/daily cleanup deleting **only server-confirmed synced** files older than 48h).
 - **Web (`apps/web` — React + Vite SPA):**
-  - Role-aware layouts for Employee, Customer, Operation Lead, and Sys Admin.
+  - Role-aware layouts for Employee, Customer, Operation Lead, and Sys Admin with header role switcher (`nav.switchRole`) and `RoleSelector` chip widgets on both Sys Admin (`SysAdminUsersCard`) and Ops Lead (`UsersInvitePanel`) user forms.
   - Visible **"Last refreshed"** timestamp + 15–30s auto-refresh + manual refresh button on tracking views.
 
 ---

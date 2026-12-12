@@ -14,7 +14,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:unit": "vitest run src/*.unit.test.ts",
-    "test:integration": "vitest run src/*.integration.test.ts"
+    "test:integration": "vitest run --no-file-parallelism src/*.integration.test.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.0",

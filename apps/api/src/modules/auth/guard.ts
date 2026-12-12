@@ -1,5 +1,5 @@
 import type { FastifyRequest } from 'fastify';
-import type { SupportedLocale, UserRole } from '@checklist/shared';
+import { userHasRole, type SupportedLocale, type UserRole } from '@checklist/shared';
 import type { ApiContext, AuthUser } from '../../types.js';
 import { forbidden, notFound, unauthorized } from '../../http-errors.js';
 
@@ -70,10 +70,15 @@ export function createRequireAuth(ctx: ApiContext) {
       username: user.username,
       displayName: user.displayName,
       role: user.role,
+      roles: user.roles && user.roles.length > 0 ? user.roles : [user.role],
       customerId: user.customerId,
       preferredLanguage: toSupportedLocale(user.preferredLanguage),
     };
   };
+}
+
+export function hasRole(user: Pick<AuthUser, 'role' | 'roles'>, ...roles: UserRole[]): boolean {
+  return userHasRole(user, ...roles);
 }
 
 export function getAuthUser(request: FastifyRequest): AuthUser {
@@ -84,11 +89,10 @@ export function getAuthUser(request: FastifyRequest): AuthUser {
 }
 
 export function requireRole(...roles: UserRole[]) {
-  const allowed = new Set<UserRole>(roles);
   return async function roleGuard(request: FastifyRequest): Promise<void> {
     const user = getAuthUser(request);
-    if (!allowed.has(user.role)) {
-      throw forbidden(`Role "${user.role}" is not permitted for this action`);
+    if (!hasRole(user, ...roles)) {
+      throw forbidden(`Role "${user.roles.join(', ')}" is not permitted for this action`);
     }
   };
 }
@@ -117,24 +121,20 @@ export async function assertJobAccess(
     throw notFound('Job site not found');
   }
 
-  if (user.role === 'ops_lead' || user.role === 'sys_admin') {
+  if (hasRole(user, 'ops_lead', 'sys_admin')) {
     return { jobId: job.id, siteId: site.id, customerId: site.customerId };
   }
 
-  if (user.role === 'employee') {
+  if (hasRole(user, 'employee')) {
     const assigned = await deps.isEmployeeAssigned(user.tenantId, job.id, user.userId);
-    if (!assigned) {
-      throw forbidden('Employee is not assigned to this job');
+    if (assigned) {
+      return { jobId: job.id, siteId: site.id, customerId: site.customerId };
     }
+  }
+
+  if (hasRole(user, 'customer') && user.customerId && user.customerId === site.customerId) {
     return { jobId: job.id, siteId: site.id, customerId: site.customerId };
   }
 
-  if (user.role === 'customer') {
-    if (!user.customerId || user.customerId !== site.customerId) {
-      throw forbidden('Customer cannot access jobs belonging to another customer');
-    }
-    return { jobId: job.id, siteId: site.id, customerId: site.customerId };
-  }
-
-  throw forbidden('Access denied');
+  throw forbidden('User does not have access to this job');
 }

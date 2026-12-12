@@ -22,6 +22,7 @@ export const enMessages = {
   'nav.admin': 'System Admin',
   'nav.settings': 'Settings',
   'nav.language': 'Language',
+  'nav.switchRole': 'Workspace',
 
   'employee.todayJobs': "Today's Jobs",
   'employee.noJobsToday': 'No jobs assigned for today.',
@@ -93,6 +94,12 @@ export const enMessages = {
   'role.customer': 'Customer',
   'role.ops_lead': 'Operation Lead',
   'role.sys_admin': 'Sys Admin',
+
+  'users.roles': 'Roles',
+  'users.selectRoles': 'Select Roles',
+  'users.editRoles': 'Edit Roles',
+  'users.saveRoles': 'Save Roles',
+  'users.selectAtLeastOneRole': 'Select at least one role.',
 
   'common.save': 'Save',
   'common.cancel': 'Cancel',

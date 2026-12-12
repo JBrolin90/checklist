@@ -10,6 +10,7 @@ import type {
   LoginRequest,
   SupportedLocale,
   TimeEntryDto,
+  UpdateUserRolesRequest,
   UserDto,
 } from '@checklist/shared';
 import type { ApiNotification, AuthSessionUser, AuthTokensPayload, InviteUserResult } from './types';
@@ -206,5 +207,11 @@ export class MobileApiClient {
   listNotifications(): Promise<{ notifications: ApiNotification[] }> { return this.request('/api/v1/notifications'); }
   inviteUser(payload: InviteUserRequest): Promise<InviteUserResult> {
     return this.request('/api/v1/auth/invite', { method: 'POST', body: payload });
+  }
+  updateUserRoles(userId: string, payload: UpdateUserRolesRequest): Promise<{ user: UserDto }> {
+    return this.request(`/api/v1/users/${encodeURIComponent(userId)}/roles`, {
+      method: 'PATCH',
+      body: payload,
+    });
   }
 }

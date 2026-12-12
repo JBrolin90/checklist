@@ -96,7 +96,7 @@ npm run cli -- config llm \
 ---
 
 #### Step 3 — Apply PostgreSQL Migrations (`migrate`)
-Creates the target schema if needed, initializes the `_migrations` ledger, and applies all pending SQL migrations idempotently (`0001_initial.sql`, `0002_names_jobtypes_defaults.sql`, etc.):
+Creates the target schema if needed, initializes the `_migrations` ledger, and applies all pending SQL migrations idempotently (`0001_initial.sql`, `0002_names_jobtypes_defaults.sql`, `0003_user_roles.sql`, etc.):
 
 ```bash
 npm run cli -- migrate
@@ -195,8 +195,11 @@ npm run cli -- list-employees             # Shows employees with givenName, fami
 Generate an oral 8-character OTP to hand verbally to staff:
 
 ```bash
-# Invite an Operations Lead:
-npm run cli -- invite-user opslead "Anna Lind" ops_lead --given-name Anna --family-name Lind --lang sv
+# Invite a multi-role Operations Lead + Employee:
+npm run cli -- invite-user opslead "Anna Lind" ops_lead,employee --given-name Anna --family-name Lind --lang sv
+
+# Update roles on an existing user:
+npm run cli -- set-user-roles <user-uuid> ops_lead,employee
 
 # Invite a Cleaning Employee (shorthand employee command):
 npm run cli -- invite-employee maria.lopez Maria Lopez --lang es --phone "+46701234567"
@@ -207,11 +210,12 @@ npm run cli -- deactivate-employee <employee-uuid>
 
 | Command | Arguments & Key Options |
 |---|---|
-| `list-employees` | Lists all employees (`role = employee`) with `givenName`, `familyName`, `displayName`, `username`, `isActive`. |
+| `list-employees` | Lists all employees (`employee` in `roles`) with `givenName`, `familyName`, `displayName`, `username`, `isActive`. |
 | `invite-employee <username> <givenName> <familyName>` | Creates/re-invites an employee and prints an oral 8-char OTP. Options: `--lang <en\|sv\|es>`, `--email`, `--phone`. |
 | `deactivate-employee <employeeId>` | Deactivates the employee account and revokes active refresh sessions. |
-| `list-users [--role <role>]` | Lists accounts across all roles (`employee`, `customer`, `ops_lead`, `sys_admin`). |
-| `invite-user <username> <displayName> [role]` | Invites any role. Options: `--given-name`, `--family-name`, `--customer-id <uuid>` (required for `customer`), `--lang`, `--email`, `--phone`. |
+| `list-users [--role <role>]` | Lists accounts across all roles (`employee`, `customer`, `ops_lead`, `sys_admin`) with their full `roles` list. |
+| `invite-user <username> <displayName> [roles]` | Invites a user with one or comma-separated roles (e.g. `ops_lead,employee`). Options: `--given-name`, `--family-name`, `--customer-id <uuid>` (required when `customer` is included), `--lang`, `--email`, `--phone`. |
+| `set-user-roles <userId> <roles>` | Updates assigned roles (`PATCH /api/v1/users/:userId/roles`). Options: `--customer-id <uuid>` (required if `customer` role is included). |
 
 ---
 

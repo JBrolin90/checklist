@@ -2,6 +2,7 @@ import type { Command } from 'commander';
 import {
   SUPPORTED_LOCALES,
   USER_ROLES,
+  normalizeUserRoles,
   type AuthTokensResponse,
   type CustomerDto,
   type InviteUserResponse,
@@ -23,6 +24,15 @@ function parseRole(rawRole: string): UserRole {
     return rawRole as UserRole;
   }
   throw new Error(`Invalid role "${rawRole}". Expected one of: ${USER_ROLES.join(', ')}`);
+}
+
+function parseRolesList(rawRoles: string): { role: UserRole; roles: UserRole[] } {
+  const parts = rawRoles
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map(parseRole);
+  return normalizeUserRoles(undefined, parts);
 }
 
 function parseLocale(rawLang: string): SupportedLocale {
@@ -77,9 +87,9 @@ export function registerApiCommands(
     });
 
   program
-    .command('invite-user <username> <displayName> [role]')
-    .description('Invite a user and print their oral 8-character activation OTP')
-    .option('--customer-id <uuid>', 'Customer UUID (required when role is customer)')
+    .command('invite-user <username> <displayName> [roles]')
+    .description('Invite a user (supports comma-separated roles, e.g. ops_lead,employee) and print oral OTP')
+    .option('--customer-id <uuid>', 'Customer UUID (required when roles include customer)')
     .option('--given-name <name>', 'Optional given (first) name')
     .option('--family-name <name>', 'Optional family (last) name')
     .option('--email <email>', 'Optional email address')
@@ -99,8 +109,8 @@ export function registerApiCommands(
           lang?: string;
         },
       ) => {
-        const role = parseRole(roleArg ?? 'employee');
-        const payload: Record<string, unknown> = { username, displayName, role };
+        const { role, roles } = parseRolesList(roleArg ?? 'employee');
+        const payload: Record<string, unknown> = { username, displayName, role, roles };
         if (opts.customerId) payload['customerId'] = opts.customerId;
         if (opts.givenName) payload['givenName'] = opts.givenName;
         if (opts.familyName) payload['familyName'] = opts.familyName;
@@ -112,6 +122,21 @@ export function registerApiCommands(
         printJson(out, result);
       },
     );
+
+  program
+    .command('set-user-roles <userId> <roles>')
+    .description('Update roles (comma-separated, e.g. ops_lead,employee) for an existing user')
+    .option('--customer-id <uuid>', 'Customer UUID (required when adding customer role)')
+    .action(async (userId: string, rolesArg: string, opts: { customerId?: string }) => {
+      const { roles } = parseRolesList(rolesArg);
+      const body: Record<string, unknown> = { roles };
+      if (opts.customerId) body['customerId'] = opts.customerId;
+      const result = await getClient().patch<{ user: UserDto }>(
+        `/api/v1/users/${encodeURIComponent(userId)}/roles`,
+        body,
+      );
+      printJson(out, result);
+    });
 
   program
     .command('list-users')

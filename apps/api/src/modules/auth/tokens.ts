@@ -10,6 +10,7 @@ export interface AccessTokenClaims {
   sub: string;
   tenantId: string;
   role: UserRole;
+  roles?: UserRole[];
   username: string;
   customerId: string | null;
   iat: number;
@@ -46,6 +47,7 @@ export class TokenService {
     userId: string;
     tenantId: string;
     role: UserRole;
+    roles?: UserRole[];
     username: string;
     customerId: string | null;
   }): string {
@@ -55,6 +57,7 @@ export class TokenService {
       sub: payload.userId,
       tenantId: payload.tenantId,
       role: payload.role,
+      roles: payload.roles && payload.roles.length > 0 ? payload.roles : [payload.role],
       username: payload.username,
       customerId: payload.customerId,
       iat: nowSec,
@@ -94,6 +97,7 @@ export class TokenService {
         sub: parsed.sub,
         tenantId: parsed.tenantId,
         role: parsed.role,
+        roles: Array.isArray(parsed.roles) && parsed.roles.length > 0 ? parsed.roles : [parsed.role],
         username: parsed.username,
         customerId: parsed.customerId ?? null,
         iat: parsed.iat ?? 0,

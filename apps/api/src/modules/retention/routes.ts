@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { triggerRetentionRequestSchema } from '@checklist/shared';
 import type { ApiContext } from '../../types.js';
 import { assertUuid, notFound, parseOrThrow } from '../../http-errors.js';
-import { getAuthUser, requireRole } from '../auth/guard.js';
+import { getAuthUser, hasRole, requireRole } from '../auth/guard.js';
 
 export async function registerRetentionRoutes(
   app: FastifyInstance,
@@ -24,7 +24,7 @@ export async function registerRetentionRoutes(
     { preHandler: requireRole('ops_lead', 'sys_admin') },
     async (request) => {
       const actor = getAuthUser(request);
-      const roleFilter = actor.role === 'ops_lead' ? 'ops_lead' : undefined;
+      const roleFilter = hasRole(actor, 'sys_admin') ? undefined : 'ops_lead';
       const notifications = await ctx.repos.retention.listNotifications(actor.tenantId, roleFilter);
       return { notifications };
     },

@@ -19,7 +19,10 @@ related:
 ## Product & Workflows
 
 **Q: Why is there one unified mobile app instead of separate apps for Employees, Customers, and Operation Leads?**  
-A: Maintaining one React Native (Expo) app (`com.checklist.field`) eliminates duplicated builds and store submissions. Upon login, `resolveRoleScreen(user.role)` adapts the entire navigation and UI to the user's role.
+A: Maintaining one React Native (Expo) app (`com.checklist.field`) eliminates duplicated builds and store submissions. Upon login, `resolveAvailableScreens(user.roles)` enables every workspace matching the user's roles, and a header switcher bar lets multi-role users switch between Operation Lead, Employee, and Customer views cleanly.
+
+**Q: Can a single user account hold multiple roles (e.g. `ops_lead` + `employee`)?**  
+A: Yes. Both Web and Mobile use the multi-select `RoleSelector` widget when inviting users or editing existing users (`Edit Roles`), and `checklist-admin` accepts comma-separated roles (`ops_lead,employee`) on `invite-user` and `set-user-roles`. Non-`sys_admin` callers cannot grant or revoke `sys_admin`.
 
 **Q: Can multiple cleaning employees work on the same job at the same time?**  
 A: Yes. Operation Leads assign 1..N employees to a job. Checkboxes, notes, and photos are synced in real time between peer devices via SSE (`GET /api/v1/jobs/:jobId/events`). In V1, any assigned employee can complete or uncomplete any item, and every transition is recorded in `job_item_events`.

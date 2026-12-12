@@ -69,6 +69,7 @@ export interface UserDto {
   givenName: string | null;
   familyName: string | null;
   role: UserRole;
+  roles: UserRole[];
   customerId: string | null;
   preferredLanguage: SupportedLocale | null;
   email: string | null;

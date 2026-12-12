@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { ChecklistDb } from '../client.js';
 import {
   tenants,
@@ -20,6 +20,7 @@ export interface CreateUserInput {
   givenName?: string | null;
   familyName?: string | null;
   role: UserRole;
+  roles?: UserRole[];
   email?: string | null;
   phone?: string | null;
   preferredLanguage?: string | null;
@@ -54,6 +55,7 @@ export function createAuthRepo(db: ChecklistDb) {
     },
 
     async createUser(tenantId: string, input: CreateUserInput) {
+      const mergedRoles = Array.from(new Set<UserRole>([input.role, ...(input.roles ?? [])]));
       const [row] = await db
         .insert(users)
         .values({
@@ -63,6 +65,7 @@ export function createAuthRepo(db: ChecklistDb) {
           givenName: input.givenName ?? null,
           familyName: input.familyName ?? null,
           role: input.role,
+          roles: mergedRoles,
           email: input.email ?? null,
           phone: input.phone ?? null,
           preferredLanguage: input.preferredLanguage ?? null,
@@ -96,9 +99,29 @@ export function createAuthRepo(db: ChecklistDb) {
 
     async listUsers(tenantId: string, role?: UserRole) {
       const cond = role
-        ? and(eq(users.tenantId, tenantId), eq(users.role, role))
+        ? and(eq(users.tenantId, tenantId), sql`${role} = ANY(${users.roles})`)
         : eq(users.tenantId, tenantId);
       return db.select().from(users).where(cond).orderBy(users.username);
+    },
+
+    async updateUserRoles(
+      tenantId: string,
+      userId: string,
+      input: { role: UserRole; roles: UserRole[]; customerId?: string | null },
+    ) {
+      const mergedRoles = Array.from(new Set<UserRole>([input.role, ...input.roles]));
+      const now = new Date();
+      const [row] = await db
+        .update(users)
+        .set({
+          role: input.role,
+          roles: mergedRoles,
+          ...(input.customerId !== undefined ? { customerId: input.customerId } : {}),
+          updatedAt: now,
+        })
+        .where(and(eq(users.tenantId, tenantId), eq(users.id, userId)))
+        .returning();
+      return row ?? null;
     },
 
     async activateUserPassword(tenantId: string, userId: string, passwordHash: string) {

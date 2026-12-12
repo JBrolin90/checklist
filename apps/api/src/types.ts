@@ -50,6 +50,7 @@ export interface AuthUser {
   username: string;
   displayName: string;
   role: UserRole;
+  roles: UserRole[];
   customerId: string | null;
   preferredLanguage: SupportedLocale | null;
 }

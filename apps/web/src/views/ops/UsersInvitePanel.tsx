@@ -1,27 +1,34 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   SUPPORTED_LOCALES,
+  userHasRole,
   type InviteUserResponse,
   type SupportedLocale,
   type UserRole,
 } from '@checklist/shared';
 import { api } from '../../api/endpoints.js';
 import type { CustomerDto, UserDto } from '../../api/types.js';
+import { RoleSelector } from '../../components/RoleSelector.js';
 import { RoleBadge } from '../../components/StatusBadge.js';
+import { useAuth } from '../../context/AuthContext.js';
 import { useLocale } from '../../context/LocaleContext.js';
 
-const INVITABLE_ROLES: UserRole[] = ['employee', 'customer', 'ops_lead'];
-
 export function UsersInvitePanel() {
+  const { user: currentUser } = useAuth();
   const { t } = useLocale();
+  const allowSysAdmin = currentUser ? userHasRole(currentUser, 'sys_admin') : false;
+
   const [users, setUsers] = useState<UserDto[]>([]);
   const [customers, setCustomers] = useState<CustomerDto[]>([]);
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [role, setRole] = useState<UserRole>('employee');
+  const [selectedRoles, setSelectedRoles] = useState<UserRole[]>(['employee']);
   const [customerId, setCustomerId] = useState('');
   const [preferredLanguage, setPreferredLanguage] = useState<SupportedLocale>('sv');
   const [inviteResult, setInviteResult] = useState<InviteUserResponse | null>(null);
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [editRoles, setEditRoles] = useState<UserRole[]>([]);
+  const [editCustomerId, setEditCustomerId] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -41,19 +48,35 @@ export function UsersInvitePanel() {
 
   const handleInvite = async (e: FormEvent) => {
     e.preventDefault();
+    if (selectedRoles.length === 0) return;
     setError(null);
     setInviteResult(null);
     try {
       const res = await api.inviteUser({
         username: username.trim(),
         displayName: displayName.trim(),
-        role,
-        customerId: role === 'customer' ? customerId : null,
+        roles: selectedRoles,
+        customerId: selectedRoles.includes('customer') ? customerId : null,
         preferredLanguage,
       });
       setInviteResult(res);
       setUsername('');
       setDisplayName('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('error.unknownError'));
+    }
+  };
+
+  const handleSaveRoles = async (u: UserDto) => {
+    if (editRoles.length === 0) return;
+    setError(null);
+    try {
+      await api.updateUserRoles(u.id, {
+        roles: editRoles,
+        customerId: editRoles.includes('customer') ? (editCustomerId || u.customerId || customers[0]?.id || null) : null,
+      });
+      setEditingUserId(null);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
@@ -69,22 +92,21 @@ export function UsersInvitePanel() {
         <div className="cl-grid-2">
           <input className="cl-input" placeholder={t('auth.username')} required value={username} onChange={(e) => setUsername(e.target.value)} />
           <input className="cl-input" placeholder="Display Name" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-          <select className="cl-select" value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
-            {INVITABLE_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-          </select>
           <select className="cl-select" value={preferredLanguage} onChange={(e) => setPreferredLanguage(e.target.value as SupportedLocale)}>
             {SUPPORTED_LOCALES.map((loc) => <option key={loc} value={loc}>{loc.toUpperCase()}</option>)}
           </select>
         </div>
 
-        {role === 'customer' && (
+        <RoleSelector selectedRoles={selectedRoles} onChange={setSelectedRoles} allowSysAdmin={allowSysAdmin} />
+
+        {selectedRoles.includes('customer') && (
           <select className="cl-select" value={customerId} onChange={(e) => setCustomerId(e.target.value)} required>
             {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         )}
 
         <div>
-          <button type="submit" className="cl-btn cl-btn-primary">
+          <button type="submit" className="cl-btn cl-btn-primary" disabled={selectedRoles.length === 0}>
             {t('opsLead.inviteUser')}
           </button>
         </div>
@@ -102,16 +124,56 @@ export function UsersInvitePanel() {
       <div className="cl-card cl-stack">
         <h3 style={{ margin: 0 }}>{t('nav.users')}</h3>
         <ul className="cl-list">
-          {users.map((u) => (
-            <li key={u.id} className="cl-list-item cl-row-between">
-              <div className="cl-row">
-                <strong>{u.displayName}</strong>
-                <span className="cl-mono cl-muted">@{u.username}</span>
-                <RoleBadge role={u.role} />
-              </div>
-              <span className="cl-muted">{u.isActive ? t('status.active') : t('status.inactive')}</span>
-            </li>
-          ))}
+          {users.map((u) => {
+            const uRoles = u.roles?.length ? u.roles : [u.role];
+            const isEditing = editingUserId === u.id;
+            const canEdit = allowSysAdmin || !uRoles.includes('sys_admin');
+            return (
+              <li key={u.id} className="cl-list-item cl-stack" style={{ gap: 'var(--cl-space-2)' }}>
+                <div className="cl-row-between">
+                  <div className="cl-row">
+                    <strong>{u.displayName}</strong>
+                    <span className="cl-mono cl-muted">@{u.username}</span>
+                    {uRoles.map((r) => <RoleBadge key={r} role={r} />)}
+                  </div>
+                  <div className="cl-row">
+                    <span className="cl-muted">{u.isActive ? t('status.active') : t('status.inactive')}</span>
+                    {canEdit && !isEditing && (
+                      <button
+                        type="button"
+                        className="cl-btn cl-btn-sm"
+                        onClick={() => {
+                          setEditingUserId(u.id);
+                          setEditRoles(uRoles);
+                          setEditCustomerId(u.customerId ?? customers[0]?.id ?? '');
+                        }}
+                      >
+                        {t('users.editRoles')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {isEditing && (
+                  <div className="cl-stack" style={{ gap: 'var(--cl-space-2)' }}>
+                    <RoleSelector selectedRoles={editRoles} onChange={setEditRoles} allowSysAdmin={allowSysAdmin} />
+                    {editRoles.includes('customer') && (
+                      <select className="cl-select" value={editCustomerId} onChange={(e) => setEditCustomerId(e.target.value)}>
+                        {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                    )}
+                    <div className="cl-row">
+                      <button type="button" className="cl-btn cl-btn-sm cl-btn-primary" disabled={editRoles.length === 0} onClick={() => void handleSaveRoles(u)}>
+                        {t('users.saveRoles')}
+                      </button>
+                      <button type="button" className="cl-btn cl-btn-sm" onClick={() => setEditingUserId(null)}>
+                        {t('common.cancel')}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </div>
     </div>

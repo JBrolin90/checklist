@@ -98,12 +98,14 @@ describe('assertJobAccess RBAC & ownership guard', () => {
   };
 
   function makeUser(overrides: Partial<AuthUser>): AuthUser {
+    const role = overrides.role ?? 'employee';
     return {
       userId: 'u1',
       tenantId: 't1',
       username: 'user',
       displayName: 'User',
-      role: 'employee',
+      role,
+      roles: overrides.roles ?? [role],
       customerId: null,
       preferredLanguage: 'en',
       ...overrides,

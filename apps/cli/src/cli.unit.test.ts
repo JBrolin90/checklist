@@ -111,7 +111,7 @@ describe('checklist-admin CLI commands', () => {
     const names = program.commands.map((cmd) => cmd.name());
     expect(names).toEqual(
       expect.arrayContaining([
-        'health', 'activate', 'login', 'invite-user', 'list-users', 'deactivate-user',
+        'health', 'activate', 'login', 'invite-user', 'set-user-roles', 'list-users', 'deactivate-user',
         'list-employees', 'invite-employee', 'deactivate-employee',
         'list-customers', 'list-job-types', 'import-template', 'config',
         'sync-hems', 'run-retention', 'migrate', 'bootstrap-admin',
@@ -191,8 +191,51 @@ describe('checklist-admin CLI commands', () => {
 
     expect(fetchMock.mock.calls[1]?.[0]).toBe('https://checklist.example.com/api/v1/auth/invite');
     expect(fetchMock.mock.calls[1]?.[1]?.body).toBe(
-      JSON.stringify({ username: 'maria.lopez', displayName: 'Maria Lopez', role: 'employee' }),
+      JSON.stringify({
+        username: 'maria.lopez',
+        displayName: 'Maria Lopez',
+        role: 'employee',
+        roles: ['employee'],
+      }),
     );
     expect(outputs[1]).toContain('ABCDEFGH');
+  });
+
+  it('supports multi-role invite-user and set-user-roles', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse({ userId: 'u-99', username: 'multi', otp: 'ZXCV2345', expiresAt: '2026-03-12T12:00:00.000Z' }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ user: { id: 'u-99', role: 'ops_lead', roles: ['ops_lead', 'employee'] } }));
+
+    const program = createProgram({
+      clientOptions: { baseUrl: 'https://checklist.example.com', token: 'admin-jwt', fetchImpl: fetchMock },
+      out: () => undefined,
+    });
+
+    await program.parseAsync([
+      'node',
+      'checklist-admin',
+      'invite-user',
+      'multi',
+      'Multi User',
+      'employee,ops_lead',
+    ]);
+    await program.parseAsync(['node', 'checklist-admin', 'set-user-roles', 'u-99', 'ops_lead,employee']);
+
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(
+      JSON.stringify({
+        username: 'multi',
+        displayName: 'Multi User',
+        role: 'ops_lead',
+        roles: ['ops_lead', 'employee'],
+      }),
+    );
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('https://checklist.example.com/api/v1/users/u-99/roles');
+    expect(fetchMock.mock.calls[1]?.[1]?.method).toBe('PATCH');
+    expect(fetchMock.mock.calls[1]?.[1]?.body).toBe(
+      JSON.stringify({ roles: ['ops_lead', 'employee'] }),
+    );
   });
 });

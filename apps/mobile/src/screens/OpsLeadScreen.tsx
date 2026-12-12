@@ -5,13 +5,21 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { t, type JobDto, type SupportedLocale, type UserDto } from '@checklist/shared';
-import { colors, radii, spacing, typography } from '@checklist/ui-design';
+import {
+  t,
+  userHasRole,
+  type CustomerDto,
+  type JobDto,
+  type SupportedLocale,
+  type UserDto,
+} from '@checklist/shared';
+import { colors, spacing, typography } from '@checklist/ui-design';
+import { InviteUserCard } from '../components/InviteUserCard';
 import { JobStatusBadge } from '../components/StatusBadge';
+import { UsersRolesListCard } from '../components/UsersRolesListCard';
 import { usePlatformTheme } from '../hooks/usePlatformTheme';
 import type { MobileApiClient } from '../services/api-client';
 import type { ApiNotification } from '../services/types';
@@ -21,32 +29,33 @@ const POLL_INTERVAL_MS = 20_000;
 export interface OpsLeadScreenProps {
   api: MobileApiClient;
   locale: SupportedLocale;
+  allowSysAdmin?: boolean;
 }
 
-export function OpsLeadScreen({ api, locale }: OpsLeadScreenProps) {
+export function OpsLeadScreen({ api, locale, allowSysAdmin = false }: OpsLeadScreenProps) {
   const insets = useSafeAreaInsets();
   const { tokens, cardStyle } = usePlatformTheme();
   const [jobs, setJobs] = useState<JobDto[]>([]);
   const [crew, setCrew] = useState<UserDto[]>([]);
+  const [users, setUsers] = useState<UserDto[]>([]);
+  const [customers, setCustomers] = useState<CustomerDto[]>([]);
   const [notifications, setNotifications] = useState<ApiNotification[]>([]);
   const [lastRefreshed, setLastRefreshed] = useState('--:--');
   const [refreshing, setRefreshing] = useState(false);
 
-  const [inviteUsername, setInviteUsername] = useState('');
-  const [inviteName, setInviteName] = useState('');
-  const [generatedOtp, setGeneratedOtp] = useState<string | null>(null);
-  const [inviteError, setInviteError] = useState<string | null>(null);
-
   const loadOverview = useCallback(async () => {
     setRefreshing(true);
     try {
-      const [jobsRes, usersRes, notifRes] = await Promise.all([
+      const [jobsRes, usersRes, custRes, notifRes] = await Promise.all([
         api.listJobs(),
         api.listUsers(),
+        api.listCustomers(),
         api.listNotifications(),
       ]);
       setJobs(jobsRes.jobs);
-      setCrew(usersRes.users.filter((u) => u.role === 'employee' && u.isActive));
+      setUsers(usersRes.users);
+      setCrew(usersRes.users.filter((u) => userHasRole(u, 'employee') && u.isActive));
+      setCustomers(custRes.customers);
       setNotifications(notifRes.notifications.filter((n) => !n.isRead));
       setLastRefreshed(new Date(jobsRes.serverTimestamp || Date.now()).toLocaleTimeString());
     } finally {
@@ -59,25 +68,6 @@ export function OpsLeadScreen({ api, locale }: OpsLeadScreenProps) {
     const timer = setInterval(() => void loadOverview(), POLL_INTERVAL_MS);
     return () => clearInterval(timer);
   }, [loadOverview]);
-
-  const handleInvite = async () => {
-    setInviteError(null);
-    setGeneratedOtp(null);
-    try {
-      const res = await api.inviteUser({
-        username: inviteUsername.trim(),
-        displayName: inviteName.trim(),
-        role: 'employee',
-        preferredLanguage: locale,
-      });
-      setGeneratedOtp(res.otp);
-      setInviteUsername('');
-      setInviteName('');
-      await loadOverview();
-    } catch (err) {
-      setInviteError(err instanceof Error ? err.message : t(locale, 'error.validationFailed'));
-    }
-  };
 
   return (
     <ScrollView
@@ -135,37 +125,22 @@ export function OpsLeadScreen({ api, locale }: OpsLeadScreenProps) {
         )}
       </View>
 
-      <View style={[styles.card, cardStyle]}>
-        <Text style={styles.cardTitle}>{t(locale, 'opsLead.inviteUser')}</Text>
-        <TextInput
-          value={inviteUsername}
-          onChangeText={setInviteUsername}
-          placeholder={t(locale, 'auth.username')}
-          autoCapitalize="none"
-          style={[styles.input, { minHeight: tokens.minTouchTarget }]}
-        />
-        <TextInput
-          value={inviteName}
-          onChangeText={setInviteName}
-          placeholder="Display name"
-          style={[styles.input, { minHeight: tokens.minTouchTarget }]}
-        />
-        {inviteError ? <Text style={styles.errorText}>{inviteError}</Text> : null}
-        {generatedOtp ? (
-          <View style={styles.otpBox}>
-            <Text style={styles.otpText}>
-              {t(locale, 'opsLead.oralOtpGenerated', { otp: generatedOtp })}
-            </Text>
-          </View>
-        ) : null}
-        <Pressable
-          onPress={() => void handleInvite()}
-          disabled={!inviteUsername.trim() || !inviteName.trim()}
-          style={[styles.primaryBtn, { minHeight: tokens.minTouchTarget }]}
-        >
-          <Text style={styles.primaryBtnText}>{t(locale, 'opsLead.inviteUser')}</Text>
-        </Pressable>
-      </View>
+      <InviteUserCard
+        api={api}
+        locale={locale}
+        customers={customers}
+        allowSysAdmin={allowSysAdmin}
+        onInvited={() => void loadOverview()}
+      />
+
+      <UsersRolesListCard
+        api={api}
+        locale={locale}
+        users={users}
+        customers={customers}
+        allowSysAdmin={allowSysAdmin}
+        onUpdated={() => void loadOverview()}
+      />
     </ScrollView>
   );
 }
@@ -186,24 +161,4 @@ const styles = StyleSheet.create({
   muted: { color: colors.text.muted, fontSize: typography.scale.sm.fontSize },
   jobRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing[1] },
   jobLabel: { color: colors.text.primary, fontSize: typography.scale.sm.fontSize },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing[3],
-    fontSize: typography.scale.sm.fontSize,
-    color: colors.text.primary,
-    backgroundColor: colors.surface.surface,
-  },
-  errorText: { color: colors.status.danger.fg, fontSize: typography.scale.xs.fontSize },
-  otpBox: {
-    backgroundColor: colors.accent.primaryMuted,
-    borderColor: colors.accent.primarySoft,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    padding: spacing[3],
-  },
-  otpText: { color: colors.accent.primary, fontWeight: typography.fontWeights.bold, fontSize: typography.scale.sm.fontSize },
-  primaryBtn: { backgroundColor: colors.accent.primary, borderRadius: radii.md, justifyContent: 'center', alignItems: 'center' },
-  primaryBtnText: { color: colors.text.inverse, fontWeight: typography.fontWeights.semibold, fontSize: typography.scale.sm.fontSize },
 });

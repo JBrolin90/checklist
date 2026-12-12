@@ -44,3 +44,7 @@ This log records architectural milestones, builds, live deployments, and wiki up
 
 ## 2026-12-12 — LLM Wiki Initialization
 - **Action:** Created OKF-structured `wiki/` across 6 pillars (`01-overview` through `06-reference`), `SCHEMA.md`, `index.md`, `log.md`, and root `README.md`.
+
+## 2026-12-12 — Multi-Role RBAC, Role Selector UI & Persistent `AGENTS.md`
+- **Action:** Added additive PostgreSQL migration `0003_user_roles.sql` (`users.roles TEXT[]`, GIN index), shared multi-role helpers (`@checklist/shared` `roles.ts`), `PATCH /api/v1/users/:userId/roles` (with `sys_admin` protection), CLI `set-user-roles` + multi-role `invite-user`, Web & Mobile `RoleSelector` widgets + inline role editors + multi-role workspace switchers, and root [AGENTS.md](../AGENTS.md) enforcing living documentation and verification gates.
+- **Docs Updated:** [docs/PRD.md](../docs/PRD.md), [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md), [docs/TASKS.md](../docs/TASKS.md), [docs/sysadmin-guide.md](../docs/sysadmin-guide.md), [ADR-013](01-overview/decisions-adr.md), [Ops Lead Guide](03-usage/ops-lead-guide.md), [Sys Admin Handbook](03-usage/sysadmin-and-cli.md), [Security & Privacy](05-operations/security-and-privacy.md), and [FAQ](06-reference/qa-and-faq.md).

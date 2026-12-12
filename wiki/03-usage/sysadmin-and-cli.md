@@ -24,7 +24,7 @@ The Sys Admin operates through the **`checklist-admin` CLI** (on the server via 
 |---|---|---|
 | **Configuration** | `config db [--url] [--schema] [--test]` | Configure & test PostgreSQL (`DATABASE_URL`, `DATABASE_SCHEMA`) in `.env` (`0600`) |
 | | `config llm [--base-url] [--model] [--api-key] [--timeout-ms] [--test]` | Configure & test OpenAI-compatible LLM (`llama.cpp` / cloud API) |
-| **Local DB** | `migrate [--schema <schema>]` | Create schema if missing and apply pending SQL migrations (`0001`, `0002`, ...) |
+| **Local DB** | `migrate [--schema <schema>]` | Create schema if missing and apply pending SQL migrations (`0001`, `0002`, `0003`, ...) |
 | | `bootstrap-admin [--tenant-slug] [--username] ...` | Seed initial tenant + `sys_admin` user and print an oral 8-char OTP |
 | **Auth** | `activate <username> <otp> <newPassword>` | Activate account with oral OTP (min 8-char password) and save JWT |
 | | `login <username> <password>` | Authenticate and store token in `~/.config/checklist-admin/token.json` |
@@ -32,7 +32,7 @@ The Sys Admin operates through the **`checklist-admin` CLI** (on the server via 
 | **Employees** | `list-employees` | List employees with `givenName`, `familyName`, `username`, `isActive` |
 | | `invite-employee <username> <givenName> <familyName>` | Invite an employee and print their oral 8-char OTP |
 | | `deactivate-employee <employeeId>` | Deactivate employee and revoke sessions |
-| **Users & Data** | `list-users [--role]` / `invite-user` / `deactivate-user` | Manage accounts across all roles (`employee`, `customer`, `ops_lead`, `sys_admin`) |
+| **Users & Data** | `list-users [--role]` / `invite-user ... [roles]` / `set-user-roles` / `deactivate-user` | Manage multi-role accounts across `employee`, `customer`, `ops_lead`, and `sys_admin` (comma-separated roles) |
 | | `list-customers [--status]` | Inspect customers, names, retention status, and `defaultJobTypeId` |
 | | `list-job-types [--lang <en\|sv\|es>]` | List job types translated into the requested language |
 | **Sync & Import** | `sync-hems [--dry-run] [--active-window-days]` | Read-only pull from `HEMS_Econ` SQL Server |
