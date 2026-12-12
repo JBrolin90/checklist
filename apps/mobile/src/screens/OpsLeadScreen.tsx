@@ -30,9 +30,15 @@ export interface OpsLeadScreenProps {
   api: MobileApiClient;
   locale: SupportedLocale;
   allowSysAdmin?: boolean;
+  onRolesUpdated?: () => void;
 }
 
-export function OpsLeadScreen({ api, locale, allowSysAdmin = false }: OpsLeadScreenProps) {
+export function OpsLeadScreen({
+  api,
+  locale,
+  allowSysAdmin = false,
+  onRolesUpdated,
+}: OpsLeadScreenProps) {
   const insets = useSafeAreaInsets();
   const { tokens, cardStyle } = usePlatformTheme();
   const [jobs, setJobs] = useState<JobDto[]>([]);
@@ -139,7 +145,10 @@ export function OpsLeadScreen({ api, locale, allowSysAdmin = false }: OpsLeadScr
         users={users}
         customers={customers}
         allowSysAdmin={allowSysAdmin}
-        onUpdated={() => void loadOverview()}
+        onUpdated={() => {
+          void loadOverview();
+          onRolesUpdated?.();
+        }}
       />
     </ScrollView>
   );

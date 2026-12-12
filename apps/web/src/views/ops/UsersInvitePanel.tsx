@@ -14,7 +14,7 @@ import { useAuth } from '../../context/AuthContext.js';
 import { useLocale } from '../../context/LocaleContext.js';
 
 export function UsersInvitePanel() {
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, refreshUser } = useAuth();
   const { t } = useLocale();
   const allowSysAdmin = currentUser ? userHasRole(currentUser, 'sys_admin') : false;
 
@@ -78,6 +78,9 @@ export function UsersInvitePanel() {
       });
       setEditingUserId(null);
       await load();
+      if (u.id === currentUser?.id) {
+        await refreshUser();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
     }

@@ -28,34 +28,33 @@ export function AppShell({ children, activeRole, onRoleChange }: AppShellProps) 
           <h1 className="cl-brand">Checklist</h1>
           {user && (
             <>
-              {userRoles.map((r) => (
-                <RoleBadge key={r} role={r} />
-              ))}
+              {userRoles.length > 1 && onRoleChange ? (
+                <div role="tablist" aria-label={t('nav.switchRole')} className="cl-role-grid">
+                  {userRoles.map((r) => {
+                    const isSelected = r === activeRole;
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        role="tab"
+                        aria-selected={isSelected}
+                        className={isSelected ? 'cl-role-chip cl-role-chip-active' : 'cl-role-chip'}
+                        onClick={() => onRoleChange(r)}
+                      >
+                        {t(`role.${r}`)}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : userRoles[0] ? (
+                <RoleBadge role={userRoles[0]} />
+              ) : null}
               <span className="cl-muted">{user.displayName}</span>
             </>
           )}
         </div>
 
         <div className="cl-header-group">
-          {user && userRoles.length > 1 && activeRole && onRoleChange && (
-            <label className="cl-row" style={{ gap: 'var(--cl-space-2)' }}>
-              <span className="cl-muted">{t('nav.switchRole')}</span>
-              <select
-                aria-label={t('nav.switchRole')}
-                className="cl-select"
-                style={{ width: 'auto' }}
-                value={activeRole}
-                onChange={(e) => onRoleChange(e.target.value as UserRole)}
-              >
-                {userRoles.map((r) => (
-                  <option key={r} value={r}>
-                    {t(`role.${r}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-
           <label className="cl-row" style={{ gap: 'var(--cl-space-2)' }}>
             <span className="cl-muted">{t('nav.language')}</span>
             <select

@@ -393,11 +393,11 @@ sequenceDiagram
 ### 7.2 UI Design System & Cross-Platform Strategy
 - **`packages/ui-design`:** Owned by the **UI Designer** role. Defines color palette, semantic status colors (pending/done/warning/error), spacing scale, typography tokens, layout blueprints, and accessibility contrast rules—versioned and testable in isolation. Zero hardcoded `#hex` literals in client apps.
 - **Mobile (`apps/mobile` — React Native / Expo SDK 58):**
-  - Single multi-role app (`resolveAvailableScreens(user.roles)`) displaying all role badges in `NativeHeader`, a workspace switcher bar when a user holds multiple workspaces, and `RoleSelector` / `InviteUserCard` / `UsersRolesListCard` in Ops Lead view.
+  - Single multi-role app (`resolveAvailableScreens(user.roles)`) displaying tappable role pills in `NativeHeader`, a workspace switcher bar when a user holds multiple workspaces (`ops_lead`, `employee`, `customer`), live self-role refresh via `api.me()` on updates, and `RoleSelector` / `InviteUserCard` / `UsersRolesListCard` in Ops Lead view.
   - Uses native navigation headers/tabs (`react-native-screens` + `react-native-safe-area-context`) for authentic iOS and Android platform look & feel.
   - Local sandbox photo manager (`expo-camera` + `expo-image-manipulator` JPEG compression + `expo-file-system` private dir + startup/daily cleanup deleting **only server-confirmed synced** files older than 48h).
 - **Web (`apps/web` — React + Vite SPA):**
-  - Role-aware layouts for Employee, Customer, Operation Lead, and Sys Admin with header role switcher (`nav.switchRole`) and `RoleSelector` chip widgets on both Sys Admin (`SysAdminUsersCard`) and Ops Lead (`UsersInvitePanel`) user forms.
+  - Role-aware layouts for Employee, Customer, Operation Lead, and Sys Admin with clickable top-left header role tabs (`role="tablist"` / `cl-role-chip`) when holding multiple roles, automatic `refreshUser()` (`GET /api/v1/auth/me`) after self-role updates, and `RoleSelector` chip widgets on both Sys Admin (`SysAdminUsersCard`) and Ops Lead (`UsersInvitePanel`) user forms.
   - Visible **"Last refreshed"** timestamp + 15–30s auto-refresh + manual refresh button on tracking views.
 
 ---

@@ -9,6 +9,7 @@ import { api } from '../api/endpoints.js';
 import type { CustomerDto, UserDto } from '../api/types.js';
 import { RoleSelector } from '../components/RoleSelector.js';
 import { RoleBadge } from '../components/StatusBadge.js';
+import { useAuth } from '../context/AuthContext.js';
 import { useLocale } from '../context/LocaleContext.js';
 
 export interface SysAdminUsersCardProps {
@@ -28,6 +29,7 @@ export function SysAdminUsersCard({
   onRefresh,
   onError,
 }: SysAdminUsersCardProps) {
+  const { user: currentUser, refreshUser } = useAuth();
   const { t } = useLocale();
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -72,6 +74,9 @@ export function SysAdminUsersCard({
       });
       setEditingUserId(null);
       await onRefresh();
+      if (u.id === currentUser?.id) {
+        await refreshUser();
+      }
     } catch (err) {
       onError(err instanceof Error ? err.message : t('error.unknownError'));
     }

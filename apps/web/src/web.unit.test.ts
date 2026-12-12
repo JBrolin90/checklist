@@ -118,6 +118,8 @@ describe('resolveRoleView', () => {
     expect(resolveRoleView('ops_lead')).toBe('ops_lead');
     expect(resolveRoleView('sys_admin')).toBe('sys_admin');
     expect(resolveRoleView('sys_admin', 'employee', ['sys_admin', 'employee'])).toBe('employee');
+    expect(resolveRoleView('sys_admin', 'ops_lead', ['sys_admin', 'ops_lead'])).toBe('ops_lead');
+    expect(resolveRoleView('sys_admin', 'employee', ['sys_admin', 'ops_lead'])).toBe('sys_admin');
     expect(resolveRoleView('ops_lead', 'sys_admin', ['ops_lead', 'employee'])).toBe('ops_lead');
   });
 });

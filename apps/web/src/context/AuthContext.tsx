@@ -21,6 +21,7 @@ interface AuthContextValue {
   sessionExpired: boolean;
   login: (input: LoginRequest) => Promise<void>;
   activate: (input: ActivateAccountRequest) => Promise<void>;
+  refreshUser: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -121,6 +122,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applyUserLocale],
   );
 
+  const refreshUser = useCallback(async () => {
+    const res = await api.me();
+    setUser(res.user);
+    applyUserLocale(res.user);
+  }, [applyUserLocale]);
+
   const logout = useCallback(async () => {
     const current = apiClient.getTokens();
     try {
@@ -137,8 +144,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, sessionExpired, login, activate, logout }),
-    [user, loading, sessionExpired, login, activate, logout],
+    () => ({ user, loading, sessionExpired, login, activate, refreshUser, logout }),
+    [user, loading, sessionExpired, login, activate, refreshUser, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

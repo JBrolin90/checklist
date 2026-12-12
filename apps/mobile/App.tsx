@@ -68,6 +68,15 @@ function MobileAppShell() {
     };
   }, [api]);
 
+  const refreshMe = async () => {
+    try {
+      const meRes = await api.me();
+      setUser(meRes.user);
+    } catch {
+      // Ignore transient refresh failure
+    }
+  };
+
   const handleLocaleChange = (next: SupportedLocale) => {
     void setLocale(next);
     if (user) {
@@ -144,6 +153,11 @@ function MobileAppShell() {
         title={headerTitle}
         locale={locale}
         roles={userRoles}
+        onRolePress={(r) => {
+          const next = resolveRoleScreen(r);
+          setSelectedScreen(next);
+          if (next !== 'employee') setActiveEmployeeJob(null);
+        }}
         onBack={activeEmployeeJob ? () => setActiveEmployeeJob(null) : undefined}
         onLocaleChange={handleLocaleChange}
         onSignOut={() => void handleSignOut()}
@@ -194,7 +208,12 @@ function MobileAppShell() {
       ) : target === 'customer' ? (
         <CustomerJobsScreen api={api} locale={locale} />
       ) : (
-        <OpsLeadScreen api={api} locale={locale} allowSysAdmin={userHasRole(user, 'sys_admin')} />
+        <OpsLeadScreen
+          api={api}
+          locale={locale}
+          allowSysAdmin={userHasRole(user, 'sys_admin')}
+          onRolesUpdated={() => void refreshMe()}
+        />
       )}
     </View>
   );

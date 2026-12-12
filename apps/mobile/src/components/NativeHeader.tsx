@@ -11,6 +11,7 @@ export interface NativeHeaderProps {
   locale: SupportedLocale;
   role?: UserRole;
   roles?: readonly UserRole[];
+  onRolePress?: (role: UserRole) => void;
   onBack?: () => void;
   onLocaleChange: (next: SupportedLocale) => void;
   onSignOut?: () => void;
@@ -21,6 +22,7 @@ export function NativeHeader({
   locale,
   role,
   roles,
+  onRolePress,
   onBack,
   onLocaleChange,
   onSignOut,
@@ -29,6 +31,24 @@ export function NativeHeader({
   const { tokens } = usePlatformTheme();
   const isCentered = tokens.headerTitleAlign === 'center';
   const displayRoles = roles && roles.length > 0 ? roles : role ? [role] : [];
+  const renderRolePills = () =>
+    displayRoles.length > 0 ? (
+      <View style={styles.rolesRow}>
+        {displayRoles.map((r) =>
+          onRolePress && displayRoles.length > 1 ? (
+            <Pressable
+              key={r}
+              onPress={() => onRolePress(r)}
+              accessibilityRole="button"
+            >
+              <RoleBadge role={r} locale={locale} />
+            </Pressable>
+          ) : (
+            <RoleBadge key={r} role={r} locale={locale} />
+          ),
+        )}
+      </View>
+    ) : null;
 
   const cycleLocale = () => {
     const idx = SUPPORTED_LOCALES.indexOf(locale);
@@ -70,13 +90,7 @@ export function NativeHeader({
               <Text numberOfLines={1} style={[styles.title, { fontFamily: tokens.fontFamily }]}>
                 {title}
               </Text>
-              {displayRoles.length > 0 ? (
-                <View style={styles.rolesRow}>
-                  {displayRoles.map((r) => (
-                    <RoleBadge key={r} role={r} locale={locale} />
-                  ))}
-                </View>
-              ) : null}
+              {renderRolePills()}
             </View>
           ) : null}
         </View>
@@ -86,13 +100,7 @@ export function NativeHeader({
             <Text numberOfLines={1} style={[styles.title, { fontFamily: tokens.fontFamily }]}>
               {title}
             </Text>
-            {displayRoles.length > 0 ? (
-              <View style={styles.rolesRow}>
-                {displayRoles.map((r) => (
-                  <RoleBadge key={r} role={r} locale={locale} />
-                ))}
-              </View>
-            ) : null}
+            {renderRolePills()}
           </View>
         ) : null}
 
