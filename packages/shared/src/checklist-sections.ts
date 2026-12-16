@@ -1,16 +1,24 @@
 export interface SectionGroupableItem {
   sectionName?: string | null;
   translatedSectionName?: string | null;
+  siteRoomId?: string | null;
+  roomLabel?: string | null;
+  isCompleted?: boolean;
+  estimatedMinutes?: number;
 }
 
 export interface ChecklistSectionGroup<T extends SectionGroupableItem> {
   key: string;
   title: string | null;
+  siteRoomId: string | null;
+  completedCount: number;
+  totalCount: number;
+  estimatedMinutes: number;
   items: T[];
 }
 
 /**
- * Groups checklist items by section label while preserving order of first appearance.
+ * Groups checklist items by site room or section label while preserving order of first appearance.
  */
 export function groupChecklistItemsBySection<T extends SectionGroupableItem>(
   items: readonly T[],
@@ -19,15 +27,36 @@ export function groupChecklistItemsBySection<T extends SectionGroupableItem>(
   const byKey = new Map<string, ChecklistSectionGroup<T>>();
 
   for (const item of items) {
-    const rawTitle = (item.translatedSectionName ?? item.sectionName ?? '').trim();
-    const key = rawTitle.length > 0 ? rawTitle.toLowerCase() : '__general__';
+    const rawTitle = (
+      item.translatedSectionName ??
+      item.roomLabel ??
+      item.sectionName ??
+      ''
+    ).trim();
+    const key = item.siteRoomId
+      ? `room:${item.siteRoomId}`
+      : rawTitle.length > 0
+        ? rawTitle.toLowerCase()
+        : '__general__';
+
     let group = byKey.get(key);
     if (!group) {
-      group = { key, title: rawTitle.length > 0 ? rawTitle : null, items: [] };
+      group = {
+        key,
+        title: rawTitle.length > 0 ? rawTitle : null,
+        siteRoomId: item.siteRoomId ?? null,
+        completedCount: 0,
+        totalCount: 0,
+        estimatedMinutes: 0,
+        items: [],
+      };
       byKey.set(key, group);
       groups.push(group);
     }
     group.items.push(item);
+    group.totalCount += 1;
+    if (item.isCompleted) group.completedCount += 1;
+    group.estimatedMinutes += item.estimatedMinutes ?? 0;
   }
 
   return groups;

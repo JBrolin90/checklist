@@ -59,6 +59,11 @@ function buildMessages(
     checklist_item: 'cleaning and field-service checklist items',
     checklist_section:
       'short room or area section headings in cleaning checklists (e.g. Kitchen, Bathroom, Living Room)',
+    checklist_instruction:
+      'concise operational cleaning instructions and safety boundaries for field staff',
+    checklist_prerequisite:
+      'customer preparation prerequisites before cleaning begins (e.g. defrosted freezer, fresh sheets)',
+    addon_name: 'short bookable cleaning add-on service names (e.g. Interior Oven Cleaning)',
     employee_note: 'short field-service employee notes',
     ui_string: 'application UI strings',
     job_type: 'short service and job-type category names for cleaning and facility services',

@@ -1,4 +1,12 @@
 import type { OverrideType, SupportedLocale } from './types.js';
+import type {
+  CalendarUnit,
+  ChecklistItemOrigin,
+  FrequencyType,
+  JobPriceSnapshotDto,
+  SiteRoomDto,
+  TemplateBlockDto,
+} from './types-structured.js';
 
 export interface TemplateJobTypeLinkDto {
   jobTypeId: string;
@@ -11,6 +19,13 @@ export interface TemplateImportItemDto {
   sourceLanguage: SupportedLocale;
   sourceText: string;
   sortOrder: number;
+  instructions?: string | null;
+  prerequisites?: string | null;
+  frequencyType?: FrequencyType;
+  cadenceInterval?: number | null;
+  cadenceOffset?: number | null;
+  calendarUnit?: CalendarUnit | null;
+  estimatedMinutes?: number;
 }
 
 export interface TemplateImportPayloadDto {
@@ -33,6 +48,13 @@ export interface TemplateItemDto {
   sectionName: string | null;
   sourceLanguage: SupportedLocale;
   sourceText: string;
+  instructions?: string | null;
+  prerequisites?: string | null;
+  frequencyType?: FrequencyType;
+  cadenceInterval?: number | null;
+  cadenceOffset?: number | null;
+  calendarUnit?: CalendarUnit | null;
+  estimatedMinutes?: number;
   sortOrder: number;
   isActive: boolean;
 }
@@ -41,12 +63,14 @@ export interface ChecklistTemplateDto {
   id: string;
   tenantId: string;
   jobTypeId: string | null;
+  parentTemplateId?: string | null;
   name: string;
   description?: string | null;
   defaultSourceLanguage?: SupportedLocale;
   version: number;
   isActive: boolean;
   jobTypes?: TemplateJobTypeLinkDto[];
+  blocks?: TemplateBlockDto[];
   itemCount?: number;
   items?: TemplateItemDto[];
 }
@@ -58,9 +82,16 @@ export interface SiteItemOverrideDto {
   templateId: string;
   overrideType: OverrideType;
   targetTemplateItemId: string | null;
+  targetRoomBlockItemId?: string | null;
+  siteRoomId?: string | null;
   sectionName: string | null;
   sourceLanguage: SupportedLocale | null;
   sourceText: string | null;
+  instructions?: string | null;
+  prerequisites?: string | null;
+  frequencyType?: FrequencyType | null;
+  calendarUnit?: CalendarUnit | null;
+  estimatedMinutes?: number | null;
   sortOrder: number | null;
   cadenceInterval: number | null;
   cadenceOffset: number | null;
@@ -70,12 +101,20 @@ export interface SiteItemOverrideDto {
 export interface ResolvedChecklistItemDto {
   itemKey: string;
   sectionName: string | null;
+  siteRoomId?: string | null;
+  roomLabel?: string | null;
   sourceLanguage: SupportedLocale;
   sourceText: string;
+  instructions?: string | null;
+  prerequisites?: string | null;
+  frequencyType?: FrequencyType;
+  estimatedMinutes?: number;
   sortOrder: number;
-  origin: 'base' | 'site_add';
+  origin: ChecklistItemOrigin;
   sourceTemplateItemId: string | null;
+  sourceRoomBlockItemId?: string | null;
   sourceOverrideId: string | null;
+  addonId?: string | null;
 }
 
 export interface SiteResolvedChecklistResponseDto {
@@ -85,6 +124,8 @@ export interface SiteResolvedChecklistResponseDto {
     name: string;
     defaultJobTypeId: string | null;
     baseTemplateId: string | null;
+    areaSqm?: number | null;
+    isRutEligible?: boolean | null;
   };
   customer: {
     id: string;
@@ -96,5 +137,8 @@ export interface SiteResolvedChecklistResponseDto {
   templateSource: 'explicit' | 'site_base' | 'customer_base' | 'job_type_default' | 'none';
   baseItems: TemplateItemDto[];
   overrides: SiteItemOverrideDto[];
+  siteRooms?: SiteRoomDto[];
   resolvedItems: ResolvedChecklistItemDto[];
+  estimatedMinutes?: number;
+  priceEstimate?: JobPriceSnapshotDto | null;
 }

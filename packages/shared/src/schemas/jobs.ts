@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CLOCK_EVENT_SOURCES, JOB_STATUSES } from '../types.js';
 import { supportedLocaleSchema } from './auth.js';
+import { attachJobAddonRequestSchema } from './structured.js';
 
 export const jobStatusSchema = z.enum(JOB_STATUSES);
 export const clockEventSourceSchema = z.enum(CLOCK_EVENT_SOURCES);
@@ -27,6 +28,8 @@ export const createJobRequestSchema = z.object({
   scheduledDate: isoDateSchema,
   employeeUserIds: z.array(z.string().uuid()).min(1).max(50),
   requiresSignoffOverride: z.boolean().nullable().optional(),
+  visitNumber: z.number().int().min(1).max(100_000).optional(),
+  addons: z.array(attachJobAddonRequestSchema).max(50).optional(),
 });
 
 export const updateJobAssignmentsRequestSchema = z.object({

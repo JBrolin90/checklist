@@ -1,3 +1,11 @@
+import type {
+  ChecklistItemOrigin,
+  FrequencyType,
+  JobAddonDto,
+  JobPriceSnapshotDto,
+  PricingMode,
+} from './types-structured.js';
+
 export const USER_ROLES = ['employee', 'customer', 'ops_lead', 'sys_admin'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
@@ -21,7 +29,7 @@ export const JOB_STATUSES = [
 ] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
 
-export const OVERRIDE_TYPES = ['add', 'subtract'] as const;
+export const OVERRIDE_TYPES = ['add', 'subtract', 'modify'] as const;
 export type OverrideType = (typeof OVERRIDE_TYPES)[number];
 
 export const ITEM_EVENT_ACTIONS = ['completed', 'uncompleted'] as const;
@@ -30,6 +38,9 @@ export type ItemEventAction = (typeof ITEM_EVENT_ACTIONS)[number];
 export const TRANSLATION_CONTEXTS = [
   'checklist_item',
   'checklist_section',
+  'checklist_instruction',
+  'checklist_prerequisite',
+  'addon_name',
   'employee_note',
   'ui_string',
   'job_type',
@@ -88,6 +99,9 @@ export interface CustomerDto {
   familyName: string | null;
   defaultJobTypeId: string | null;
   baseTemplateId: string | null;
+  isRutEligible?: boolean | null;
+  hourlyRateOverrideOre?: number | null;
+  perSqmRateOverrideOre?: number | null;
   status: CustomerStatus;
   defaultRequiresSignoff: boolean;
   lastSessionAt: string | null;
@@ -108,6 +122,15 @@ export interface SiteDto {
   defaultJobTypeId: string | null;
   baseTemplateId: string | null;
   requiresSignoffOverride: boolean | null;
+  areaSqm?: number | null;
+  defaultVisitFrequency?: string | null;
+  isRutEligible?: boolean | null;
+  hourlyRateOverrideOre?: number | null;
+  perSqmRateOverrideOre?: number | null;
+  travelFeeOre?: number;
+  materialFeeOre?: number;
+  firstVisitExtraMinutes?: number;
+  completedVisitCount?: number;
   isActive: boolean;
   createdAt: string;
 }
@@ -121,12 +144,18 @@ export interface JobTypeDto {
   translatedName?: string;
   translated?: boolean;
   description: string | null;
+  pricingMode?: PricingMode;
+  defaultHourlyRateOre?: number | null;
+  defaultPerSqmRateOre?: number | null;
+  defaultIsRutEligible?: boolean;
+  vatRateBps?: number;
   isActive: boolean;
   externalSource: string | null;
   externalId: string | null;
 }
 
 export * from './types-templates.js';
+export * from './types-structured.js';
 
 export interface JobAssignmentDto {
   jobId: string;
@@ -146,6 +175,16 @@ export interface JobChecklistItemDto {
   translated?: boolean;
   translatedSectionName?: string | null;
   sectionTranslated?: boolean;
+  siteRoomId?: string | null;
+  roomLabel?: string | null;
+  instructions?: string | null;
+  translatedInstructions?: string | null;
+  prerequisites?: string | null;
+  translatedPrerequisites?: string | null;
+  frequencyType?: FrequencyType;
+  estimatedMinutes?: number;
+  origin?: ChecklistItemOrigin;
+  addonId?: string | null;
   isCompleted: boolean;
   completedByUserId: string | null;
   completedAt: string | null;
@@ -203,6 +242,10 @@ export interface JobDto {
   signedOffAt: string | null;
   startedAt: string | null;
   completedAt: string | null;
+  visitNumber?: number;
+  estimatedMinutes?: number;
+  priceSnapshot?: JobPriceSnapshotDto | null;
+  addons?: JobAddonDto[];
   assignments?: JobAssignmentDto[];
   items?: JobChecklistItemDto[];
   notes?: JobNoteDto[];
