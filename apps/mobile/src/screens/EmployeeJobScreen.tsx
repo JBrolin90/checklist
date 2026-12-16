@@ -189,6 +189,9 @@ export function EmployeeJobScreen({
           </Pressable>
         </View>
         <Text style={styles.immutableHint}>
+          {(job.estimatedMinutes ?? 0) > 0
+            ? `${t(locale, 'opsLead.estimatedTime')}: ${job.estimatedMinutes} min · `
+            : ''}
           {t(locale, 'customer.exceptionPhotos')}: {job.photos?.length ?? 0} · {t(locale, 'employee.photoImmutableHint')}
         </Text>
       </View>

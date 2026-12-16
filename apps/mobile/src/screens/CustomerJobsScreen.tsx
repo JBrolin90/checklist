@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { t, type JobDto, type SupportedLocale } from '@checklist/shared';
+import { formatSekFromOre, t, type JobDto, type SupportedLocale } from '@checklist/shared';
 import { colors, radii, spacing, typography } from '@checklist/ui-design';
 import { GroupedChecklistItems } from '../components/GroupedChecklistItems';
 import { NotesSection } from '../components/NotesSection';
@@ -109,8 +109,20 @@ export function CustomerJobsScreen({ api, locale }: CustomerJobsScreenProps) {
               <JobStatusBadge status={selectedJob.status} locale={locale} />
             </View>
             <Text style={styles.meta}>
+              {(selectedJob.estimatedMinutes ?? 0) > 0
+                ? `${t(locale, 'opsLead.estimatedTime')}: ${selectedJob.estimatedMinutes} min · `
+                : ''}
               {t(locale, 'customer.exceptionPhotos')}: {selectedJob.photos?.length ?? 0}
             </Text>
+            {selectedJob.priceSnapshot ? (
+              <Text style={styles.signedText}>
+                {t(locale, 'pricing.customerPayable')}:{' '}
+                {formatSekFromOre(selectedJob.priceSnapshot.customerPayableOre)}
+                {selectedJob.priceSnapshot.isRutEligible
+                  ? ` (${t(locale, 'pricing.rutDiscount')}: -${formatSekFromOre(selectedJob.priceSnapshot.rutDiscountOre)})`
+                  : ''}
+              </Text>
+            ) : null}
 
             {selectedJob.requiresSignoff ? (
               selectedJob.signedOffAt ? (

@@ -109,11 +109,11 @@ export const paginationQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
-export type CreateCustomerRequest = z.infer<typeof createCustomerRequestSchema>;
+export type CreateCustomerRequest = z.input<typeof createCustomerRequestSchema>;
 export type UpdateCustomerRequest = z.infer<typeof updateCustomerRequestSchema>;
-export type CreateSiteRequest = z.infer<typeof createSiteRequestSchema>;
+export type CreateSiteRequest = z.input<typeof createSiteRequestSchema>;
 export type UpdateSiteRequest = z.infer<typeof updateSiteRequestSchema>;
-export type CreateJobTypeRequest = z.infer<typeof createJobTypeRequestSchema>;
+export type CreateJobTypeRequest = z.input<typeof createJobTypeRequestSchema>;
 export type UpdateJobTypeRequest = z.infer<typeof updateJobTypeRequestSchema>;
 export type TriggerSyncRequest = z.infer<typeof triggerSyncRequestSchema>;
 export type TriggerRetentionRequest = z.infer<typeof triggerRetentionRequestSchema>;

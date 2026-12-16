@@ -1,17 +1,25 @@
 import type {
   AuthTokensResponse,
+  ChecklistAddonDto,
   ChecklistTemplateDto,
   CustomerDto,
+  JobAddonDto,
   JobChecklistItemDto,
   JobDto,
   JobNoteDto,
   JobPhotoDto,
+  JobPriceSnapshotDto,
   JobTypeDto,
   ResolvedChecklistItemDto,
+  RoomBlockDto,
+  RoomBlockItemDto,
+  SiteAddonConfigDto,
   SiteDto,
   SiteItemOverrideDto,
   SiteResolvedChecklistResponseDto,
+  SiteRoomDto,
   SupportedLocale,
+  TemplateBlockDto,
   TemplateImportItemDto,
   TemplateImportPayloadDto,
   TemplateItemDto,
@@ -103,6 +111,7 @@ export interface ToggleItemResponse {
 export interface TemplateDetailResponse {
   template: ChecklistTemplateDto;
   jobTypes?: TemplateJobTypeLinkDto[];
+  blocks?: TemplateBlockDto[];
   items: TemplateItemDto[];
 }
 
@@ -127,18 +136,26 @@ export interface StoredTokens {
 
 export type {
   AuthTokensResponse,
+  ChecklistAddonDto,
   ChecklistTemplateDto,
   CustomerDto,
+  JobAddonDto,
   JobChecklistItemDto,
   JobDto,
   JobNoteDto,
   JobPhotoDto,
+  JobPriceSnapshotDto,
   JobTypeDto,
   ResolvedChecklistItemDto,
+  RoomBlockDto,
+  RoomBlockItemDto,
+  SiteAddonConfigDto,
   SiteDto,
   SiteItemOverrideDto,
   SiteResolvedChecklistResponseDto,
+  SiteRoomDto,
   SupportedLocale,
+  TemplateBlockDto,
   TemplateImportItemDto,
   TemplateImportPayloadDto,
   TemplateItemDto,

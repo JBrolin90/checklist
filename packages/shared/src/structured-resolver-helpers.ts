@@ -6,7 +6,6 @@ import type {
   FrequencyType,
   RoomBlockDto,
   RoomBlockItemDto,
-  SiteAddonConfigDto,
   SiteRoomDto,
   TemplateBlockDto,
 } from './types-structured.js';

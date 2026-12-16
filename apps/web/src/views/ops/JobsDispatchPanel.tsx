@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { formatSekFromOre, type ChecklistAddonDto } from '@checklist/shared';
+import { catalogApi } from '../../api/catalog-endpoints.js';
 import { api } from '../../api/endpoints.js';
 import type {
   ChecklistTemplateDto,
@@ -19,11 +21,13 @@ export function JobsDispatchPanel() {
   const [customers, setCustomers] = useState<CustomerDto[]>([]);
   const [jobTypes, setJobTypes] = useState<JobTypeDto[]>([]);
   const [templates, setTemplates] = useState<ChecklistTemplateDto[]>([]);
+  const [addons, setAddons] = useState<ChecklistAddonDto[]>([]);
   const [employees, setEmployees] = useState<UserDto[]>([]);
   const [jobs, setJobs] = useState<JobDto[]>([]);
   const [siteId, setSiteId] = useState('');
   const [jobTypeId, setJobTypeId] = useState('');
   const [templateId, setTemplateId] = useState('');
+  const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
   const [scheduledDate, setScheduledDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [selectedCrew, setSelectedCrew] = useState<string[]>([]);
   const [signoffOverride, setSignoffOverride] = useState<'default' | 'yes' | 'no'>('default');
@@ -31,17 +35,19 @@ export function JobsDispatchPanel() {
 
   const loadMaster = useCallback(async () => {
     try {
-      const [sRes, cRes, jtRes, tplRes, uRes] = await Promise.all([
+      const [sRes, cRes, jtRes, tplRes, adRes, uRes] = await Promise.all([
         api.listSites(),
         api.listCustomers(),
         api.listJobTypes(),
         api.listTemplates(),
+        catalogApi.listAddons(),
         api.listUsers('employee'),
       ]);
       setSites(sRes.sites);
       setCustomers(cRes.customers);
       setJobTypes(jtRes.jobTypes);
       setTemplates(tplRes.templates);
+      setAddons(adRes.addons);
       setEmployees(uRes.users.filter((u) => u.isActive));
       setSiteId((p) => p || sRes.sites[0]?.id || '');
       setJobTypeId((p) => p || jtRes.jobTypes[0]?.id || '');
@@ -95,10 +101,12 @@ export function JobsDispatchPanel() {
         templateId: templateId || null,
         scheduledDate,
         employeeUserIds: selectedCrew,
+        addons: selectedAddonIds.map((addonId) => ({ addonId, quantity: 1 })),
         requiresSignoffOverride:
           signoffOverride === 'default' ? null : signoffOverride === 'yes',
       });
       setSelectedCrew([]);
+      setSelectedAddonIds([]);
       setTemplateId('');
       await refreshNow();
     } catch (err) {
@@ -162,6 +170,28 @@ export function JobsDispatchPanel() {
           </div>
         </div>
 
+        {addons.length > 0 && (
+          <div className="cl-stack" style={{ gap: 'var(--cl-space-1)' }}>
+            <span className="cl-muted">{t('opsLead.addons')}</span>
+            <div className="cl-row">
+              {addons.map((a) => (
+                <label key={a.id} className="cl-btn cl-btn-sm">
+                  <input
+                    type="checkbox"
+                    checked={selectedAddonIds.includes(a.id)}
+                    onChange={() =>
+                      setSelectedAddonIds((prev) =>
+                        prev.includes(a.id) ? prev.filter((id) => id !== a.id) : [...prev, a.id],
+                      )
+                    }
+                  />
+                  <span>{a.name} ({a.estimatedMinutes}m)</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div>
           <button type="submit" className="cl-btn cl-btn-primary" disabled={selectedCrew.length === 0}>
             {t('opsLead.dispatchJob')}
@@ -185,8 +215,18 @@ export function JobsDispatchPanel() {
                 <span className="cl-mono cl-muted">{job.id.slice(0, 8)}</span>
                 <JobStatusBadge status={job.status} />
               </div>
-              <span className="cl-muted">
-                {job.requiresSignoff ? t('customer.signOffTitle') : ''}
+              <span className="cl-row">
+                {(job.estimatedMinutes ?? 0) > 0 && (
+                  <span className="cl-badge">{t('opsLead.estimatedTime')}: {job.estimatedMinutes} min</span>
+                )}
+                {job.priceSnapshot && (
+                  <span className="cl-badge cl-badge-accent">
+                    {formatSekFromOre(job.priceSnapshot.customerPayableOre)}
+                  </span>
+                )}
+                <span className="cl-muted">
+                  {job.requiresSignoff ? t('customer.signOffTitle') : ''}
+                </span>
               </span>
             </li>
           ))}

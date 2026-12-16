@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { JobDto } from '@checklist/shared';
+import { formatSekFromOre, type JobDto } from '@checklist/shared';
 import { api } from '../api/endpoints.js';
 import { ChecklistSectionList } from '../components/ChecklistSectionList.js';
 import { NotesPanel } from '../components/NotesPanel.js';
@@ -124,11 +124,34 @@ export function CustomerView() {
             <div className="cl-row">
               <strong>{detail.scheduledDate}</strong>
               <JobStatusBadge status={detail.status} />
+              {(detail.estimatedMinutes ?? 0) > 0 && (
+                <span className="cl-badge">
+                  {t('opsLead.estimatedTime')}: {detail.estimatedMinutes} min
+                </span>
+              )}
             </div>
             <span className="cl-muted">
               {completedCount}/{totalCount}
             </span>
           </div>
+
+          {detail.priceSnapshot && (
+            <div className="cl-list-item cl-row-between">
+              <div className="cl-row">
+                <span className="cl-badge">
+                  {t('pricing.grossTotal')}: {formatSekFromOre(detail.priceSnapshot.grossTotalOre)}
+                </span>
+                {detail.priceSnapshot.isRutEligible && (
+                  <span className="cl-badge">
+                    {t('pricing.rutDiscount')}: -{formatSekFromOre(detail.priceSnapshot.rutDiscountOre)}
+                  </span>
+                )}
+              </div>
+              <strong className="cl-badge cl-badge-accent">
+                {t('pricing.customerPayable')}: {formatSekFromOre(detail.priceSnapshot.customerPayableOre)}
+              </strong>
+            </div>
+          )}
 
           <ChecklistSectionList items={detail.items ?? []} locale={locale} />
 

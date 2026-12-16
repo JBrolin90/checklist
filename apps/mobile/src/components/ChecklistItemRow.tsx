@@ -23,6 +23,9 @@ export function ChecklistItemRow({
 }: ChecklistItemRowProps) {
   const { tokens } = usePlatformTheme();
   const displayText = item.translatedText || item.sourceText;
+  const displayInstr = item.translatedInstructions ?? item.instructions;
+  const displayPrereq = item.translatedPrerequisites ?? item.prerequisites;
+  const showFreq = item.frequencyType && item.frequencyType !== 'every_visit';
   const isUntranslated = item.translated === false && item.sourceLanguage !== locale;
 
   return (
@@ -55,6 +58,19 @@ export function ChecklistItemRow({
         >
           {displayText}
         </Text>
+        {showFreq || (item.estimatedMinutes ?? 0) > 0 ? (
+          <Text style={styles.metaHint}>
+            {showFreq ? t(locale, `frequency.${item.frequencyType!}`) : ''}
+            {showFreq && (item.estimatedMinutes ?? 0) > 0 ? ' · ' : ''}
+            {(item.estimatedMinutes ?? 0) > 0 ? `${item.estimatedMinutes}m` : ''}
+          </Text>
+        ) : null}
+        {displayInstr ? <Text style={styles.metaHint}>{displayInstr}</Text> : null}
+        {displayPrereq ? (
+          <Text style={styles.metaHint}>
+            {t(locale, 'opsLead.prerequisites')}: {displayPrereq}
+          </Text>
+        ) : null}
         {isUntranslated ? (
           <Text style={styles.untranslatedHint}>
             {t(locale, 'customer.untranslatedIndicator')} ({item.sourceLanguage.toUpperCase()})
@@ -141,6 +157,10 @@ const styles = StyleSheet.create({
   untranslatedHint: {
     fontSize: typography.scale.xs.fontSize,
     color: colors.status.warning.fg,
+  },
+  metaHint: {
+    fontSize: typography.scale.xs.fontSize,
+    color: colors.text.muted,
   },
   actions: {
     flexDirection: 'row',

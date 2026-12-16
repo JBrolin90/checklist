@@ -1,21 +1,26 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import {
-  SUPPORTED_LOCALES,
   groupChecklistItemsBySection,
   type ChecklistTemplateDto,
   type JobTypeDto,
-  type SupportedLocale,
+  type RoomBlockDto,
+  type TemplateBlockDto,
   type TemplateItemDto,
   type TemplateJobTypeLinkDto,
 } from '@checklist/shared';
+import { catalogApi } from '../../api/catalog-endpoints.js';
 import { api } from '../../api/endpoints.js';
 import { useLocale } from '../../context/LocaleContext.js';
+import { TemplateAddItemForm } from './TemplateAddItemForm.js';
+import { TemplateCreateForm } from './TemplateCreateForm.js';
 
 export interface TemplateListEditorCardProps {
   templates: ChecklistTemplateDto[];
   jobTypes: JobTypeDto[];
+  roomBlocks?: RoomBlockDto[];
   selectedTemplateId: string;
   items: TemplateItemDto[];
+  blocks?: TemplateBlockDto[];
   onSelectTemplate: (id: string) => void;
   onChanged: (selectId?: string) => Promise<void>;
 }
@@ -23,73 +28,19 @@ export interface TemplateListEditorCardProps {
 export function TemplateListEditorCard({
   templates,
   jobTypes,
+  roomBlocks = [],
   selectedTemplateId,
   items,
+  blocks = [],
   onSelectTemplate,
   onChanged,
 }: TemplateListEditorCardProps) {
   const { t } = useLocale();
-  const [newName, setNewName] = useState('');
-  const [newLang, setNewLang] = useState<SupportedLocale>('sv');
-  const [firstItem, setFirstItem] = useState('');
-  const [firstSection, setFirstSection] = useState('');
-  const [itemKey, setItemKey] = useState('');
-  const [itemSection, setItemSection] = useState('');
-  const [itemLang, setItemLang] = useState<SupportedLocale>('sv');
-  const [itemText, setItemText] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const selected = templates.find((tpl) => tpl.id === selectedTemplateId) ?? null;
   const jtMap = new Map(jobTypes.map((jt) => [jt.id, jt]));
-
-  const handleCreateTemplate = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    try {
-      const res = await api.createTemplate({
-        name: newName.trim(),
-        defaultSourceLanguage: newLang,
-        items: [
-          {
-            itemKey: 'item_1',
-            sectionName: firstSection.trim() || null,
-            sourceLanguage: newLang,
-            sourceText: firstItem.trim(),
-            sortOrder: 10,
-            isActive: true,
-          },
-        ],
-      });
-      setNewName('');
-      setFirstItem('');
-      setFirstSection('');
-      await onChanged(res.template.id);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('error.unknownError'));
-    }
-  };
-
-  const handleAddItem = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!selectedTemplateId) return;
-    setError(null);
-    try {
-      await api.addTemplateItem(selectedTemplateId, {
-        itemKey: itemKey.trim(),
-        sectionName: itemSection.trim() || null,
-        sourceLanguage: itemLang,
-        sourceText: itemText.trim(),
-        sortOrder: (items.length + 1) * 10,
-        isActive: true,
-      });
-      setItemKey('');
-      setItemSection('');
-      setItemText('');
-      await onChanged(selectedTemplateId);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('error.unknownError'));
-    }
-  };
+  const attachedBlockIds = new Set(blocks.map((b) => b.roomBlockId));
 
   const updateLinks = async (nextLinks: TemplateJobTypeLinkDto[]) => {
     if (!selected) return;
@@ -121,6 +72,44 @@ export function TemplateListEditorCard({
     void updateLinks(next);
   };
 
+  const toggleBlock = async (roomBlockId: string) => {
+    if (!selected) return;
+    setError(null);
+    const next = attachedBlockIds.has(roomBlockId)
+      ? blocks.filter((b) => b.roomBlockId !== roomBlockId).map((b, i) => ({
+          roomBlockId: b.roomBlockId,
+          defaultQuantity: b.defaultQuantity,
+          sortOrder: (i + 1) * 10,
+          isActive: true,
+        }))
+      : [
+          ...blocks.map((b, i) => ({
+            roomBlockId: b.roomBlockId,
+            defaultQuantity: b.defaultQuantity,
+            sortOrder: (i + 1) * 10,
+            isActive: true,
+          })),
+          { roomBlockId, defaultQuantity: 1, sortOrder: (blocks.length + 1) * 10, isActive: true },
+        ];
+    try {
+      await catalogApi.setTemplateBlocks(selected.id, { blocks: next });
+      await onChanged(selected.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('error.unknownError'));
+    }
+  };
+
+  const handleParentChange = async (parentTemplateId: string) => {
+    if (!selected) return;
+    setError(null);
+    try {
+      await api.updateTemplate(selected.id, { parentTemplateId: parentTemplateId || null });
+      await onChanged(selected.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('error.unknownError'));
+    }
+  };
+
   const grouped = groupChecklistItemsBySection(items);
 
   return (
@@ -128,98 +117,19 @@ export function TemplateListEditorCard({
       {error && <div className="cl-error">{error}</div>}
 
       <div className="cl-grid-2">
-        <form className="cl-card cl-stack" onSubmit={(e) => void handleCreateTemplate(e)}>
-          <h3 style={{ margin: 0 }}>{t('opsLead.manageTemplates')}</h3>
-          <input
-            className="cl-input"
-            placeholder="New template name"
-            required
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-          />
-          <input
-            className="cl-input"
-            placeholder={`${t('opsLead.sectionName')} (optional)`}
-            value={firstSection}
-            onChange={(e) => setFirstSection(e.target.value)}
-          />
-          <div className="cl-row">
-            <select
-              className="cl-select"
-              style={{ width: 'auto' }}
-              value={newLang}
-              onChange={(e) => setNewLang(e.target.value as SupportedLocale)}
-            >
-              {SUPPORTED_LOCALES.map((loc) => (
-                <option key={loc} value={loc}>{loc.toUpperCase()}</option>
-              ))}
-            </select>
-            <input
-              className="cl-input"
-              style={{ flex: 1 }}
-              placeholder="First item text"
-              required
-              value={firstItem}
-              onChange={(e) => setFirstItem(e.target.value)}
-            />
-          </div>
-          <button type="submit" className="cl-btn cl-btn-primary">{t('common.save')}</button>
-        </form>
-
-        <form className="cl-card cl-stack" onSubmit={(e) => void handleAddItem(e)}>
-          <h3 style={{ margin: 0 }}>+ Template Item</h3>
-          <select
-            className="cl-select"
-            value={selectedTemplateId}
-            onChange={(e) => onSelectTemplate(e.target.value)}
-          >
-            {templates.map((tpl) => (
-              <option key={tpl.id} value={tpl.id}>
-                {tpl.name} ({tpl.itemCount ?? 0})
-              </option>
-            ))}
-          </select>
-          <div className="cl-row">
-            <input
-              className="cl-input cl-mono"
-              style={{ flex: 1 }}
-              placeholder="item_key"
-              required
-              value={itemKey}
-              onChange={(e) => setItemKey(e.target.value)}
-            />
-            <input
-              className="cl-input"
-              style={{ flex: 1 }}
-              placeholder={`${t('opsLead.sectionName')} (optional)`}
-              value={itemSection}
-              onChange={(e) => setItemSection(e.target.value)}
-            />
-          </div>
-          <div className="cl-row">
-            <select
-              className="cl-select"
-              style={{ width: 'auto' }}
-              value={itemLang}
-              onChange={(e) => setItemLang(e.target.value as SupportedLocale)}
-            >
-              {SUPPORTED_LOCALES.map((loc) => (
-                <option key={loc} value={loc}>{loc.toUpperCase()}</option>
-              ))}
-            </select>
-            <input
-              className="cl-input"
-              style={{ flex: 2 }}
-              placeholder="Source text"
-              required
-              value={itemText}
-              onChange={(e) => setItemText(e.target.value)}
-            />
-          </div>
-          <button type="submit" className="cl-btn cl-btn-primary" disabled={!selectedTemplateId}>
-            {t('common.save')}
-          </button>
-        </form>
+        <TemplateCreateForm
+          templates={templates}
+          onCreated={(id) => onChanged(id)}
+          onError={setError}
+        />
+        <TemplateAddItemForm
+          templates={templates}
+          selectedTemplateId={selectedTemplateId}
+          itemCount={items.length}
+          onSelectTemplate={onSelectTemplate}
+          onAdded={() => onChanged(selectedTemplateId)}
+          onError={setError}
+        />
       </div>
 
       {selected && (
@@ -241,6 +151,40 @@ export function TemplateListEditorCard({
               })}
             </div>
           </div>
+
+          <label className="cl-label">
+            {t('opsLead.parentTemplate')}
+            <select
+              className="cl-select"
+              value={selected.parentTemplateId ?? ''}
+              onChange={(e) => void handleParentChange(e.target.value)}
+            >
+              <option value="">None</option>
+              {templates
+                .filter((tpl) => tpl.id !== selected.id)
+                .map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>{tpl.name}</option>
+                ))}
+            </select>
+          </label>
+
+          {roomBlocks.length > 0 && (
+            <div className="cl-stack" style={{ gap: 'var(--cl-space-1)' }}>
+              <span className="cl-muted">{t('opsLead.roomBlocks')}</span>
+              <div className="cl-row">
+                {roomBlocks.map((rb) => (
+                  <button
+                    key={rb.id}
+                    type="button"
+                    className={`cl-role-chip ${attachedBlockIds.has(rb.id) ? 'cl-role-chip-active' : ''}`}
+                    onClick={() => void toggleBlock(rb.id)}
+                  >
+                    {rb.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="cl-role-grid">
             {jobTypes.map((jt) => {
@@ -279,7 +223,15 @@ export function TemplateListEditorCard({
                       <span>
                         <strong>[{item.sourceLanguage.toUpperCase()}]</strong> {item.sourceText}
                       </span>
-                      <span className="cl-mono cl-muted">{item.itemKey}</span>
+                      <span className="cl-row">
+                        {item.frequencyType && (
+                          <span className="cl-badge">{t(`frequency.${item.frequencyType}`)}</span>
+                        )}
+                        {(item.estimatedMinutes ?? 0) > 0 && (
+                          <span className="cl-badge">{item.estimatedMinutes} min</span>
+                        )}
+                        <span className="cl-mono cl-muted">{item.itemKey}</span>
+                      </span>
                     </li>
                   ))}
                 </ul>

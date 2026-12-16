@@ -1,0 +1,112 @@
+import { useState, type FormEvent } from 'react';
+import type { RoomBlockDto, SiteRoomDto } from '@checklist/shared';
+import { catalogApi } from '../../api/catalog-endpoints.js';
+import { useLocale } from '../../context/LocaleContext.js';
+
+export interface SiteRoomsEditorProps {
+  siteId: string;
+  rooms: SiteRoomDto[];
+  roomBlocks: RoomBlockDto[];
+  onChanged: () => Promise<void>;
+  onError: (msg: string) => void;
+}
+
+export function SiteRoomsEditor({
+  siteId,
+  rooms,
+  roomBlocks,
+  onChanged,
+  onError,
+}: SiteRoomsEditorProps) {
+  const { t } = useLocale();
+  const [blockId, setBlockId] = useState(roomBlocks[0]?.id ?? '');
+  const [label, setLabel] = useState('');
+  const [extraMin, setExtraMin] = useState(0);
+
+  const selectedBlockId = blockId || roomBlocks[0]?.id || '';
+
+  const handleAdd = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selectedBlockId) return;
+    const block = roomBlocks.find((b) => b.id === selectedBlockId);
+    const sameBlockCount = rooms.filter((r) => r.roomBlockId === selectedBlockId).length;
+    try {
+      await catalogApi.createSiteRoom(siteId, {
+        roomBlockId: selectedBlockId,
+        label: label.trim() || `${block?.name ?? 'Rum'} ${sameBlockCount + 1}`,
+        sourceLanguage: 'sv',
+        quantityIndex: sameBlockCount + 1,
+        extraMinutes: extraMin,
+        sortOrder: (rooms.length + 1) * 10,
+      });
+      setLabel('');
+      setExtraMin(0);
+      await onChanged();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : t('error.unknownError'));
+    }
+  };
+
+  const handleDuplicate = async (room: SiteRoomDto) => {
+    const sameCount = rooms.filter((r) => r.roomBlockId === room.roomBlockId).length;
+    try {
+      await catalogApi.createSiteRoom(siteId, {
+        roomBlockId: room.roomBlockId,
+        label: `${room.label} (${sameCount + 1})`,
+        sourceLanguage: room.sourceLanguage,
+        quantityIndex: sameCount + 1,
+        extraMinutes: room.extraMinutes,
+        sortOrder: (rooms.length + 1) * 10,
+      });
+      await onChanged();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : t('error.unknownError'));
+    }
+  };
+
+  const handleDelete = async (roomId: string) => {
+    try {
+      await catalogApi.deleteSiteRoom(siteId, roomId);
+      await onChanged();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : t('error.unknownError'));
+    }
+  };
+
+  return (
+    <div className="cl-stack" style={{ gap: 'var(--cl-space-2)' }}>
+      <strong>{t('opsLead.siteRooms')}</strong>
+      {rooms.length > 0 && (
+        <ul className="cl-list">
+          {rooms.map((room) => (
+            <li key={room.id} className="cl-list-item cl-row-between">
+              <span>
+                <strong>{room.label}</strong>{' '}
+                <span className="cl-muted">({room.roomBlockName ?? room.roomBlockId.slice(0, 6)})</span>
+                {room.extraMinutes > 0 && <span className="cl-badge" style={{ marginLeft: 8 }}>+{room.extraMinutes} min</span>}
+              </span>
+              <div className="cl-row">
+                <button type="button" className="cl-btn cl-btn-sm" onClick={() => void handleDuplicate(room)}>
+                  {t('opsLead.duplicateRoom')}
+                </button>
+                <button type="button" className="cl-btn cl-btn-sm cl-btn-danger" onClick={() => void handleDelete(room.id)}>
+                  {t('common.delete')}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {roomBlocks.length > 0 && (
+        <form className="cl-row" onSubmit={(e) => void handleAdd(e)}>
+          <select className="cl-select" value={selectedBlockId} onChange={(e) => setBlockId(e.target.value)} style={{ flex: 1 }}>
+            {roomBlocks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+          <input className="cl-input" placeholder="Room label (e.g. Gäst-WC)" value={label} onChange={(e) => setLabel(e.target.value)} style={{ flex: 1 }} />
+          <input type="number" className="cl-input" min={0} max={240} value={extraMin} onChange={(e) => setExtraMin(Number(e.target.value))} style={{ width: 80 }} title="+ min" />
+          <button type="submit" className="cl-btn cl-btn-primary">{t('opsLead.addRoom')}</button>
+        </form>
+      )}
+    </div>
+  );
+}

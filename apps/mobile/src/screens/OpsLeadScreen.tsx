@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  formatSekFromOre,
   t,
   userHasRole,
   type ChecklistTemplateDto,
@@ -133,6 +134,8 @@ export function OpsLeadScreen({
             <View key={job.id} style={styles.jobRow}>
               <Text style={styles.jobLabel}>
                 {job.scheduledDate} · #{job.id.slice(0, 8)}
+                {(job.estimatedMinutes ?? 0) > 0 ? ` · ${job.estimatedMinutes}m` : ''}
+                {job.priceSnapshot ? ` · ${formatSekFromOre(job.priceSnapshot.customerPayableOre)}` : ''}
               </Text>
               <JobStatusBadge status={job.status} locale={locale} />
             </View>

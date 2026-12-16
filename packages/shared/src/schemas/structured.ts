@@ -160,14 +160,14 @@ export const attachJobAddonRequestSchema = z.object({
   quantity: z.number().int().min(1).max(100).default(1),
 });
 
-export type RoomBlockItemInput = z.infer<typeof roomBlockItemInputSchema>;
-export type CreateRoomBlockRequest = z.infer<typeof createRoomBlockRequestSchema>;
+export type RoomBlockItemInput = z.input<typeof roomBlockItemInputSchema>;
+export type CreateRoomBlockRequest = z.input<typeof createRoomBlockRequestSchema>;
 export type UpdateRoomBlockRequest = z.infer<typeof updateRoomBlockRequestSchema>;
-export type CreateAddonRequest = z.infer<typeof createAddonRequestSchema>;
+export type CreateAddonRequest = z.input<typeof createAddonRequestSchema>;
 export type UpdateAddonRequest = z.infer<typeof updateAddonRequestSchema>;
-export type TemplateBlockInput = z.infer<typeof templateBlockInputSchema>;
-export type SetTemplateBlocksRequest = z.infer<typeof setTemplateBlocksRequestSchema>;
-export type CreateSiteRoomRequest = z.infer<typeof createSiteRoomRequestSchema>;
+export type TemplateBlockInput = z.input<typeof templateBlockInputSchema>;
+export type SetTemplateBlocksRequest = z.input<typeof setTemplateBlocksRequestSchema>;
+export type CreateSiteRoomRequest = z.input<typeof createSiteRoomRequestSchema>;
 export type UpdateSiteRoomRequest = z.infer<typeof updateSiteRoomRequestSchema>;
-export type UpsertSiteAddonConfigRequest = z.infer<typeof upsertSiteAddonConfigRequestSchema>;
-export type AttachJobAddonRequest = z.infer<typeof attachJobAddonRequestSchema>;
+export type UpsertSiteAddonConfigRequest = z.input<typeof upsertSiteAddonConfigRequestSchema>;
+export type AttachJobAddonRequest = z.input<typeof attachJobAddonRequestSchema>;

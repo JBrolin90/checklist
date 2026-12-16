@@ -97,11 +97,26 @@ export const api = {
     apiClient.request<{ site: SiteDto }>('/api/v1/sites', { method: 'POST', body }),
   updateSite: (siteId: string, body: UpdateSiteRequest) =>
     apiClient.request<{ site: SiteDto }>(`/api/v1/sites/${siteId}`, { method: 'PATCH', body }),
-  getSiteResolvedChecklist: (siteId: string, templateId?: string) =>
-    apiClient.request<SiteResolvedChecklistResponseDto>(
+  getSiteResolvedChecklist: (
+    siteId: string,
+    opts?: string | { templateId?: string; visitNumber?: number; scheduledDate?: string; addonIds?: string },
+  ) => {
+    const query =
+      typeof opts === 'string'
+        ? { templateId: opts }
+        : opts
+          ? {
+              templateId: opts.templateId,
+              visitNumber: opts.visitNumber !== undefined ? String(opts.visitNumber) : undefined,
+              scheduledDate: opts.scheduledDate,
+              addonIds: opts.addonIds,
+            }
+          : undefined;
+    return apiClient.request<SiteResolvedChecklistResponseDto>(
       `/api/v1/sites/${siteId}/resolved-checklist`,
-      { query: { templateId } },
-    ),
+      { query },
+    );
+  },
   listJobTypes: () => apiClient.request<{ jobTypes: JobTypeDto[] }>('/api/v1/job-types'),
   createJobType: (body: CreateJobTypeRequest) =>
     apiClient.request<{ jobType: JobTypeDto }>('/api/v1/job-types', { method: 'POST', body }),

@@ -107,6 +107,11 @@ export function EmployeeJobDetail({ job, onJobUpdated }: EmployeeJobDetailProps)
       <div className="cl-row-between">
         <div className="cl-row">
           <JobStatusBadge status={job.status} />
+          {(job.estimatedMinutes ?? 0) > 0 && (
+            <span className="cl-badge">
+              {t('opsLead.estimatedTime')}: {job.estimatedMinutes} min
+            </span>
+          )}
           <span className="cl-muted">
             {sseStatus === 'connected'
               ? t('employee.peerLiveConnected')

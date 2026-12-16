@@ -1,20 +1,26 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
-  SUPPORTED_LOCALES,
+  formatSekFromOre,
+  type ChecklistAddonDto,
   type ChecklistTemplateDto,
   type CustomerDto,
+  type RoomBlockDto,
   type SiteDto,
   type SiteResolvedChecklistResponseDto,
-  type SupportedLocale,
 } from '@checklist/shared';
 import { api } from '../../api/endpoints.js';
 import { useLocale } from '../../context/LocaleContext.js';
+import { SiteAddItemForm } from './SiteAddItemForm.js';
 import { SiteChecklistItemsList } from './SiteChecklistItemsList.js';
+import { SitePricingProfileForm } from './SitePricingProfileForm.js';
+import { SiteRoomsEditor } from './SiteRoomsEditor.js';
 
 export interface SiteChecklistCustomizerProps {
   customers: CustomerDto[];
   sites: SiteDto[];
   templates: ChecklistTemplateDto[];
+  roomBlocks?: RoomBlockDto[];
+  addons?: ChecklistAddonDto[];
   initialSiteId?: string;
   onBaseChanged?: () => Promise<void>;
 }
@@ -23,15 +29,16 @@ export function SiteChecklistCustomizer({
   customers,
   sites,
   templates,
+  roomBlocks = [],
+  addons = [],
   initialSiteId,
   onBaseChanged,
 }: SiteChecklistCustomizerProps) {
   const { t } = useLocale();
   const [selectedSiteId, setSelectedSiteId] = useState(initialSiteId || sites[0]?.id || '');
+  const [visitNumber, setVisitNumber] = useState(1);
+  const [previewAddonIds, setPreviewAddonIds] = useState<string[]>([]);
   const [resolved, setResolved] = useState<SiteResolvedChecklistResponseDto | null>(null);
-  const [addSection, setAddSection] = useState('');
-  const [addLang, setAddLang] = useState<SupportedLocale>('sv');
-  const [addText, setAddText] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -43,11 +50,16 @@ export function SiteChecklistCustomizer({
     if (!selectedSiteId) return;
     setError(null);
     try {
-      setResolved(await api.getSiteResolvedChecklist(selectedSiteId));
+      setResolved(
+        await api.getSiteResolvedChecklist(selectedSiteId, {
+          visitNumber,
+          addonIds: previewAddonIds.length > 0 ? previewAddonIds.join(',') : undefined,
+        }),
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
     }
-  }, [selectedSiteId, t]);
+  }, [previewAddonIds, selectedSiteId, t, visitNumber]);
 
   useEffect(() => {
     void loadResolved();
@@ -85,28 +97,6 @@ export function SiteChecklistCustomizer({
     }
   };
 
-  const handleAddCustomItem = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!selectedSiteId || !resolved?.effectiveTemplate) return;
-    setError(null);
-    try {
-      await api.createSiteOverride({
-        siteId: selectedSiteId,
-        templateId: resolved.effectiveTemplate.id,
-        overrideType: 'add',
-        sectionName: addSection.trim() || null,
-        sourceLanguage: addLang,
-        sourceText: addText.trim(),
-        sortOrder: 1000,
-      });
-      setAddSection('');
-      setAddText('');
-      await loadResolved();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('error.unknownError'));
-    }
-  };
-
   const handleSaveEdit = async (overrideId: string, nextText: string) => {
     if (!nextText.trim()) return;
     setError(null);
@@ -128,30 +118,70 @@ export function SiteChecklistCustomizer({
     }
   };
 
+  const togglePreviewAddon = (addonId: string) => {
+    setPreviewAddonIds((prev) =>
+      prev.includes(addonId) ? prev.filter((id) => id !== addonId) : [...prev, addonId],
+    );
+  };
+
   const custMap = new Map(customers.map((c) => [c.id, c]));
+  const activeSite = sites.find((s) => s.id === selectedSiteId) ?? null;
 
   return (
     <div className="cl-card cl-stack">
       <div className="cl-row-between">
         <h3 style={{ margin: 0 }}>{t('opsLead.customizeChecklist')}</h3>
-        <select
-          className="cl-select"
-          style={{ width: 'auto' }}
-          value={selectedSiteId}
-          onChange={(e) => setSelectedSiteId(e.target.value)}
-        >
-          {sites.map((s) => (
-            <option key={s.id} value={s.id}>
-              {custMap.get(s.customerId)?.name ?? ''} — {s.name}
-            </option>
-          ))}
-        </select>
+        <div className="cl-row">
+          <select
+            className="cl-select"
+            style={{ width: 'auto' }}
+            value={selectedSiteId}
+            onChange={(e) => setSelectedSiteId(e.target.value)}
+          >
+            {sites.map((s) => (
+              <option key={s.id} value={s.id}>
+                {custMap.get(s.customerId)?.name ?? ''} — {s.name}
+              </option>
+            ))}
+          </select>
+          <select
+            className="cl-select"
+            style={{ width: 'auto' }}
+            value={visitNumber}
+            onChange={(e) => setVisitNumber(Number(e.target.value))}
+          >
+            {[1, 2, 3, 4].map((v) => (
+              <option key={v} value={v}>
+                {t('opsLead.visitNumber')} {v}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {error && <div className="cl-error">{error}</div>}
 
+      {activeSite && (
+        <SitePricingProfileForm
+          site={activeSite}
+          onSaved={async () => {
+            await onBaseChanged?.();
+            await loadResolved();
+          }}
+          onError={setError}
+        />
+      )}
+
       {resolved && (
         <>
+          <SiteRoomsEditor
+            siteId={resolved.site.id}
+            rooms={resolved.siteRooms ?? []}
+            roomBlocks={roomBlocks}
+            onChanged={loadResolved}
+            onError={setError}
+          />
+
           <div className="cl-grid-2">
             <label className="cl-label">
               {t('opsLead.baseChecklist')} (Site override)
@@ -166,57 +196,69 @@ export function SiteChecklistCustomizer({
                 ))}
               </select>
             </label>
-            <div className="cl-list-item">
-              <div className="cl-muted">{t('opsLead.resolvedPreview')}</div>
+            <div className="cl-list-item cl-stack" style={{ gap: 2 }}>
+              <div className="cl-row-between">
+                <span className="cl-muted">{t('opsLead.resolvedPreview')}</span>
+                <span className="cl-badge cl-badge-accent">
+                  {t('opsLead.estimatedTime')}: {resolved.estimatedMinutes ?? 0} min
+                </span>
+              </div>
               <strong>
                 {resolved.effectiveTemplate
                   ? `${resolved.effectiveTemplate.name} (${resolved.resolvedItems.length} active)`
                   : t('common.empty')}
               </strong>
-              <div className="cl-muted">Source: {resolved.templateSource}</div>
+              {resolved.priceEstimate && (
+                <div className="cl-row">
+                  <span className="cl-badge">
+                    {t('pricing.grossTotal')}: {formatSekFromOre(resolved.priceEstimate.grossTotalOre)}
+                  </span>
+                  {resolved.priceEstimate.isRutEligible && (
+                    <span className="cl-badge">
+                      {t('pricing.rutDiscount')}: -{formatSekFromOre(resolved.priceEstimate.rutDiscountOre)}
+                    </span>
+                  )}
+                  <span className="cl-badge cl-badge-accent">
+                    {t('pricing.customerPayable')}: {formatSekFromOre(resolved.priceEstimate.customerPayableOre)}{' '}
+                    ({resolved.priceEstimate.isRutEligible ? t('pricing.inclVat') : t('pricing.exclVat')})
+                  </span>
+                </div>
+              )}
             </div>
           </div>
+
+          {addons.length > 0 && (
+            <div className="cl-row">
+              <span className="cl-muted">{t('opsLead.addons')}:</span>
+              {addons.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  className={`cl-role-chip ${previewAddonIds.includes(a.id) ? 'cl-role-chip-active' : ''}`}
+                  onClick={() => togglePreviewAddon(a.id)}
+                >
+                  + {a.name} ({a.estimatedMinutes}m)
+                </button>
+              ))}
+            </div>
+          )}
 
           {resolved.effectiveTemplate && (
             <>
               <SiteChecklistItemsList
                 baseItems={resolved.baseItems}
                 overrides={resolved.overrides}
+                resolvedItems={resolved.resolvedItems}
                 onToggleBaseItem={(id, ovId) => void handleToggleBaseItem(id, ovId)}
                 onSaveEdit={handleSaveEdit}
                 onDeleteOverride={(id) => void handleDeleteOverride(id)}
               />
-
-              <form className="cl-row" onSubmit={(e) => void handleAddCustomItem(e)}>
-                <input
-                  className="cl-input"
-                  style={{ flex: 1, minWidth: 120 }}
-                  placeholder={`${t('opsLead.sectionName')} (optional)`}
-                  value={addSection}
-                  onChange={(e) => setAddSection(e.target.value)}
-                />
-                <select
-                  className="cl-select"
-                  style={{ width: 'auto' }}
-                  value={addLang}
-                  onChange={(e) => setAddLang(e.target.value as SupportedLocale)}
-                >
-                  {SUPPORTED_LOCALES.map((loc) => (
-                    <option key={loc} value={loc}>{loc.toUpperCase()}</option>
-                  ))}
-                </select>
-                <input
-                  className="cl-input"
-                  style={{ flex: 2, minWidth: 180 }}
-                  placeholder={t('opsLead.addItem')}
-                  required
-                  value={addText}
-                  onChange={(e) => setAddText(e.target.value)}
-                />
-                <button type="submit" className="cl-btn cl-btn-primary">
-                  {t('opsLead.addItem')}
-                </button>
-              </form>
+              <SiteAddItemForm
+                siteId={resolved.site.id}
+                templateId={resolved.effectiveTemplate.id}
+                onAdded={loadResolved}
+                onError={setError}
+              />
             </>
           )}
         </>

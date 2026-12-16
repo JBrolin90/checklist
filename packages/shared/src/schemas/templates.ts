@@ -220,8 +220,8 @@ export const templateImportRequestSchema = z.object({
 });
 
 export type TemplateJobTypeLinkInput = z.infer<typeof templateJobTypeLinkSchema>;
-export type TemplateItemInput = z.infer<typeof templateItemInputSchema>;
-export type CreateTemplateRequest = z.infer<typeof createTemplateRequestSchema>;
+export type TemplateItemInput = z.input<typeof templateItemInputSchema>;
+export type CreateTemplateRequest = z.input<typeof createTemplateRequestSchema>;
 export type UpdateTemplateRequest = z.infer<typeof updateTemplateRequestSchema>;
 export type SetTemplateJobTypesRequest = z.infer<typeof setTemplateJobTypesRequestSchema>;
 export type CreateSiteOverrideRequest = z.infer<typeof createSiteOverrideRequestSchema>;
