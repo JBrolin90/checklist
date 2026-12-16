@@ -20,6 +20,15 @@ export const canonicalTemplateItemSchema = z.object({
   sectionName: z.string().trim().min(1).max(120).nullable().optional(),
   sourceLanguage: templateLanguageSchema,
   sourceText: z.string().trim().min(1).max(500),
+  instructions: z.string().trim().max(1000).nullable().optional(),
+  prerequisites: z.string().trim().max(1000).nullable().optional(),
+  frequencyType: z
+    .enum(['every_visit', 'every_n_visits', 'calendar', 'as_needed', 'addon'])
+    .optional(),
+  cadenceInterval: z.number().int().min(1).max(365).nullable().optional(),
+  cadenceOffset: z.number().int().min(0).max(364).nullable().optional(),
+  calendarUnit: z.enum(['monthly', 'quarterly', 'biannual', 'annual']).nullable().optional(),
+  estimatedMinutes: z.number().int().min(0).max(1440).optional(),
   sortOrder: z.number().int().min(0).max(100_000),
 });
 

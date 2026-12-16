@@ -1,25 +1,37 @@
 import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
 import {
-  SUPPORTED_LOCALES,
   createTemplateRequestSchema,
   setTemplateJobTypesRequestSchema,
   templateItemInputSchema,
+  updateTemplateItemRequestSchema,
   updateTemplateRequestSchema,
 } from '@checklist/shared';
 import type { ApiContext } from '../../types.js';
-import { assertUuid, notFound, parseOrThrow } from '../../http-errors.js';
+import { assertUuid, badRequest, notFound, parseOrThrow } from '../../http-errors.js';
 import { getAuthUser, requireRole } from '../auth/guard.js';
 import { registerTemplateImportRoute } from './import-route.js';
 import { registerSiteOverrideRoutes } from './overrides-route.js';
 
-const updateTemplateItemSchema = z.object({
-  sectionName: z.string().trim().min(1).max(120).nullable().optional(),
-  sourceLanguage: z.enum(SUPPORTED_LOCALES).optional(),
-  sourceText: z.string().trim().min(1).max(500).optional(),
-  sortOrder: z.number().int().min(0).max(100_000).optional(),
-  isActive: z.boolean().optional(),
-});
+async function assertValidParentTemplate(
+  ctx: ApiContext,
+  tenantId: string,
+  templateId: string | null,
+  parentTemplateId: string | null | undefined,
+): Promise<void> {
+  if (!parentTemplateId) return;
+  if (templateId && parentTemplateId === templateId) {
+    throw badRequest('Template cannot extend itself');
+  }
+  const visited = new Set<string>(templateId ? [templateId] : []);
+  let cursor: string | null | undefined = parentTemplateId;
+  while (cursor) {
+    if (visited.has(cursor)) throw badRequest('Template inheritance cycle detected');
+    visited.add(cursor);
+    const parent = await ctx.repos.template.findTemplateById(tenantId, cursor);
+    if (!parent) throw notFound('Parent template not found');
+    cursor = parent.parentTemplateId;
+  }
+}
 
 async function assertJobTypesExist(
   ctx: ApiContext,
@@ -75,6 +87,7 @@ export async function registerTemplateRoutes(
     async (request, reply) => {
       const actor = getAuthUser(request);
       const body = parseOrThrow(createTemplateRequestSchema, request.body);
+      await assertValidParentTemplate(ctx, actor.tenantId, null, body.parentTemplateId);
 
       const links =
         body.jobTypeLinks ??
@@ -92,6 +105,7 @@ export async function registerTemplateRoutes(
         : await ctx.repos.template.createTemplate(actor.tenantId, {
             name: body.name,
             description: body.description ?? null,
+            parentTemplateId: body.parentTemplateId ?? null,
             defaultSourceLanguage: body.defaultSourceLanguage,
             jobTypeLinks: links,
           });
@@ -101,20 +115,20 @@ export async function registerTemplateRoutes(
         items.push(
           await ctx.repos.template.addTemplateItem(actor.tenantId, {
             templateId: template.id,
-            itemKey: item.itemKey,
-            sectionName: item.sectionName ?? null,
-            sourceLanguage: item.sourceLanguage,
-            sourceText: item.sourceText,
-            sortOrder: item.sortOrder,
+            ...item,
           }),
         );
       }
+      const blocks = body.blocks
+        ? await ctx.repos.catalog.setTemplateBlocks(actor.tenantId, template.id, body.blocks)
+        : [];
 
       const jobTypes = await ctx.repos.template.listTemplateJobTypes(actor.tenantId, template.id);
       return reply.status(201).send({
         template,
         jobTypes: jobTypes.map((l) => ({ jobTypeId: l.jobTypeId, isDefault: l.isDefault })),
         items,
+        blocks,
       });
     },
   );
@@ -129,14 +143,16 @@ export async function registerTemplateRoutes(
 
       const template = await ctx.repos.template.findTemplateById(actor.tenantId, templateId);
       if (!template) throw notFound('Template not found');
-      const [items, links] = await Promise.all([
+      const [items, links, blocks] = await Promise.all([
         ctx.repos.template.listTemplateItems(actor.tenantId, templateId, false),
         ctx.repos.template.listTemplateJobTypes(actor.tenantId, templateId),
+        ctx.repos.catalog.listTemplateBlocks(actor.tenantId, templateId),
       ]);
       return {
         template,
         jobTypes: links.map((l) => ({ jobTypeId: l.jobTypeId, isDefault: l.isDefault })),
         items,
+        blocks,
       };
     },
   );
@@ -152,15 +168,20 @@ export async function registerTemplateRoutes(
 
       const existing = await ctx.repos.template.findTemplateById(actor.tenantId, templateId);
       if (!existing) throw notFound('Template not found');
+      await assertValidParentTemplate(ctx, actor.tenantId, templateId, body.parentTemplateId);
 
       if (body.jobTypeLinks) {
         await assertJobTypesExist(ctx, actor.tenantId, body.jobTypeLinks);
         await ctx.repos.template.setTemplateJobTypes(actor.tenantId, templateId, body.jobTypeLinks);
       }
+      if (body.blocks) {
+        await ctx.repos.catalog.setTemplateBlocks(actor.tenantId, templateId, body.blocks);
+      }
 
       const updated = await ctx.repos.template.updateTemplate(actor.tenantId, templateId, {
         ...(body.name !== undefined ? { name: body.name } : {}),
         ...(body.description !== undefined ? { description: body.description } : {}),
+        ...(body.parentTemplateId !== undefined ? { parentTemplateId: body.parentTemplateId } : {}),
         ...(body.defaultSourceLanguage !== undefined
           ? { defaultSourceLanguage: body.defaultSourceLanguage }
           : {}),
@@ -168,24 +189,18 @@ export async function registerTemplateRoutes(
       });
 
       const items = body.items
-        ? await ctx.repos.template.replaceTemplateItems(
-            actor.tenantId,
-            templateId,
-            body.items.map((item) => ({
-              itemKey: item.itemKey,
-              sectionName: item.sectionName ?? null,
-              sourceLanguage: item.sourceLanguage,
-              sourceText: item.sourceText,
-              sortOrder: item.sortOrder,
-            })),
-          )
+        ? await ctx.repos.template.replaceTemplateItems(actor.tenantId, templateId, body.items)
         : await ctx.repos.template.listTemplateItems(actor.tenantId, templateId, false);
 
-      const links = await ctx.repos.template.listTemplateJobTypes(actor.tenantId, templateId);
+      const [links, blocks] = await Promise.all([
+        ctx.repos.template.listTemplateJobTypes(actor.tenantId, templateId),
+        ctx.repos.catalog.listTemplateBlocks(actor.tenantId, templateId),
+      ]);
       return {
         template: updated ?? existing,
         jobTypes: links.map((l) => ({ jobTypeId: l.jobTypeId, isDefault: l.isDefault })),
         items,
+        blocks,
       };
     },
   );
@@ -231,11 +246,7 @@ export async function registerTemplateRoutes(
 
       const item = await ctx.repos.template.addTemplateItem(actor.tenantId, {
         templateId,
-        itemKey: body.itemKey,
-        sectionName: body.sectionName ?? null,
-        sourceLanguage: body.sourceLanguage,
-        sourceText: body.sourceText,
-        sortOrder: body.sortOrder,
+        ...body,
       });
       return reply.status(201).send({ item });
     },
@@ -249,7 +260,7 @@ export async function registerTemplateRoutes(
       const { templateId, itemId } = request.params as { templateId: string; itemId: string };
       assertUuid(templateId, 'templateId');
       assertUuid(itemId, 'itemId');
-      const body = parseOrThrow(updateTemplateItemSchema, request.body);
+      const body = parseOrThrow(updateTemplateItemRequestSchema, request.body);
 
       const updated = await ctx.repos.template.updateTemplateItem(actor.tenantId, itemId, body);
       if (!updated) throw notFound('Template item not found');

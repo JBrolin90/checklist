@@ -1,4 +1,6 @@
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { seedSwedishCatalog } from '@checklist/db';
 import { triggerSyncRequestSchema } from '@checklist/shared';
 import type { ApiContext } from '../../types.js';
 import { parseOrThrow, serviceUnavailable } from '../../http-errors.js';
@@ -61,6 +63,17 @@ export async function registerAdminRoutes(app: FastifyInstance, ctx: ApiContext)
       const actor = getAuthUser(request);
       const runs = await ctx.repos.sync.listSyncRuns(actor.tenantId, 50);
       return { runs };
+    },
+  );
+
+  app.post(
+    '/api/v1/admin/seed-catalog',
+    { preHandler: requireRole('sys_admin') },
+    async (request) => {
+      const actor = getAuthUser(request);
+      const body = parseOrThrow(z.object({ dryRun: z.boolean().default(false) }), request.body ?? {});
+      const summary = await seedSwedishCatalog(ctx.db, actor.tenantId, { dryRun: body.dryRun });
+      return { summary };
     },
   );
 }

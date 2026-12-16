@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   CLOCK_EVENT_SOURCES,
+  attachJobAddonRequestSchema,
   createJobNoteRequestSchema,
   createJobRequestSchema,
   signOffJobRequestSchema,
@@ -11,6 +12,7 @@ import type { ApiContext } from '../../types.js';
 import { assertUuid, parseOrThrow } from '../../http-errors.js';
 import { assertJobAccess, getAuthUser, requireRole } from '../auth/guard.js';
 import { resolveViewerLanguage } from '../translations/service.js';
+import { sanitizeJobDtoForActor, sanitizeJobSummaryForActor } from './sanitizer.js';
 
 const localClockMetaSchema = z.object({
   source: z.enum(CLOCK_EVENT_SOURCES),
@@ -79,7 +81,7 @@ export async function registerJobRoutes(app: FastifyInstance, ctx: ApiContext): 
       return {
         viewerLanguage: viewerLang,
         serverTimestamp: ctx.clock.now().toISOString(),
-        jobs,
+        jobs: jobs.map((j) => sanitizeJobDtoForActor(actor, j)),
       };
     },
   );
@@ -90,7 +92,7 @@ export async function registerJobRoutes(app: FastifyInstance, ctx: ApiContext): 
     const jobs = await ctx.jobService.listJobsForActor(actor, query.date);
     return {
       serverTimestamp: ctx.clock.now().toISOString(),
-      jobs,
+      jobs: jobs.map((j) => sanitizeJobSummaryForActor(actor, j)),
     };
   });
 
@@ -107,8 +109,21 @@ export async function registerJobRoutes(app: FastifyInstance, ctx: ApiContext): 
       request.headers['accept-language'],
     );
     const job = await ctx.jobService.getJobDetail(actor.tenantId, jobId, viewerLang);
-    return { viewerLanguage: viewerLang, job };
+    return { viewerLanguage: viewerLang, job: sanitizeJobDtoForActor(actor, job) };
   });
+
+  app.post(
+    '/api/v1/jobs/:jobId/addons',
+    { preHandler: requireRole('ops_lead', 'sys_admin') },
+    async (request, reply) => {
+      const actor = getAuthUser(request);
+      const { jobId } = request.params as { jobId: string };
+      assertUuid(jobId, 'jobId');
+      const body = parseOrThrow(attachJobAddonRequestSchema, request.body);
+      const addon = await ctx.jobService.attachAddonToJob(actor.tenantId, jobId, body, actor.userId);
+      return reply.status(201).send({ addon });
+    },
+  );
 
   app.patch(
     '/api/v1/jobs/:jobId/items/:itemId',

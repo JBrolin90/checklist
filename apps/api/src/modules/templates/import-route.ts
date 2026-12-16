@@ -206,6 +206,13 @@ export async function registerTemplateImportRoute(
           sectionName: item.sectionName ?? null,
           sourceLanguage: item.sourceLanguage,
           sourceText: item.sourceText,
+          instructions: item.instructions ?? null,
+          prerequisites: item.prerequisites ?? null,
+          frequencyType: item.frequencyType ?? 'every_visit',
+          cadenceInterval: item.cadenceInterval ?? null,
+          cadenceOffset: item.cadenceOffset ?? null,
+          calendarUnit: item.calendarUnit ?? null,
+          estimatedMinutes: item.estimatedMinutes ?? 0,
           sortOrder: item.sortOrder,
         })),
       );

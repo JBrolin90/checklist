@@ -7,6 +7,7 @@ import { registerConfigCommands } from './commands/config-commands.js';
 import { registerEmployeeCommands } from './commands/employee-commands.js';
 import { registerLocalCommands } from './commands/local-commands.js';
 import { registerTemplateCommands } from './commands/template-commands.js';
+import { registerCatalogCommands } from './commands/catalog-commands.js';
 import { AdminHttpClient, type AdminHttpClientOptions } from './http-client.js';
 
 export interface CreateProgramOptions {
@@ -25,6 +26,7 @@ export function createProgram(options: CreateProgramOptions = {}): Command {
   registerApiCommands(program, getClient, options.out);
   registerEmployeeCommands(program, getClient, options.out);
   registerTemplateCommands(program, getClient, options.out);
+  registerCatalogCommands(program, getClient, options.out);
   registerConfigCommands(program, options.out);
   registerLocalCommands(program, options.out);
 

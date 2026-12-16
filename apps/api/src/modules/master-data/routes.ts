@@ -2,7 +2,6 @@ import type { FastifyInstance } from 'fastify';
 import {
   CUSTOMER_STATUSES,
   createCustomerRequestSchema,
-  createJobTypeRequestSchema,
   createSiteRequestSchema,
   updateCustomerRequestSchema,
   updateSiteRequestSchema,
@@ -11,14 +10,10 @@ import { z } from 'zod';
 import type { ApiContext } from '../../types.js';
 import { assertUuid, forbidden, notFound, parseOrThrow } from '../../http-errors.js';
 import { getAuthUser, hasRole, requireRole } from '../auth/guard.js';
-import { resolveViewerLanguage } from '../translations/service.js';
+import { registerJobTypeRoutes } from './job-type-routes.js';
 import { registerMasterDataUserRoutes } from './user-routes.js';
 
 const customerListQuerySchema = z.object({ status: z.enum(CUSTOMER_STATUSES).optional() });
-const jobTypeListQuerySchema = z.object({
-  lang: z.string().optional(),
-  locale: z.string().optional(),
-});
 
 async function assertJobTypeExistsIfSet(
   ctx: ApiContext,
@@ -81,6 +76,9 @@ export async function registerMasterDataRoutes(
         familyName: body.familyName ?? null,
         defaultJobTypeId: body.defaultJobTypeId ?? null,
         baseTemplateId: resolvedBaseTemplateId,
+        isRutEligible: body.isRutEligible ?? null,
+        hourlyRateOverrideOre: body.hourlyRateOverrideOre ?? null,
+        perSqmRateOverrideOre: body.perSqmRateOverrideOre ?? null,
         defaultRequiresSignoff: body.defaultRequiresSignoff,
       });
 
@@ -189,6 +187,14 @@ export async function registerMasterDataRoutes(
         defaultJobTypeId: body.defaultJobTypeId ?? null,
         baseTemplateId: body.baseTemplateId ?? null,
         requiresSignoffOverride: body.requiresSignoffOverride ?? null,
+        areaSqm: body.areaSqm ?? null,
+        defaultVisitFrequency: body.defaultVisitFrequency ?? null,
+        isRutEligible: body.isRutEligible ?? null,
+        hourlyRateOverrideOre: body.hourlyRateOverrideOre ?? null,
+        perSqmRateOverrideOre: body.perSqmRateOverrideOre ?? null,
+        travelFeeOre: body.travelFeeOre,
+        materialFeeOre: body.materialFeeOre,
+        firstVisitExtraMinutes: body.firstVisitExtraMinutes,
       });
       return reply.status(201).send({ site });
     },
@@ -213,6 +219,22 @@ export async function registerMasterDataRoutes(
         ...(body.requiresSignoffOverride !== undefined
           ? { requiresSignoffOverride: body.requiresSignoffOverride }
           : {}),
+        ...(body.areaSqm !== undefined ? { areaSqm: body.areaSqm } : {}),
+        ...(body.defaultVisitFrequency !== undefined
+          ? { defaultVisitFrequency: body.defaultVisitFrequency }
+          : {}),
+        ...(body.isRutEligible !== undefined ? { isRutEligible: body.isRutEligible } : {}),
+        ...(body.hourlyRateOverrideOre !== undefined
+          ? { hourlyRateOverrideOre: body.hourlyRateOverrideOre }
+          : {}),
+        ...(body.perSqmRateOverrideOre !== undefined
+          ? { perSqmRateOverrideOre: body.perSqmRateOverrideOre }
+          : {}),
+        ...(body.travelFeeOre !== undefined ? { travelFeeOre: body.travelFeeOre } : {}),
+        ...(body.materialFeeOre !== undefined ? { materialFeeOre: body.materialFeeOre } : {}),
+        ...(body.firstVisitExtraMinutes !== undefined
+          ? { firstVisitExtraMinutes: body.firstVisitExtraMinutes }
+          : {}),
         ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
       });
       if (!updated) throw notFound('Site not found');
@@ -220,38 +242,6 @@ export async function registerMasterDataRoutes(
     },
   );
 
-  app.get('/api/v1/job-types', async (request) => {
-    const actor = getAuthUser(request);
-    const query = parseOrThrow(jobTypeListQuerySchema, request.query ?? {});
-    const viewerLang = resolveViewerLanguage(
-      query.lang ?? query.locale,
-      actor.preferredLanguage,
-      request.headers['accept-language'],
-    );
-    const items = await ctx.repos.master.listJobTypes(actor.tenantId);
-    const translated = await ctx.translationOrchestrator.translateJobTypes(
-      actor.tenantId,
-      items,
-      viewerLang,
-    );
-    return { viewerLanguage: viewerLang, jobTypes: translated };
-  });
-
-  app.post(
-    '/api/v1/job-types',
-    { preHandler: requireRole('ops_lead', 'sys_admin') },
-    async (request, reply) => {
-      const actor = getAuthUser(request);
-      const body = parseOrThrow(createJobTypeRequestSchema, request.body);
-      const jobType = await ctx.repos.master.createJobType(actor.tenantId, {
-        code: body.code,
-        name: body.name,
-        sourceLanguage: body.sourceLanguage,
-        description: body.description ?? null,
-      });
-      return reply.status(201).send({ jobType });
-    },
-  );
-
+  await registerJobTypeRoutes(app, ctx);
   await registerMasterDataUserRoutes(app, ctx);
 }

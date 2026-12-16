@@ -2,14 +2,13 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   createSiteOverrideRequestSchema,
-  resolveJitChecklist,
   resolveJobTemplateChoice,
   updateSiteOverrideRequestSchema,
 } from '@checklist/shared';
 import type { ApiContext } from '../../types.js';
 import { assertUuid, notFound, parseOrThrow } from '../../http-errors.js';
 import { getAuthUser, requireRole } from '../auth/guard.js';
-import { toLocale } from '../jobs/snapshot.js';
+import { resolveSiteStructuredEstimate } from './structured-loader.js';
 
 const listOverridesQuerySchema = z.object({
   siteId: z.string().uuid(),
@@ -18,6 +17,9 @@ const listOverridesQuerySchema = z.object({
 
 const resolvedChecklistQuerySchema = z.object({
   templateId: z.string().uuid().optional(),
+  visitNumber: z.coerce.number().int().min(1).max(100_000).optional(),
+  scheduledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  addonIds: z.string().optional(),
 });
 
 export async function registerSiteOverrideRoutes(
@@ -56,9 +58,16 @@ export async function registerSiteOverrideRoutes(
         templateId: body.templateId,
         overrideType: body.overrideType,
         targetTemplateItemId: body.targetTemplateItemId ?? null,
+        targetRoomBlockItemId: body.targetRoomBlockItemId ?? null,
+        siteRoomId: body.siteRoomId ?? null,
         sectionName: body.sectionName ?? null,
         sourceLanguage: body.sourceLanguage ?? null,
         sourceText: body.sourceText ?? null,
+        instructions: 'instructions' in body ? (body.instructions ?? null) : null,
+        prerequisites: 'prerequisites' in body ? (body.prerequisites ?? null) : null,
+        frequencyType: 'frequencyType' in body ? (body.frequencyType ?? null) : null,
+        calendarUnit: 'calendarUnit' in body ? (body.calendarUnit ?? null) : null,
+        estimatedMinutes: 'estimatedMinutes' in body ? (body.estimatedMinutes ?? null) : null,
         sortOrder: body.sortOrder ?? 1000,
         cadenceInterval: body.cadenceInterval ?? null,
         cadenceOffset: body.cadenceOffset ?? null,
@@ -153,6 +162,8 @@ export async function registerSiteOverrideRoutes(
             name: site.name,
             defaultJobTypeId: site.defaultJobTypeId,
             baseTemplateId: site.baseTemplateId,
+            areaSqm: site.areaSqm,
+            isRutEligible: site.isRutEligible,
           },
           customer: {
             id: customer.id,
@@ -164,38 +175,33 @@ export async function registerSiteOverrideRoutes(
           templateSource: 'none' as const,
           baseItems: [],
           overrides: [],
+          siteRooms: [],
           resolvedItems: [],
+          estimatedMinutes: 0,
+          priceEstimate: null,
         };
       }
 
-      const [baseItems, overrides] = await Promise.all([
+      const explicitAddons = (query.addonIds ?? '')
+        .split(',')
+        .map((id) => id.trim())
+        .filter((id) => id.length > 0)
+        .map((addonId) => ({ addonId, quantity: 1 }));
+
+      const [baseItems, overrides, structured] = await Promise.all([
         ctx.repos.template.listTemplateItems(actor.tenantId, effectiveTemplate.id, true),
         ctx.repos.template.listSiteOverrides(actor.tenantId, site.id, effectiveTemplate.id, true),
+        resolveSiteStructuredEstimate({
+          repos: ctx.repos,
+          tenantId: actor.tenantId,
+          siteId: site.id,
+          templateId: effectiveTemplate.id,
+          jobTypeId: effectiveJobTypeId,
+          visitNumber: query.visitNumber,
+          scheduledDate: query.scheduledDate,
+          explicitAddons,
+        }),
       ]);
-
-      const resolvedItems = resolveJitChecklist(
-        baseItems.map((i) => ({
-          id: i.id,
-          itemKey: i.itemKey,
-          sectionName: i.sectionName,
-          sourceLanguage: toLocale(i.sourceLanguage),
-          sourceText: i.sourceText,
-          sortOrder: i.sortOrder,
-          isActive: i.isActive,
-        })),
-        overrides.map((o) => ({
-          id: o.id,
-          overrideType: o.overrideType,
-          targetTemplateItemId: o.targetTemplateItemId,
-          sectionName: o.sectionName,
-          sourceLanguage: o.sourceLanguage ? toLocale(o.sourceLanguage) : null,
-          sourceText: o.sourceText,
-          sortOrder: o.sortOrder,
-          cadenceInterval: o.cadenceInterval,
-          cadenceOffset: o.cadenceOffset,
-          isActive: o.isActive,
-        })),
-      );
 
       return {
         site: {
@@ -204,6 +210,8 @@ export async function registerSiteOverrideRoutes(
           name: site.name,
           defaultJobTypeId: site.defaultJobTypeId,
           baseTemplateId: site.baseTemplateId,
+          areaSqm: site.areaSqm,
+          isRutEligible: site.isRutEligible,
         },
         customer: {
           id: customer.id,
@@ -215,7 +223,10 @@ export async function registerSiteOverrideRoutes(
         templateSource: resolution.source,
         baseItems,
         overrides,
-        resolvedItems,
+        siteRooms: structured.siteRooms,
+        resolvedItems: structured.resolved.items,
+        estimatedMinutes: structured.resolved.totalEstimatedMinutes,
+        priceEstimate: structured.priceEstimate,
       };
     },
   );

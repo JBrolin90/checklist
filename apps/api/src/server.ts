@@ -4,12 +4,14 @@ import multipart from '@fastify/multipart';
 import type { Pool } from 'pg';
 import {
   createAuthRepo,
+  createCatalogRepo,
   createDb,
   createDbPool,
   createExecutionRepo,
   createJobRepo,
   createMasterDataRepo,
   createRetentionRepo,
+  createSiteStructureRepo,
   createSyncRepo,
   createTemplateRepo,
   createTranslationRepo,
@@ -45,6 +47,8 @@ import { registerMediaRoutes } from './modules/media/routes.js';
 import { RetentionService } from './modules/retention/service.js';
 import { registerRetentionRoutes } from './modules/retention/routes.js';
 import { registerAdminRoutes } from './modules/admin/routes.js';
+import { registerCatalogRoutes } from './modules/catalog/routes.js';
+import { registerSiteStructureRoutes } from './modules/catalog/site-structure-routes.js';
 
 export interface BuildServerDeps {
   config?: Partial<ApiConfig>;
@@ -79,6 +83,8 @@ export async function buildServer(deps: BuildServerDeps = {}): Promise<BuiltServ
     auth: createAuthRepo(db),
     master: createMasterDataRepo(db),
     template: createTemplateRepo(db),
+    catalog: createCatalogRepo(db),
+    siteStructure: createSiteStructureRepo(db),
     job: createJobRepo(db),
     execution: createExecutionRepo(db),
     translation: createTranslationRepo(db),
@@ -236,6 +242,8 @@ export async function buildServer(deps: BuildServerDeps = {}): Promise<BuiltServ
   await registerAuthRoutes(app, ctx);
   await registerMasterDataRoutes(app, ctx);
   await registerTemplateRoutes(app, ctx);
+  await registerCatalogRoutes(app, ctx);
+  await registerSiteStructureRoutes(app, ctx);
   await registerJobRoutes(app, ctx);
   await registerMediaRoutes(app, ctx);
   await registerRetentionRoutes(app, ctx);

@@ -146,11 +146,33 @@ function normalizeCandidate(
         ? rawSort
         : items.length + 1;
 
+    const instructions =
+      typeof record['instructions'] === 'string' ? record['instructions'].trim().slice(0, 1000) : null;
+    const prerequisites =
+      typeof record['prerequisites'] === 'string' ? record['prerequisites'].trim().slice(0, 1000) : null;
+    const freq = record['frequencyType'];
+    const frequencyType =
+      freq === 'every_visit' ||
+      freq === 'every_n_visits' ||
+      freq === 'calendar' ||
+      freq === 'as_needed' ||
+      freq === 'addon'
+        ? freq
+        : undefined;
+    const estMins =
+      typeof record['estimatedMinutes'] === 'number' && Number.isInteger(record['estimatedMinutes']) && record['estimatedMinutes'] >= 0
+        ? Math.min(1440, record['estimatedMinutes'])
+        : undefined;
+
     items.push({
       itemKey,
       ...(sectionName ? { sectionName } : {}),
       sourceLanguage: pickLanguage(record['sourceLanguage'], defaultSourceLanguage),
       sourceText: rawText,
+      ...(instructions ? { instructions } : {}),
+      ...(prerequisites ? { prerequisites } : {}),
+      ...(frequencyType ? { frequencyType } : {}),
+      ...(estMins !== undefined ? { estimatedMinutes: estMins } : {}),
       sortOrder,
     });
   }
@@ -184,7 +206,7 @@ function buildMessages(
     'You convert cleaning and field-service checklist documents into canonical V1 JSON.',
     'Return ONLY a valid JSON object matching:',
     '{ "version": 1, "jobTypeCodes"?: string[], "templateName": string, "defaultSourceLanguage": "en"|"sv"|"es",',
-    '  "items": [{ "itemKey": "snake_case_slug", "sectionName": string|null, "sourceLanguage": "en"|"sv"|"es", "sourceText": string, "sortOrder": number }] }.',
+    '  "items": [{ "itemKey": "snake_case_slug", "sectionName": string|null, "sourceLanguage": "en"|"sv"|"es", "sourceText": string, "instructions"?: string|null, "prerequisites"?: string|null, "frequencyType"?: "every_visit"|"every_n_visits"|"calendar"|"as_needed"|"addon", "estimatedMinutes"?: number, "sortOrder": number }] }.',
     'Rules:',
     '1. Extract ONLY actionable cleaning/service tasks.',
     '2. IGNORE marketing intro paragraphs, company contact details/addresses/org numbers, RUT/pricing notes, and customer intake fields (Name, Email, Phone, Personnummer).',

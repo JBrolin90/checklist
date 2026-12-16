@@ -1,11 +1,13 @@
 import type { Pool } from 'pg';
 import type {
   AuthRepo,
+  CatalogRepo,
   ChecklistDb,
   ExecutionRepo,
   JobRepo,
   MasterDataRepo,
   RetentionRepo,
+  SiteStructureRepo,
   SyncRepo,
   TemplateRepo,
   TranslationRepo,
@@ -60,6 +62,8 @@ export interface ApiRepos {
   auth: AuthRepo;
   master: MasterDataRepo;
   template: TemplateRepo;
+  catalog: CatalogRepo;
+  siteStructure: SiteStructureRepo;
   job: JobRepo;
   execution: ExecutionRepo;
   translation: TranslationRepo;

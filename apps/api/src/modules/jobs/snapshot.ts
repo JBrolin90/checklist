@@ -1,5 +1,4 @@
 import {
-  resolveJitChecklist,
   resolveJobTemplateChoice,
   type SupportedLocale,
   type TimeEntryDto,
@@ -7,6 +6,7 @@ import {
 import type { TimeEntry } from '@checklist/time-tracking';
 import type { ApiRepos } from '../../types.js';
 import { notFound } from '../../http-errors.js';
+import { resolveSiteStructuredEstimate } from '../templates/structured-loader.js';
 
 export function toLocale(value: string): SupportedLocale {
   return value === 'sv' || value === 'es' ? value : 'en';
@@ -55,47 +55,47 @@ export async function ensureJobSnapshot(repos: ApiRepos, tenantId: string, jobId
     ? await repos.template.findTemplateById(tenantId, resolution.templateId)
     : null;
   if (!template) {
-    return repos.job.createChecklistSnapshot(tenantId, jobId, []);
+    return repos.job.createChecklistSnapshot(tenantId, jobId, [], {
+      estimatedMinutes: 0,
+      priceSnapshot: null,
+    });
   }
 
-  const [baseItems, siteOverrides] = await Promise.all([
-    repos.template.listTemplateItems(tenantId, template.id, true),
-    repos.template.listSiteOverrides(tenantId, job.siteId, template.id, true),
-  ]);
-
-  const resolved = resolveJitChecklist(
-    baseItems.map((i) => ({
-      id: i.id,
-      itemKey: i.itemKey,
-      sectionName: i.sectionName,
-      sourceLanguage: toLocale(i.sourceLanguage),
-      sourceText: i.sourceText,
-      sortOrder: i.sortOrder,
-      isActive: i.isActive,
-    })),
-    siteOverrides.map((o) => ({
-      id: o.id,
-      overrideType: o.overrideType,
-      targetTemplateItemId: o.targetTemplateItemId,
-      sectionName: o.sectionName,
-      sourceLanguage: o.sourceLanguage ? toLocale(o.sourceLanguage) : null,
-      sourceText: o.sourceText,
-      sortOrder: o.sortOrder,
-      cadenceInterval: o.cadenceInterval,
-      cadenceOffset: o.cadenceOffset,
-      isActive: o.isActive,
-    })),
-  );
+  const jobAddons = await repos.siteStructure.listJobAddons(tenantId, jobId);
+  const { resolved, priceEstimate } = await resolveSiteStructuredEstimate({
+    repos,
+    tenantId,
+    siteId: job.siteId,
+    templateId: template.id,
+    jobTypeId: job.jobTypeId,
+    visitNumber: job.visitNumber,
+    scheduledDate: job.scheduledDate,
+    explicitAddons: jobAddons
+      .filter((ja) => ja.status === 'included' || ja.status === 'approved')
+      .map((ja) => ({ addonId: ja.addonId, quantity: ja.quantity })),
+  });
 
   return repos.job.createChecklistSnapshot(
     tenantId,
     jobId,
-    resolved.map((item) => ({
+    resolved.items.map((item) => ({
       itemKey: item.itemKey,
       sectionName: item.sectionName,
+      siteRoomId: item.siteRoomId ?? null,
+      roomLabel: item.roomLabel ?? null,
       sourceLanguage: item.sourceLanguage,
       sourceText: item.sourceText,
+      instructions: item.instructions ?? null,
+      prerequisites: item.prerequisites ?? null,
+      frequencyType: item.frequencyType ?? 'every_visit',
+      estimatedMinutes: item.estimatedMinutes ?? 0,
+      origin: item.origin,
+      addonId: item.addonId ?? null,
       sortOrder: item.sortOrder,
     })),
+    {
+      estimatedMinutes: resolved.totalEstimatedMinutes,
+      priceSnapshot: priceEstimate,
+    },
   );
 }

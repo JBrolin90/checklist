@@ -69,6 +69,21 @@ export const updateTemplateRequestSchema = z.object({
   blocks: z.array(templateBlockInputSchema).max(100).optional(),
 });
 
+export const updateTemplateItemRequestSchema = z.object({
+  sectionName: sectionNameSchema,
+  sourceLanguage: supportedLocaleSchema.optional(),
+  sourceText: z.string().trim().min(1).max(500).optional(),
+  instructions: optionalLongTextSchema,
+  prerequisites: optionalLongTextSchema,
+  frequencyType: frequencyTypeSchema.optional(),
+  cadenceInterval: z.number().int().min(1).max(365).nullable().optional(),
+  cadenceOffset: z.number().int().min(0).max(364).nullable().optional(),
+  calendarUnit: calendarUnitSchema.nullable().optional(),
+  estimatedMinutes: z.number().int().min(0).max(1440).optional(),
+  sortOrder: z.number().int().min(0).max(100_000).optional(),
+  isActive: z.boolean().optional(),
+});
+
 export const setTemplateJobTypesRequestSchema = z.object({
   jobTypeLinks: z.array(templateJobTypeLinkSchema).max(50),
 });

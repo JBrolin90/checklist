@@ -49,13 +49,30 @@ export async function toggleChecklistItem(
   });
   if (!result) throw notFound('Checklist item not found');
 
+  if (isCompleted && result.item.frequencyType === 'calendar') {
+    await deps.repos.siteStructure.recordSiteItemCompletion(
+      tenantId,
+      job.siteId,
+      result.item.itemKey,
+      result.event.occurredAt,
+    );
+  }
+
   const itemDto: JobChecklistItemDto = {
     id: result.item.id,
     jobId: result.item.jobId,
     itemKey: result.item.itemKey,
     sectionName: result.item.sectionName ?? null,
+    siteRoomId: result.item.siteRoomId ?? null,
+    roomLabel: result.item.roomLabel ?? null,
     sourceLanguage: toLocale(result.item.sourceLanguage),
     sourceText: result.item.sourceText,
+    instructions: result.item.instructions ?? null,
+    prerequisites: result.item.prerequisites ?? null,
+    frequencyType: result.item.frequencyType,
+    estimatedMinutes: result.item.estimatedMinutes,
+    origin: result.item.origin,
+    addonId: result.item.addonId ?? null,
     isCompleted: result.item.isCompleted,
     completedByUserId: result.item.completedByUserId,
     completedAt: result.item.completedAt?.toISOString() ?? null,
@@ -171,6 +188,9 @@ export async function signOffJobSession(
   }
   const updated = await deps.repos.job.recordCustomerSignoff(tenantId, jobId, customerUserId);
   if (!updated) throw notFound('Job not found');
+  if (job.status !== 'completed') {
+    await deps.repos.siteStructure.incrementSiteVisitCount(tenantId, job.siteId);
+  }
 
   deps.sseHub.broadcast(tenantId, jobId, {
     type: 'job_status_changed',

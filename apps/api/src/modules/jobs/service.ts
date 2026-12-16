@@ -1,7 +1,7 @@
 import type {
+  AttachJobAddonRequest,
   CreateJobNoteRequest,
   CreateJobRequest,
-  JobChecklistItemDto,
   JobDto,
   JobNoteDto,
   SupportedLocale,
@@ -18,7 +18,8 @@ import {
   toggleChecklistItem,
   type JobExecutionDeps,
 } from './execution.js';
-import { ensureJobSnapshot, mapTimeEntryToDto, toLocale } from './snapshot.js';
+import { hydrateJobTranslations } from './job-hydration.js';
+import { ensureJobSnapshot, mapTimeEntryToDto } from './snapshot.js';
 
 export class JobService {
   private readonly deps: JobExecutionDeps;
@@ -52,6 +53,11 @@ export class JobService {
       if (!explicitTpl) throw notFound('Template not found');
     }
 
+    for (const addonInput of input.addons ?? []) {
+      const addon = await this.deps.repos.catalog.findAddonById(tenantId, addonInput.addonId);
+      if (!addon) throw notFound('Add-on not found');
+    }
+
     const requiresSignoff =
       input.requiresSignoffOverride ??
       site.requiresSignoffOverride ??
@@ -63,7 +69,21 @@ export class JobService {
       templateId: input.templateId ?? null,
       scheduledDate: input.scheduledDate,
       requiresSignoff,
+      visitNumber: input.visitNumber ?? site.completedVisitCount + 1,
     });
+
+    if (input.addons && input.addons.length > 0) {
+      await this.deps.repos.siteStructure.attachJobAddons(
+        tenantId,
+        input.addons.map((a) => ({
+          jobId: job.id,
+          addonId: a.addonId,
+          quantity: a.quantity ?? 1,
+          status: 'included',
+        })),
+      );
+    }
+
     const assignments = await this.deps.repos.job.assignEmployees(
       tenantId,
       job.id,
@@ -74,65 +94,59 @@ export class JobService {
     return { job, assignments };
   }
 
+  async attachAddonToJob(
+    tenantId: string,
+    jobId: string,
+    input: AttachJobAddonRequest,
+    actorUserId: string,
+  ) {
+    const job = await this.deps.repos.job.findJobById(tenantId, jobId);
+    if (!job) throw notFound('Job not found');
+    const addon = await this.deps.repos.catalog.findAddonById(tenantId, input.addonId);
+    if (!addon) throw notFound('Add-on not found');
+    if (job.snapshotGeneratedAt) {
+      throw badRequest('Cannot attach add-on after checklist snapshot has been generated');
+    }
+    const [attached] = await this.deps.repos.siteStructure.attachJobAddons(tenantId, [
+      {
+        jobId,
+        addonId: input.addonId,
+        quantity: input.quantity ?? 1,
+        status: 'included',
+        requestedByUserId: actorUserId,
+      },
+    ]);
+    return attached!;
+  }
+
   async getJobDetail(
     tenantId: string,
     jobId: string,
     viewerLanguage: SupportedLocale,
   ): Promise<JobDto> {
+    const snapshotItems = await ensureJobSnapshot(this.deps.repos, tenantId, jobId);
     const job = await this.deps.repos.job.findJobById(tenantId, jobId);
     if (!job) throw notFound('Job not found');
     const site = await this.deps.repos.master.findSiteById(tenantId, job.siteId);
     if (!site) throw notFound('Site not found');
 
-    const snapshotItems = await ensureJobSnapshot(this.deps.repos, tenantId, jobId);
-    const [assignments, notes, photos, timeEntries] = await Promise.all([
+    const [assignments, notes, photos, timeEntries, jobAddons] = await Promise.all([
       this.deps.repos.job.listJobAssignments(tenantId, jobId),
       this.deps.repos.execution.listJobNotes(tenantId, jobId),
       this.deps.repos.execution.listJobPhotos(tenantId, jobId),
       this.deps.timeTracking.listEntries(tenantId, jobId),
+      this.deps.repos.siteStructure.listJobAddons(tenantId, jobId),
     ]);
 
-    const uniqueSections = new Map<string, { key: string; sourceLanguage: string; sourceText: string }>();
-    for (const item of snapshotItems) {
-      if (!item.sectionName) continue;
-      const key = `${item.sourceLanguage}::${item.sectionName}`;
-      if (!uniqueSections.has(key)) {
-        uniqueSections.set(key, {
-          key,
-          sourceLanguage: item.sourceLanguage,
-          sourceText: item.sectionName,
-        });
-      }
-    }
-
-    const [translatedItems, translatedSections, translatedNotes] = await Promise.all([
-      this.deps.translations.translateEntries(
-        tenantId,
-        'checklist_item',
-        viewerLanguage,
-        snapshotItems.map((item) => ({
-          key: item.id,
-          sourceLanguage: item.sourceLanguage,
-          sourceText: item.sourceText,
-        })),
-      ),
-      this.deps.translations.translateEntries(
-        tenantId,
-        'checklist_section',
-        viewerLanguage,
-        Array.from(uniqueSections.values()),
-      ),
-      this.deps.translations.translateEntries(
-        tenantId,
-        'employee_note',
-        viewerLanguage,
-        notes.map((note) => ({
-          key: note.id,
-          sourceLanguage: note.sourceLanguage,
-          sourceText: note.originalText,
-        })),
-      ),
-    ]);
+    const hydrated = await hydrateJobTranslations(
+      this.deps.repos,
+      this.deps.translations,
+      tenantId,
+      viewerLanguage,
+      snapshotItems,
+      notes,
+      jobAddons,
+    );
 
     return {
       id: job.id,
@@ -148,47 +162,17 @@ export class JobService {
       signedOffAt: job.signedOffAt?.toISOString() ?? null,
       startedAt: job.startedAt?.toISOString() ?? null,
       completedAt: job.completedAt?.toISOString() ?? null,
+      visitNumber: job.visitNumber,
+      estimatedMinutes: job.estimatedMinutes,
+      priceSnapshot: job.priceSnapshot ?? null,
+      addons: hydrated.addons,
       assignments: assignments.map((a) => ({
         jobId: a.jobId,
         employeeUserId: a.employeeUserId,
         assignedAt: a.assignedAt.toISOString(),
       })),
-      items: snapshotItems.map((item): JobChecklistItemDto => {
-        const tr = translatedItems.get(item.id);
-        const secKey = item.sectionName ? `${item.sourceLanguage}::${item.sectionName}` : null;
-        const secTr = secKey ? translatedSections.get(secKey) : undefined;
-        return {
-          id: item.id,
-          jobId: item.jobId,
-          itemKey: item.itemKey,
-          sectionName: item.sectionName ?? null,
-          sourceLanguage: toLocale(item.sourceLanguage),
-          sourceText: item.sourceText,
-          translatedText: tr?.translatedText ?? item.sourceText,
-          translated: tr?.translated ?? false,
-          translatedSectionName: secTr?.translatedText ?? item.sectionName ?? null,
-          sectionTranslated: item.sectionName ? (secTr?.translated ?? false) : undefined,
-          isCompleted: item.isCompleted,
-          completedByUserId: item.completedByUserId,
-          completedAt: item.completedAt?.toISOString() ?? null,
-          sortOrder: item.sortOrder,
-          version: item.version,
-        };
-      }),
-      notes: notes.map((note): JobNoteDto => {
-        const tr = translatedNotes.get(note.id);
-        return {
-          id: note.id,
-          jobId: note.jobId,
-          jobChecklistItemId: note.jobChecklistItemId,
-          authorUserId: note.authorUserId,
-          sourceLanguage: toLocale(note.sourceLanguage),
-          originalText: note.originalText,
-          translatedText: tr?.translatedText ?? note.originalText,
-          translated: tr?.translated ?? false,
-          createdAt: note.createdAt.toISOString(),
-        };
-      }),
+      items: hydrated.items,
+      notes: hydrated.notes,
       photos: photos.map((photo) => ({
         id: photo.id,
         jobId: photo.jobId,
@@ -229,7 +213,10 @@ export class JobService {
     if (hasRole(actor, 'ops_lead', 'sys_admin')) {
       return this.deps.repos.job.listJobsByDate(actor.tenantId, targetDate);
     }
-    const merged = new Map<string, Awaited<ReturnType<typeof this.deps.repos.job.listJobsByDate>>[number]>();
+    const merged = new Map<
+      string,
+      Awaited<ReturnType<typeof this.deps.repos.job.listJobsByDate>>[number]
+    >();
     if (hasRole(actor, 'employee')) {
       const empJobs = await this.deps.repos.job.listJobsForEmployeeOnDate(
         actor.tenantId,
