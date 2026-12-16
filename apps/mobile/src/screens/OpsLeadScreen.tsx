@@ -11,12 +11,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   t,
   userHasRole,
+  type ChecklistTemplateDto,
   type CustomerDto,
   type JobDto,
+  type SiteDto,
   type SupportedLocale,
   type UserDto,
 } from '@checklist/shared';
 import { colors, spacing, typography } from '@checklist/ui-design';
+import { CustomerChecklistCard } from '../components/CustomerChecklistCard';
 import { InviteUserCard } from '../components/InviteUserCard';
 import { JobStatusBadge } from '../components/StatusBadge';
 import { UsersRolesListCard } from '../components/UsersRolesListCard';
@@ -45,6 +48,8 @@ export function OpsLeadScreen({
   const [crew, setCrew] = useState<UserDto[]>([]);
   const [users, setUsers] = useState<UserDto[]>([]);
   const [customers, setCustomers] = useState<CustomerDto[]>([]);
+  const [sites, setSites] = useState<SiteDto[]>([]);
+  const [templates, setTemplates] = useState<ChecklistTemplateDto[]>([]);
   const [notifications, setNotifications] = useState<ApiNotification[]>([]);
   const [lastRefreshed, setLastRefreshed] = useState('--:--');
   const [refreshing, setRefreshing] = useState(false);
@@ -52,16 +57,20 @@ export function OpsLeadScreen({
   const loadOverview = useCallback(async () => {
     setRefreshing(true);
     try {
-      const [jobsRes, usersRes, custRes, notifRes] = await Promise.all([
+      const [jobsRes, usersRes, custRes, siteRes, tplRes, notifRes] = await Promise.all([
         api.listJobs(),
         api.listUsers(),
         api.listCustomers(),
+        api.ops.listSites(),
+        api.ops.listTemplates(),
         api.listNotifications(),
       ]);
       setJobs(jobsRes.jobs);
       setUsers(usersRes.users);
       setCrew(usersRes.users.filter((u) => userHasRole(u, 'employee') && u.isActive));
       setCustomers(custRes.customers);
+      setSites(siteRes.sites);
+      setTemplates(tplRes.templates);
       setNotifications(notifRes.notifications.filter((n) => !n.isRead));
       setLastRefreshed(new Date(jobsRes.serverTimestamp || Date.now()).toLocaleTimeString());
     } finally {
@@ -130,6 +139,15 @@ export function OpsLeadScreen({
           ))
         )}
       </View>
+
+      <CustomerChecklistCard
+        api={api}
+        locale={locale}
+        customers={customers}
+        sites={sites}
+        templates={templates}
+        onUpdated={() => void loadOverview()}
+      />
 
       <InviteUserCard
         api={api}

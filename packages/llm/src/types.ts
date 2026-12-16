@@ -1,4 +1,9 @@
-export type TranslationContext = 'checklist_item' | 'employee_note' | 'ui_string' | 'job_type';
+export type TranslationContext =
+  | 'checklist_item'
+  | 'checklist_section'
+  | 'employee_note'
+  | 'ui_string'
+  | 'job_type';
 
 export interface TranslationItemInput {
   key: string;
@@ -10,6 +15,7 @@ export interface TranslationBatchResult {
   translations: Record<string, string>;
   modelName: string;
   degradedKeys: string[];
+  usedFallback?: boolean;
 }
 
 export interface TranslationProvider {
@@ -22,10 +28,15 @@ export interface TranslationProvider {
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
-export interface LlmClientConfig {
+export interface LlmEndpointConfig {
   baseUrl: string;
   apiKey?: string;
   model: string;
   timeoutMs?: number;
+  extraHeaders?: Record<string, string>;
+}
+
+export interface LlmClientConfig extends LlmEndpointConfig {
   fetchFn?: FetchLike;
+  fallback?: LlmEndpointConfig;
 }

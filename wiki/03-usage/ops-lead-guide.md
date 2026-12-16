@@ -27,11 +27,11 @@ Operation Leads own day-to-day business operations via the Web app (`https://sin
 
 ---
 
-## 2. Templates, Per-Item Languages & Site Overrides
-- **One Template per Job Type:** Create a standardized checklist template for each job type (`Job Types` themselves carry a `sourceLanguage`, typically `sv`, and translate into each viewer's language).
-- **Per-Item `sourceLanguage`:** Every template item and custom site-override item is tagged with its own `sourceLanguage` (`sv`, `es`, or `en`), so mixed-language checklists work naturally.
-- **Site Overrides (`add` / `subtract`):** Customize a template for a specific site by adding extra items or removing base items without altering the base template.
-- **Template Import:** Existing templates in Canonical JSON (`.json`) or legacy `.pdf`/`.xlsx`/`.csv` can be imported via CLI (`import-template`) or `POST /api/v1/templates/import` (with `dryRun` preview).
+## 2. Templates, LLM Document Import, Job-Type Defaults & Customer Customization
+- **Import from Operation Lead (Web UI + CLI):** Upload `.pdf`, `.docx`, `.odp`, `.odt`, `.xlsx`, `.xls`, `.csv`, `.ods`, `.txt`, `.md`, or `.json` files in the Web Templates tab (`POST /api/v1/templates/parse-document`). The local LLM extracts actionable items, detects `defaultSourceLanguage`, preserves room/area headings (`sectionName`), and suggests matching job types for review before saving (`POST /api/v1/templates/import`).
+- **Multi-Job-Type Associations:** Associate any template with **0..N Job Types** (`PUT /api/v1/templates/:templateId/job-types`), marking it as the **Default** for one or more job types.
+- **Customer & Site Base Checklists:** New customers with a `defaultJobTypeId` automatically inherit that job type's default template as their `baseTemplateId`. Operation Leads can switch a Customer or Site to any other base checklist in both Web and Mobile (`CustomerChecklistCard`) and customize it with add/edit/subtract overrides (with optional `sectionName`) and a live resolved preview (`GET /api/v1/sites/:siteId/resolved-checklist`).
+- **Per-Item Languages & Section Translation:** Every template item, custom site item, and section heading translates into each viewer's language via `@checklist/llm` + `translation_cache`.
 
 ---
 

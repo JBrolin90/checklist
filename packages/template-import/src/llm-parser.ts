@@ -1,11 +1,16 @@
 import {
+  requestSingleChatCompletion,
+  type FetchLike,
+  type LlmEndpointConfig,
+} from '@checklist/llm';
+import {
   canonicalTemplateImportSchema,
   TEMPLATE_LANGUAGES,
   type CanonicalTemplateImport,
   type TemplateLanguage,
 } from './schema.js';
 
-export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+export type { FetchLike };
 
 export interface LlmTemplateParserOptions {
   baseUrl: string;
@@ -13,21 +18,15 @@ export interface LlmTemplateParserOptions {
   model: string;
   timeoutMs?: number;
   fetchFn?: FetchLike;
+  fallback?: LlmEndpointConfig;
   jobTypeCode?: string;
   jobTypeId?: string;
   templateName?: string;
   defaultSourceLanguage?: TemplateLanguage;
+  availableJobTypes?: Array<{ code: string; name: string }>;
 }
 
-interface ChatCompletionResponse {
-  choices?: Array<{
-    message?: {
-      content?: string | null;
-    };
-  }>;
-}
-
-const DEFAULT_TIMEOUT_MS = 60_000;
+const DEFAULT_TIMEOUT_MS = 120_000;
 const VALID_LANGUAGES = new Set<string>(TEMPLATE_LANGUAGES);
 
 export function stripThinkingAndFences(raw: string): string {
@@ -102,34 +101,59 @@ function pickLanguage(value: unknown, fallback: TemplateLanguage): TemplateLangu
   return fallback;
 }
 
+function normalizeSectionName(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.replace(/\s+/g, ' ').trim().slice(0, 120);
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function buildKeyBase(rawKey: string, sectionName: string | null, index: number): string {
+  const itemSlug = normalizeItemKey(rawKey, index);
+  if (!sectionName) return itemSlug;
+  const secSlug = normalizeItemKey(sectionName, index);
+  if (itemSlug.startsWith(`${secSlug}_`) || itemSlug === secSlug) {
+    return itemSlug;
+  }
+  return `${secSlug}_${itemSlug}`.slice(0, 80).replace(/_+$/g, '');
+}
+
 function normalizeCandidate(
   parsed: Record<string, unknown>,
   options: LlmTemplateParserOptions,
 ): Record<string, unknown> {
   const defaultSourceLanguage =
-    options.defaultSourceLanguage ?? pickLanguage(parsed['defaultSourceLanguage'], 'en');
+    options.defaultSourceLanguage ?? pickLanguage(parsed['defaultSourceLanguage'], 'sv');
   const rawItems = Array.isArray(parsed['items']) ? parsed['items'] : [];
   const usedKeys = new Set<string>();
 
-  const items = rawItems.map((entry, index) => {
+  const items: Array<Record<string, unknown>> = [];
+  for (let index = 0; index < rawItems.length; index += 1) {
+    const entry = rawItems[index];
     const record =
       typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {};
-    const rawText = typeof record['sourceText'] === 'string' ? record['sourceText'].trim() : '';
+    const rawText =
+      typeof record['sourceText'] === 'string'
+        ? record['sourceText'].replace(/\s+/g, ' ').trim().slice(0, 500)
+        : '';
+    if (rawText.length === 0) continue;
+
+    const sectionName = normalizeSectionName(record['sectionName']);
     const rawKey = typeof record['itemKey'] === 'string' ? record['itemKey'] : rawText;
-    const itemKey = deduplicateKey(normalizeItemKey(rawKey, index), usedKeys);
+    const itemKey = deduplicateKey(buildKeyBase(rawKey, sectionName, index), usedKeys);
     const rawSort = record['sortOrder'];
     const sortOrder =
       typeof rawSort === 'number' && Number.isInteger(rawSort) && rawSort >= 0
         ? rawSort
-        : index + 1;
+        : items.length + 1;
 
-    return {
+    items.push({
       itemKey,
+      ...(sectionName ? { sectionName } : {}),
       sourceLanguage: pickLanguage(record['sourceLanguage'], defaultSourceLanguage),
       sourceText: rawText,
       sortOrder,
-    };
-  });
+    });
+  }
 
   const result: Record<string, unknown> = {
     version: parsed['version'] ?? 1,
@@ -142,6 +166,12 @@ function normalizeCandidate(
   if (jobTypeCode !== undefined) result['jobTypeCode'] = jobTypeCode;
   const jobTypeId = options.jobTypeId ?? parsed['jobTypeId'];
   if (jobTypeId !== undefined) result['jobTypeId'] = jobTypeId;
+  if (Array.isArray(parsed['jobTypeCodes'])) {
+    const codes = parsed['jobTypeCodes'].filter(
+      (c): c is string => typeof c === 'string' && c.trim().length > 0,
+    );
+    if (codes.length > 0) result['jobTypeCodes'] = codes;
+  }
 
   return result;
 }
@@ -151,11 +181,17 @@ function buildMessages(
   options: LlmTemplateParserOptions,
 ): Array<{ role: 'system' | 'user'; content: string }> {
   const system = [
-    'You convert unstructured cleaning/field-service checklist documents into canonical V1 JSON.',
+    'You convert cleaning and field-service checklist documents into canonical V1 JSON.',
     'Return ONLY a valid JSON object matching:',
-    '{ "version": 1, "jobTypeCode"?: string, "templateName": string, "defaultSourceLanguage": "en"|"sv"|"es",',
-    '  "items": [{ "itemKey": "snake_case_slug", "sourceLanguage": "en"|"sv"|"es", "sourceText": string, "sortOrder": number }] }.',
-    'Keep each checklist item concise and actionable. Do not include commentary.',
+    '{ "version": 1, "jobTypeCodes"?: string[], "templateName": string, "defaultSourceLanguage": "en"|"sv"|"es",',
+    '  "items": [{ "itemKey": "snake_case_slug", "sectionName": string|null, "sourceLanguage": "en"|"sv"|"es", "sourceText": string, "sortOrder": number }] }.',
+    'Rules:',
+    '1. Extract ONLY actionable cleaning/service tasks.',
+    '2. IGNORE marketing intro paragraphs, company contact details/addresses/org numbers, RUT/pricing notes, and customer intake fields (Name, Email, Phone, Personnummer).',
+    '3. Keep room or area headings (e.g. "Kök", "Badrum och toalett", "Vardagsrum", "Alla rum", "Cocina") in "sectionName" (or null if none).',
+    '4. Preserve the original document language in "sourceText" and "sectionName" — do NOT translate.',
+    '5. If hints.availableJobTypes is provided, set "jobTypeCodes" to matching code(s) when clear.',
+    '6. Do not include commentary.',
   ].join(' ');
 
   const hints = {
@@ -163,6 +199,7 @@ function buildMessages(
     jobTypeId: options.jobTypeId,
     templateName: options.templateName,
     defaultSourceLanguage: options.defaultSourceLanguage,
+    availableJobTypes: options.availableJobTypes,
   };
 
   return [
@@ -171,53 +208,44 @@ function buildMessages(
   ];
 }
 
+async function parseViaEndpoint(
+  endpoint: LlmEndpointConfig,
+  messages: Array<{ role: 'system' | 'user'; content: string }>,
+  options: LlmTemplateParserOptions,
+): Promise<CanonicalTemplateImport> {
+  const content = await requestSingleChatCompletion(
+    endpoint,
+    { messages, temperature: 0, responseFormatJsonObject: true },
+    options.fetchFn,
+    DEFAULT_TIMEOUT_MS,
+  );
+  const parsed = parseJsonObject(content);
+  const normalized = normalizeCandidate(parsed, options);
+  return canonicalTemplateImportSchema.parse(normalized);
+}
+
 export async function convertRawTemplateWithLlm(
   rawText: string,
   options: LlmTemplateParserOptions,
 ): Promise<CanonicalTemplateImport> {
-  const baseUrl = options.baseUrl.replace(/\/+$/, '');
-  const timeoutMs =
-    options.timeoutMs !== undefined && options.timeoutMs > 0
-      ? options.timeoutMs
-      : DEFAULT_TIMEOUT_MS;
-  const fetchFn: FetchLike = options.fetchFn ?? ((input, init) => fetch(input, init));
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const messages = buildMessages(rawText, options);
+  const primary: LlmEndpointConfig = {
+    baseUrl: options.baseUrl,
+    apiKey: options.apiKey,
+    model: options.model,
+    timeoutMs: options.timeoutMs,
+  };
 
   try {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (options.apiKey && options.apiKey.trim().length > 0) {
-      headers['Authorization'] = `Bearer ${options.apiKey}`;
+    return await parseViaEndpoint(primary, messages, options);
+  } catch (primaryErr: unknown) {
+    if (!options.fallback?.baseUrl?.trim() || !options.fallback?.model?.trim()) {
+      throw primaryErr;
     }
-
-    const response = await fetchFn(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers,
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: options.model,
-        temperature: 0,
-        messages: buildMessages(rawText, options),
-        response_format: { type: 'json_object' },
-        chat_template_kwargs: { enable_thinking: false },
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error(`LLM template conversion failed with HTTP ${response.status}.`);
-    }
-
-    const data = (await response.json()) as ChatCompletionResponse;
-    const content = data.choices?.[0]?.message?.content;
-    if (typeof content !== 'string' || content.trim().length === 0) {
-      throw new Error('LLM returned an empty response during template conversion.');
-    }
-
-    const parsed = parseJsonObject(content);
-    const normalized = normalizeCandidate(parsed, options);
-    return canonicalTemplateImportSchema.parse(normalized);
-  } finally {
-    clearTimeout(timer);
+    const fallbackEndpoint: LlmEndpointConfig = {
+      ...options.fallback,
+      timeoutMs: options.fallback.timeoutMs ?? options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    };
+    return parseViaEndpoint(fallbackEndpoint, messages, options);
   }
 }

@@ -10,7 +10,12 @@ import {
 } from 'drizzle-orm/pg-core';
 import { tenants, users } from './core.js';
 
-export type TranslationContextType = 'checklist_item' | 'employee_note' | 'ui_string' | 'job_type';
+export type TranslationContextType =
+  | 'checklist_item'
+  | 'checklist_section'
+  | 'employee_note'
+  | 'ui_string'
+  | 'job_type';
 export type TranslationSource = 'llm' | 'manual';
 export type SyncRunStatus = 'running' | 'succeeded' | 'failed';
 

@@ -53,6 +53,7 @@ export async function toggleChecklistItem(
     id: result.item.id,
     jobId: result.item.jobId,
     itemKey: result.item.itemKey,
+    sectionName: result.item.sectionName ?? null,
     sourceLanguage: toLocale(result.item.sourceLanguage),
     sourceText: result.item.sourceText,
     isCompleted: result.item.isCompleted,

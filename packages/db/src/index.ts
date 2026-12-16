@@ -36,6 +36,7 @@ export {
   jobs,
   siteItemOverrides,
   templateItems,
+  templateJobTypes,
   type JobItemAction,
   type JobStatus,
   type OverrideType,
@@ -69,9 +70,12 @@ export {
 export {
   createTemplateRepo,
   type CreateSiteOverrideInput,
+  type CreateTemplateInput,
   type CreateTemplateItemInput,
   type ReplaceTemplateItemInput,
+  type TemplateJobTypeLinkRecord,
   type TemplateRepo,
+  type UpdateSiteOverrideInput,
 } from './repos/template-repo.js';
 
 export {

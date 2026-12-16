@@ -1,12 +1,16 @@
 import { and, eq } from 'drizzle-orm';
 import type { ChecklistDb } from '../client.js';
-import { customers, jobTypes, sites, type CustomerStatus } from '../schema/core.js';
+import { customers, sites, type CustomerStatus } from '../schema/core.js';
+import { createJobTypeRepo } from './job-type-repo.js';
+
+export type { CreateJobTypeInput } from './job-type-repo.js';
 
 export interface CreateCustomerInput {
   name: string;
   givenName?: string | null;
   familyName?: string | null;
   defaultJobTypeId?: string | null;
+  baseTemplateId?: string | null;
   defaultRequiresSignoff?: boolean;
   externalSource?: string | null;
   externalId?: string | null;
@@ -17,16 +21,8 @@ export interface CreateSiteInput {
   name: string;
   address?: string;
   defaultJobTypeId?: string | null;
+  baseTemplateId?: string | null;
   requiresSignoffOverride?: boolean | null;
-  externalSource?: string | null;
-  externalId?: string | null;
-}
-
-export interface CreateJobTypeInput {
-  code: string;
-  name: string;
-  description?: string | null;
-  sourceLanguage?: string;
   externalSource?: string | null;
   externalId?: string | null;
 }
@@ -42,6 +38,7 @@ export function createMasterDataRepo(db: ChecklistDb) {
           givenName: input.givenName ?? null,
           familyName: input.familyName ?? null,
           defaultJobTypeId: input.defaultJobTypeId ?? null,
+          baseTemplateId: input.baseTemplateId ?? null,
           defaultRequiresSignoff: input.defaultRequiresSignoff ?? false,
           externalSource: input.externalSource ?? null,
           externalId: input.externalId ?? null,
@@ -74,6 +71,7 @@ export function createMasterDataRepo(db: ChecklistDb) {
         givenName: string | null;
         familyName: string | null;
         defaultJobTypeId: string | null;
+        baseTemplateId: string | null;
         defaultRequiresSignoff: boolean;
         status: CustomerStatus;
         lastSessionAt: Date | null;
@@ -129,6 +127,7 @@ export function createMasterDataRepo(db: ChecklistDb) {
           name: input.name,
           address: input.address ?? '',
           defaultJobTypeId: input.defaultJobTypeId ?? null,
+          baseTemplateId: input.baseTemplateId ?? null,
           requiresSignoffOverride: input.requiresSignoffOverride ?? null,
           externalSource: input.externalSource ?? null,
           externalId: input.externalId ?? null,
@@ -165,6 +164,7 @@ export function createMasterDataRepo(db: ChecklistDb) {
         name: string;
         address: string;
         defaultJobTypeId: string | null;
+        baseTemplateId: string | null;
         requiresSignoffOverride: boolean | null;
         isActive: boolean;
       }>,
@@ -199,79 +199,7 @@ export function createMasterDataRepo(db: ChecklistDb) {
       return row!;
     },
 
-    async createJobType(tenantId: string, input: CreateJobTypeInput) {
-      const [row] = await db
-        .insert(jobTypes)
-        .values({
-          tenantId,
-          code: input.code,
-          name: input.name,
-          description: input.description ?? null,
-          sourceLanguage: input.sourceLanguage ?? 'sv',
-          externalSource: input.externalSource ?? null,
-          externalId: input.externalId ?? null,
-        })
-        .returning();
-      return row!;
-    },
-
-    async findJobTypeById(tenantId: string, jobTypeId: string) {
-      const [row] = await db
-        .select()
-        .from(jobTypes)
-        .where(and(eq(jobTypes.tenantId, tenantId), eq(jobTypes.id, jobTypeId)))
-        .limit(1);
-      return row ?? null;
-    },
-
-    async findJobTypeByCode(tenantId: string, code: string) {
-      const [row] = await db
-        .select()
-        .from(jobTypes)
-        .where(and(eq(jobTypes.tenantId, tenantId), eq(jobTypes.code, code)))
-        .limit(1);
-      return row ?? null;
-    },
-
-    async listJobTypes(tenantId: string) {
-      return db.select().from(jobTypes).where(eq(jobTypes.tenantId, tenantId)).orderBy(jobTypes.name);
-    },
-
-    async upsertJobTypeByExternal(
-      tenantId: string,
-      input: {
-        externalSource: string;
-        externalId: string;
-        code: string;
-        name: string;
-        description?: string | null;
-        sourceLanguage?: string;
-      },
-    ) {
-      const sourceLanguage = input.sourceLanguage ?? 'sv';
-      const [row] = await db
-        .insert(jobTypes)
-        .values({
-          tenantId,
-          code: input.code,
-          name: input.name,
-          description: input.description ?? null,
-          sourceLanguage,
-          externalSource: input.externalSource,
-          externalId: input.externalId,
-        })
-        .onConflictDoUpdate({
-          target: [jobTypes.tenantId, jobTypes.externalSource, jobTypes.externalId],
-          set: {
-            name: input.name,
-            description: input.description ?? null,
-            sourceLanguage,
-            updatedAt: new Date(),
-          },
-        })
-        .returning();
-      return row!;
-    },
+    ...createJobTypeRepo(db),
   };
 }
 

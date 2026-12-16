@@ -19,6 +19,7 @@ import {
   type TranslationProvider,
 } from '@checklist/llm';
 import { LocalDiskStorageProvider, type StorageProvider } from '@checklist/storage';
+import { parseTemplateBuffer } from '@checklist/template-import';
 import { DefaultTimeTrackingProvider } from '@checklist/time-tracking';
 import { loadConfig, type ApiConfig } from './config.js';
 import { handleApiError } from './http-errors.js';
@@ -28,6 +29,7 @@ import {
   type ApiContext,
   type Clock,
   type MasterDataSyncProvider,
+  type TemplateDocumentParser,
 } from './types.js';
 import { TokenService } from './modules/auth/tokens.js';
 import { createRequireAuth } from './modules/auth/guard.js';
@@ -50,6 +52,7 @@ export interface BuildServerDeps {
   translationProvider?: TranslationProvider;
   storageProvider?: StorageProvider;
   masterDataSyncProvider?: MasterDataSyncProvider;
+  templateDocumentParser?: TemplateDocumentParser;
   clock?: Clock;
   logger?: boolean;
 }
@@ -90,6 +93,15 @@ export async function buildServer(deps: BuildServerDeps = {}): Promise<BuiltServ
       now: () => clock.now(),
     });
 
+  const fallbackLlm = config.llmFallback
+    ? {
+        baseUrl: config.llmFallback.baseUrl,
+        apiKey: config.llmFallback.apiKey || undefined,
+        model: config.llmFallback.model,
+        timeoutMs: config.llmFallback.timeoutMs,
+      }
+    : undefined;
+
   const translationProvider =
     deps.translationProvider ??
     new OpenAiCompatibleTranslationProvider({
@@ -97,6 +109,7 @@ export async function buildServer(deps: BuildServerDeps = {}): Promise<BuiltServ
       apiKey: config.llmApiKey || undefined,
       model: config.llmModel,
       timeoutMs: config.llmTimeoutMs,
+      ...(fallbackLlm ? { fallback: fallbackLlm } : {}),
     });
 
   const translationOrchestrator = new TranslationOrchestrator(
@@ -129,6 +142,27 @@ export async function buildServer(deps: BuildServerDeps = {}): Promise<BuiltServ
     },
   });
 
+  const templateDocumentParser: TemplateDocumentParser =
+    deps.templateDocumentParser ??
+    ((buffer, filename, options) =>
+      parseTemplateBuffer(buffer, filename, {
+        baseUrl: config.llmBaseUrl,
+        apiKey: config.llmApiKey || undefined,
+        model: config.llmModel,
+        timeoutMs: fallbackLlm
+          ? Math.max(config.llmTimeoutMs, 45_000)
+          : Math.max(config.llmTimeoutMs, 120_000),
+        ...(fallbackLlm
+          ? {
+              fallback: {
+                ...fallbackLlm,
+                timeoutMs: Math.max(fallbackLlm.timeoutMs, 120_000),
+              },
+            }
+          : {}),
+        ...options,
+      }));
+
   const ctx: ApiContext = {
     config,
     pool,
@@ -144,6 +178,7 @@ export async function buildServer(deps: BuildServerDeps = {}): Promise<BuiltServ
     jobService,
     retentionService,
     masterDataSyncProvider: deps.masterDataSyncProvider,
+    templateDocumentParser,
   };
 
   const app = Fastify({

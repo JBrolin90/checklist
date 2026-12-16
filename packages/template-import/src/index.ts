@@ -11,9 +11,15 @@ export {
 
 export {
   extractDocumentText,
+  extractDocumentTextFromBuffer,
   type RawDocumentFormat,
   type ExtractedDocument,
 } from './extractors.js';
+
+export {
+  extractDocxTextFromBuffer,
+  extractOdfTextFromBuffer,
+} from './xml-extractors.js';
 
 export {
   stripThinkingAndFences,
@@ -25,5 +31,6 @@ export {
 
 export {
   loadOrConvertTemplate,
+  parseTemplateBuffer,
   type LoadOrConvertTemplateOptions,
 } from './importer.js';

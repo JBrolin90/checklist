@@ -43,7 +43,7 @@ Key production values in `/etc/checklist/api.env`:
 - Strong random `AUTH_JWT_SECRET` and `AUTH_REFRESH_SECRET` (`>= 32` chars).
 - `PHOTO_STORAGE_DIR=/var/lib/checklist/uploads` (matches `ReadWritePaths` in `checklist-api.service`).
 - `DATABASE_URL` and `DATABASE_SCHEMA=checklist_v2`.
-- `LLM_BASE_URL` pointing to your LAN `llama.cpp` server (e.g., `http://192.168.2.5:9931/v1`) or cloud OpenAI-compatible API.
+- `LLM_BASE_URL` pointing to your LAN `llama.cpp` server (e.g., `http://192.168.2.5:9931/v1`) or cloud OpenAI-compatible API, plus optional `LLM_FALLBACK_BASE_URL` / `LLM_FALLBACK_MODEL` / `LLM_FALLBACK_API_KEY` (e.g., OpenRouter `qwen/qwen4-35b-a3b`) when the primary server is busy or unreachable.
 
 ## 4. Database Migrations & Initial Sys Admin Bootstrap
 

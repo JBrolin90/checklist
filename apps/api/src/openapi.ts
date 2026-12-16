@@ -40,14 +40,32 @@ export function buildOpenApiDocument() {
       '/api/v1/users/{userId}/deactivate': { post: { summary: 'Deactivate user' } },
       '/api/v1/users/me/preferences': { patch: { summary: 'Update own preferred language' } },
       '/api/v1/templates': { get: { summary: 'List templates' }, post: { summary: 'Create/upsert template' } },
-      '/api/v1/templates/{templateId}': { get: { summary: 'Get template with items' } },
+      '/api/v1/templates/parse-document': {
+        post: { summary: 'Upload document and extract draft template via local LLM' },
+      },
+      '/api/v1/templates/import': {
+        post: { summary: 'Import canonical or reviewed template into database' },
+      },
+      '/api/v1/templates/{templateId}': {
+        get: { summary: 'Get template with items' },
+        patch: { summary: 'Update template metadata, job types, or items' },
+      },
+      '/api/v1/templates/{templateId}/job-types': {
+        put: { summary: 'Replace job type associations and default flags for template' },
+      },
       '/api/v1/templates/{templateId}/items': { post: { summary: 'Add template item' } },
       '/api/v1/templates/{templateId}/items/{itemId}': { patch: { summary: 'Update template item' } },
       '/api/v1/site-overrides': {
         get: { summary: 'List site overrides' },
         post: { summary: 'Create site add/subtract override' },
       },
-      '/api/v1/site-overrides/{overrideId}': { delete: { summary: 'Deactivate site override' } },
+      '/api/v1/site-overrides/{overrideId}': {
+        patch: { summary: 'Update site add override' },
+        delete: { summary: 'Deactivate site override' },
+      },
+      '/api/v1/sites/{siteId}/resolved-checklist': {
+        get: { summary: 'Preview resolved base template + site overrides for a site' },
+      },
       '/api/v1/jobs': { get: { summary: 'List role-scoped jobs' }, post: { summary: 'Schedule and assign job' } },
       '/api/v1/my-jobs/today': { get: { summary: 'Pre-generate and fetch today jobs for employee' } },
       '/api/v1/jobs/{jobId}': { get: { summary: 'Get job detail with translated items/notes/photos' } },

@@ -16,11 +16,24 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
+  const fbBaseUrl = process.env.LLM_FALLBACK_BASE_URL?.trim();
+  const fbModel = process.env.LLM_FALLBACK_MODEL?.trim();
+
   const provider = new OpenAiCompatibleTranslationProvider({
     baseUrl: process.env.LLM_BASE_URL ?? 'http://192.168.2.5:9931/v1',
     apiKey: process.env.LLM_API_KEY,
     model: process.env.LLM_MODEL ?? 'Qwen4-35B-Quality',
     timeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? 60_000),
+    ...(fbBaseUrl && fbModel
+      ? {
+          fallback: {
+            baseUrl: fbBaseUrl,
+            apiKey: process.env.LLM_FALLBACK_API_KEY,
+            model: fbModel,
+            timeoutMs: Number(process.env.LLM_FALLBACK_TIMEOUT_MS ?? 60_000),
+          },
+        }
+      : {}),
   });
 
   const entries = Object.entries(enMessages);

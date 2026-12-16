@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { buildBaseStylesheet } from '@checklist/ui-design';
 import { App } from './App.js';
 import './styles/app.css';
+import './styles/templates.css';
 
 function injectDesignSystemStyles(): void {
   if (typeof document === 'undefined') return;

@@ -240,4 +240,32 @@ describe('@checklist/llm', () => {
     expect(result.translations).toEqual({ jt1: 'Office Cleaning' });
     expect(result.degradedKeys).toEqual([]);
   });
+
+  it('supports checklist_section translation context', async () => {
+    const fetchFn = vi.fn<FetchLike>(async (_url, init) => {
+      const body = JSON.parse(String(init?.body)) as {
+        messages: Array<{ role: string; content: string }>;
+      };
+      expect(body.messages[0]?.content).toContain('room or area section headings');
+      const userPayload = JSON.parse(body.messages[1]?.content ?? '{}') as { context?: string };
+      expect(userPayload.context).toBe('checklist_section');
+      return jsonResponse({
+        choices: [{ message: { content: JSON.stringify({ s1: 'Kitchen' }) } }],
+      });
+    });
+
+    const provider = new OpenAiCompatibleTranslationProvider({
+      baseUrl: 'http://localhost:9931/v1',
+      model: 'qwen4',
+      fetchFn,
+    });
+
+    const result = await provider.translateBatch(
+      [{ key: 's1', text: 'Kök', sourceLanguage: 'sv' }],
+      'en',
+      'checklist_section',
+    );
+    expect(result.translations).toEqual({ s1: 'Kitchen' });
+    expect(result.degradedKeys).toEqual([]);
+  });
 });

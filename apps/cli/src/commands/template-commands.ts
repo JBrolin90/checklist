@@ -20,23 +20,47 @@ function parseLocale(raw: string): SupportedLocale {
   );
 }
 
+function envVal(fileEnv: Record<string, string>, key: string): string | undefined {
+  return (process.env[key] ?? fileEnv[key])?.trim() || undefined;
+}
+
 function resolveLlmSettings(): {
   baseUrl?: string;
   apiKey?: string;
   model?: string;
   timeoutMs?: number;
+  fallback?: { baseUrl: string; apiKey?: string; model: string; timeoutMs?: number };
 } {
   const fileEnv = readEnvFile();
-  const baseUrl = (process.env['LLM_BASE_URL'] ?? fileEnv['LLM_BASE_URL'])?.trim() || undefined;
-  const apiKey = (process.env['LLM_API_KEY'] ?? fileEnv['LLM_API_KEY'])?.trim() || undefined;
-  const model = (process.env['LLM_MODEL'] ?? fileEnv['LLM_MODEL'])?.trim() || undefined;
-  const rawTimeout = (process.env['LLM_TIMEOUT_MS'] ?? fileEnv['LLM_TIMEOUT_MS'])?.trim();
+  const baseUrl = envVal(fileEnv, 'LLM_BASE_URL');
+  const apiKey = envVal(fileEnv, 'LLM_API_KEY');
+  const model = envVal(fileEnv, 'LLM_MODEL');
+  const rawTimeout = envVal(fileEnv, 'LLM_TIMEOUT_MS');
   const parsedTimeout = rawTimeout ? Number.parseInt(rawTimeout, 10) : undefined;
   const timeoutMs =
     parsedTimeout !== undefined && Number.isFinite(parsedTimeout) && parsedTimeout > 0
       ? parsedTimeout
       : undefined;
-  return { baseUrl, apiKey, model, timeoutMs };
+
+  const fbBaseUrl = envVal(fileEnv, 'LLM_FALLBACK_BASE_URL');
+  const fbModel = envVal(fileEnv, 'LLM_FALLBACK_MODEL');
+  const fbApiKey = envVal(fileEnv, 'LLM_FALLBACK_API_KEY');
+  const rawFbTimeout = envVal(fileEnv, 'LLM_FALLBACK_TIMEOUT_MS');
+  const parsedFbTimeout = rawFbTimeout ? Number.parseInt(rawFbTimeout, 10) : undefined;
+  const fallback =
+    fbBaseUrl && fbModel
+      ? {
+          baseUrl: fbBaseUrl,
+          apiKey: fbApiKey,
+          model: fbModel,
+          timeoutMs:
+            parsedFbTimeout !== undefined && Number.isFinite(parsedFbTimeout) && parsedFbTimeout > 0
+              ? parsedFbTimeout
+              : undefined,
+        }
+      : undefined;
+
+  return { baseUrl, apiKey, model, timeoutMs, ...(fallback ? { fallback } : {}) };
 }
 
 export function registerTemplateCommands(
@@ -46,11 +70,15 @@ export function registerTemplateCommands(
 ): void {
   program
     .command('import-template <filePath>')
-    .description('Import a checklist template from canonical JSON or raw document (.docx/.xlsx/.pdf/.txt)')
+    .description(
+      'Import a checklist template from canonical JSON or raw document (.pdf/.docx/.odp/.odt/.xlsx/.csv/.txt)',
+    )
     .option('--job-type-code <code>', 'Target job type code')
+    .option('--job-type-codes <codes>', 'Comma-separated target job type codes')
     .option('--job-type-id <uuid>', 'Target job type UUID')
     .option('--template-name <name>', 'Override template name')
     .option('--lang <locale>', 'Default source language (en|sv|es)')
+    .option('--create-new', 'Always create a new template instead of upserting default', false)
     .option('--dry-run', 'Validate import against the API without persisting changes', false)
     .option('--out <jsonPath>', 'Write canonical template JSON to disk before importing')
     .action(
@@ -58,9 +86,11 @@ export function registerTemplateCommands(
         filePath: string,
         opts: {
           jobTypeCode?: string;
+          jobTypeCodes?: string;
           jobTypeId?: string;
           templateName?: string;
           lang?: string;
+          createNew?: boolean;
           dryRun?: boolean;
           out?: string;
         },
@@ -76,9 +106,17 @@ export function registerTemplateCommands(
           defaultSourceLanguage,
         });
 
+        const parsedCodes = opts.jobTypeCodes
+          ? opts.jobTypeCodes
+              .split(',')
+              .map((c) => c.trim())
+              .filter(Boolean)
+          : undefined;
+
         const payload = {
           ...loaded,
           ...(opts.jobTypeCode ? { jobTypeCode: opts.jobTypeCode } : {}),
+          ...(parsedCodes && parsedCodes.length > 0 ? { jobTypeCodes: parsedCodes } : {}),
           ...(opts.jobTypeId ? { jobTypeId: opts.jobTypeId } : {}),
           ...(opts.templateName ? { templateName: opts.templateName } : {}),
           ...(defaultSourceLanguage ? { defaultSourceLanguage } : {}),
@@ -93,6 +131,7 @@ export function registerTemplateCommands(
         const result = await getClient().post<Record<string, unknown>>('/api/v1/templates/import', {
           payload,
           dryRun: Boolean(opts.dryRun),
+          ...(opts.createNew ? { mode: 'create' } : {}),
         });
         printJson(out, result);
       },

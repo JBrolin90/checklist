@@ -21,18 +21,37 @@ export interface TimeClockMetadata {
   note?: string;
 }
 
-export const checklistTemplates = pgTable(
-  'checklist_templates',
+export const checklistTemplates = pgTable('checklist_templates', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  jobTypeId: uuid('job_type_id').references(() => jobTypes.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  description: text('description'),
+  defaultSourceLanguage: text('default_source_language').notNull().default('sv'),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const templateJobTypes = pgTable(
+  'template_job_types',
   {
     id: uuid('id').defaultRandom().primaryKey(),
     tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
-    jobTypeId: uuid('job_type_id').notNull().references(() => jobTypes.id, { onDelete: 'cascade' }),
-    name: text('name').notNull(),
-    isActive: boolean('is_active').notNull().default(true),
+    templateId: uuid('template_id')
+      .notNull()
+      .references(() => checklistTemplates.id, { onDelete: 'cascade' }),
+    jobTypeId: uuid('job_type_id')
+      .notNull()
+      .references(() => jobTypes.id, { onDelete: 'cascade' }),
+    isDefault: boolean('is_default').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('uq_templates_tenant_job_type').on(t.tenantId, t.jobTypeId)],
+  (t) => [
+    uniqueIndex('uq_template_job_types_tpl_jt').on(t.tenantId, t.templateId, t.jobTypeId),
+    index('idx_template_job_types_tenant_jt').on(t.tenantId, t.jobTypeId),
+    index('idx_template_job_types_tenant_tpl').on(t.tenantId, t.templateId),
+  ],
 );
 
 export const templateItems = pgTable(
@@ -44,6 +63,7 @@ export const templateItems = pgTable(
       .notNull()
       .references(() => checklistTemplates.id, { onDelete: 'cascade' }),
     itemKey: text('item_key').notNull(),
+    sectionName: text('section_name'),
     sourceLanguage: text('source_language').notNull(),
     sourceText: text('source_text').notNull(),
     sortOrder: integer('sort_order').notNull().default(0),
@@ -70,6 +90,7 @@ export const siteItemOverrides = pgTable(
     targetTemplateItemId: uuid('target_template_item_id').references(() => templateItems.id, {
       onDelete: 'cascade',
     }),
+    sectionName: text('section_name'),
     sourceLanguage: text('source_language'),
     sourceText: text('source_text'),
     sortOrder: integer('sort_order').notNull().default(0),
@@ -89,6 +110,7 @@ export const jobs = pgTable(
     tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
     siteId: uuid('site_id').notNull().references(() => sites.id, { onDelete: 'restrict' }),
     jobTypeId: uuid('job_type_id').notNull().references(() => jobTypes.id, { onDelete: 'restrict' }),
+    templateId: uuid('template_id').references(() => checklistTemplates.id, { onDelete: 'set null' }),
     scheduledDate: text('scheduled_date').notNull(),
     scheduledStartAt: timestamp('scheduled_start_at', { withTimezone: true }),
     status: text('status').$type<JobStatus>().notNull().default('scheduled'),
@@ -133,6 +155,7 @@ export const jobChecklistItems = pgTable(
     tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
     jobId: uuid('job_id').notNull().references(() => jobs.id, { onDelete: 'cascade' }),
     itemKey: text('item_key').notNull(),
+    sectionName: text('section_name'),
     sourceLanguage: text('source_language').notNull(),
     sourceText: text('source_text').notNull(),
     sortOrder: integer('sort_order').notNull().default(0),

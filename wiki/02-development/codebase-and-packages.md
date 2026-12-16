@@ -49,6 +49,7 @@ flowchart LR
     API --> Storage
     API --> Time
     API --> Hems
+    API --> TplImp
 
     Web --> Shared
     Web --> UIDesign
@@ -70,13 +71,13 @@ flowchart LR
 | Package | Path | Responsibility & Ports |
 |---|---|---|
 | `@checklist/shared` | `packages/shared/` | Domain DTOs, Zod schemas, JIT add/subtract resolver, static `en`/`sv`/`es` i18n, and `@checklist/shared/otp` |
-| `@checklist/db` | `packages/db/` | Drizzle ORM schemas (`core`, `checklist`, `system`), migrations `0001`–`0002`, `search_path` scoping, 8 tenant-scoped repos |
+| `@checklist/db` | `packages/db/` | Drizzle ORM schemas (`core`, `checklist`, `system`), migrations `0001`–`0004`, `search_path` scoping, tenant-scoped repos |
 | `@checklist/llm` | `packages/llm/` | `TranslationProvider` port, `OpenAiCompatibleTranslationProvider` (Qwen4 `<think>` stripping, batch JSON, fallback), `NoopTranslationProvider` |
 | `@checklist/storage` | `packages/storage/` | `StorageProvider` port, `LocalDiskStorageProvider` (SHA-256 + path-traversal guard), `InMemoryStorageProvider` |
 | `@checklist/time-tracking` | `packages/time-tracking/` | `TimeTrackingProvider` port + GPS-ready `ClockEventMetadata` + Start/Stop session guards |
 | `@checklist/ui-design` | `packages/ui-design/` | Isolated tokens (colors, typography, 4px layout, touch targets >= 44pt/48dp), Web CSS vars, native iOS/Android platform themes |
 | `@checklist/hems-sync` | `packages/hems-sync/` | `MasterDataSyncProvider` read-only SQL Server `HEMS_Econ` sync (`dbo.Jobs`, `dbo.Customers` + default `sites`, `dbo.Employees`) |
-| `@checklist/template-import` | `packages/template-import/` | Canonical `version: 1` JSON validation + `.pdf` (`pdftotext`) / `.xlsx`/`.xls`/`.csv` (`xlsx`) → LLM on-the-fly converter |
+| `@checklist/template-import` | `packages/template-import/` | Canonical `version: 1` JSON validation + `.pdf` (`pdftotext`), `.docx`/`.odp`/`.odt` (pure-Node ZIP/XML), `.xlsx`/`.xls`/`.csv`/`.ods` (`xlsx`) → section-aware LLM converter (`parseTemplateBuffer`) |
 
 ### Applications (`apps/*`)
 | App | Path | Stack |

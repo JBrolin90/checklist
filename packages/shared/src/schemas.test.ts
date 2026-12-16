@@ -136,6 +136,7 @@ describe('master-data & template schemas', () => {
       }).sourceLanguage,
     ).toBe('en');
     expect(TRANSLATION_CONTEXTS).toContain('job_type');
+    expect(TRANSLATION_CONTEXTS).toContain('checklist_section');
   });
 
   it('validates templates and discriminated add/subtract site overrides', () => {
@@ -204,11 +205,21 @@ describe('master-data & template schemas', () => {
     expect(
       templateImportPayloadSchema.safeParse({
         version: 1,
-        templateName: 'Missing job type ref',
+        templateName: 'Standalone Multi-Room',
+        defaultSourceLanguage: 'sv',
+        items: [{ itemKey: 'k1', sectionName: 'Kök', sourceLanguage: 'sv', sourceText: 'Torka', sortOrder: 1 }],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      templateImportPayloadSchema.safeParse({
+        version: 1,
+        jobTypeCodes: ['HOME', 'DEEP'],
+        templateName: 'Multi Job Type',
         defaultSourceLanguage: 'sv',
         items: [{ itemKey: 'k1', sourceLanguage: 'sv', sourceText: 'Torka', sortOrder: 1 }],
       }).success,
-    ).toBe(false);
+    ).toBe(true);
 
     expect(
       templateImportPayloadSchema.safeParse({

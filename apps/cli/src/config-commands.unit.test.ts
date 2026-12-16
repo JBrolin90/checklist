@@ -121,6 +121,27 @@ describe('config db and config llm commands', () => {
       expect(saved['LLM_MODEL']).toBe('Qwen/Qwen3.5-9B');
       expect(saved['LLM_API_KEY']).toBe('sk-secret-key-99');
       expect(saved['LLM_TIMEOUT_MS']).toBe('25000');
+
+      await program.parseAsync([
+        'node', 'checklist-admin', 'config', 'llm',
+        '--fallback-base-url', 'https://openrouter.ai/api/v1',
+        '--fallback-model', 'qwen/qwen4-35b-a3b',
+        '--fallback-api-key', 'or-secret-key-42',
+        '--fallback-timeout-ms', '60000',
+      ]);
+
+      const fbOut = JSON.parse(outputs[2]!) as Record<string, unknown>;
+      expect(fbOut['fallback']).toEqual({
+        baseUrl: 'https://openrouter.ai/api/v1',
+        model: 'qwen/qwen4-35b-a3b',
+        apiKey: 'or***42',
+        timeoutMs: 60000,
+      });
+      const updated = readEnvFile(envPath);
+      expect(updated['LLM_FALLBACK_BASE_URL']).toBe('https://openrouter.ai/api/v1');
+      expect(updated['LLM_FALLBACK_MODEL']).toBe('qwen/qwen4-35b-a3b');
+      expect(updated['LLM_FALLBACK_API_KEY']).toBe('or-secret-key-42');
+      expect(updated['LLM_FALLBACK_TIMEOUT_MS']).toBe('60000');
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }

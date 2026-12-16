@@ -14,6 +14,12 @@ export interface ApiConfig {
   llmModel: string;
   llmApiKey: string;
   llmTimeoutMs: number;
+  llmFallback?: {
+    baseUrl: string;
+    model: string;
+    apiKey: string;
+    timeoutMs: number;
+  };
   photoStorageDir: string;
   retentionWarnMonths: number;
   retentionInactivateMonths: number;
@@ -92,6 +98,17 @@ export function loadConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
     llmModel: envStr(fileEnv, 'LLM_MODEL', 'Qwen4-35B-Quality'),
     llmApiKey: envStr(fileEnv, 'LLM_API_KEY', ''),
     llmTimeoutMs: envInt(fileEnv, 'LLM_TIMEOUT_MS', 30_000),
+    ...(envStr(fileEnv, 'LLM_FALLBACK_BASE_URL', '').trim() &&
+    envStr(fileEnv, 'LLM_FALLBACK_MODEL', '').trim()
+      ? {
+          llmFallback: {
+            baseUrl: envStr(fileEnv, 'LLM_FALLBACK_BASE_URL', '').trim(),
+            model: envStr(fileEnv, 'LLM_FALLBACK_MODEL', '').trim(),
+            apiKey: envStr(fileEnv, 'LLM_FALLBACK_API_KEY', '').trim(),
+            timeoutMs: envInt(fileEnv, 'LLM_FALLBACK_TIMEOUT_MS', 60_000),
+          },
+        }
+      : {}),
     photoStorageDir: envStr(fileEnv, 'PHOTO_STORAGE_DIR', './uploads'),
     retentionWarnMonths: envInt(fileEnv, 'RETENTION_WARN_MONTHS', 23),
     retentionInactivateMonths: envInt(fileEnv, 'RETENTION_INACTIVATE_MONTHS', 24),

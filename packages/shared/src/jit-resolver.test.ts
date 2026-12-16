@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  groupChecklistItemsBySection,
+  resolveJobTemplateChoice,
+} from './checklist-sections.js';
+import {
   isCadenceRuleDue,
   resolveJitChecklist,
   type BaseTemplateItemInput,
@@ -140,5 +144,58 @@ describe('isCadenceRuleDue', () => {
     expect(isCadenceRuleDue(3, 2, 1)).toBe(false);
     expect(isCadenceRuleDue(3, 2, 3)).toBe(true);
     expect(isCadenceRuleDue(3, 2, 6)).toBe(true);
+  });
+
+  it('preserves sectionName through JIT resolution and groups items cleanly', () => {
+    const sectionedBase: BaseTemplateItemInput[] = [
+      { id: 's1', itemKey: 'k1', sectionName: 'Kök', sourceLanguage: 'sv', sourceText: 'Diskbänk', sortOrder: 10 },
+      { id: 's2', itemKey: 'k2', sectionName: null, sourceLanguage: 'sv', sourceText: 'Generell', sortOrder: 20 },
+      { id: 's3', itemKey: 'k3', sectionName: 'Kök', sourceLanguage: 'sv', sourceText: 'Spis', sortOrder: 30 },
+    ];
+    const resolved = resolveJitChecklist(sectionedBase, [
+      { id: 'ov1', overrideType: 'add', sectionName: 'Badrum', sourceLanguage: 'sv', sourceText: 'Spegel', sortOrder: 25 },
+    ]);
+    expect(resolved.map((r) => r.sectionName)).toEqual(['Kök', null, 'Badrum', 'Kök']);
+    const groups = groupChecklistItemsBySection(resolved);
+    expect(groups.map((g) => ({ title: g.title, count: g.items.length }))).toEqual([
+      { title: 'Kök', count: 2 },
+      { title: null, count: 1 },
+      { title: 'Badrum', count: 1 },
+    ]);
+  });
+
+  it('resolves job template choice precedence accurately', () => {
+    expect(
+      resolveJobTemplateChoice({
+        explicitJobTemplateId: 'tpl-explicit',
+        siteBaseTemplateId: 'tpl-site',
+        customerBaseTemplateId: 'tpl-cust',
+        effectiveDefaultJobTypeId: 'jt-1',
+        jobTypeId: 'jt-1',
+        jobTypeDefaultTemplateId: 'tpl-jt',
+      }),
+    ).toEqual({ templateId: 'tpl-explicit', source: 'explicit' });
+
+    expect(
+      resolveJobTemplateChoice({
+        explicitJobTemplateId: null,
+        siteBaseTemplateId: 'tpl-site',
+        customerBaseTemplateId: 'tpl-cust',
+        effectiveDefaultJobTypeId: 'jt-1',
+        jobTypeId: 'jt-1',
+        jobTypeDefaultTemplateId: 'tpl-jt',
+      }),
+    ).toEqual({ templateId: 'tpl-site', source: 'site_base' });
+
+    expect(
+      resolveJobTemplateChoice({
+        explicitJobTemplateId: null,
+        siteBaseTemplateId: null,
+        customerBaseTemplateId: 'tpl-cust',
+        effectiveDefaultJobTypeId: 'jt-1',
+        jobTypeId: 'jt-2',
+        jobTypeDefaultTemplateId: 'tpl-jt2',
+      }),
+    ).toEqual({ templateId: 'tpl-jt2', source: 'job_type_default' });
   });
 });

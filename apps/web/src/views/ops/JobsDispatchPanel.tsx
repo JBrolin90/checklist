@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api } from '../../api/endpoints.js';
-import type { JobDto, JobTypeDto, SiteDto, UserDto } from '../../api/types.js';
+import type {
+  ChecklistTemplateDto,
+  CustomerDto,
+  JobDto,
+  JobTypeDto,
+  SiteDto,
+  UserDto,
+} from '../../api/types.js';
 import { RefreshBar } from '../../components/RefreshBar.js';
 import { JobStatusBadge } from '../../components/StatusBadge.js';
 import { useLocale } from '../../context/LocaleContext.js';
@@ -9,11 +16,14 @@ import { useAutoRefresh } from '../../hooks/useAutoRefresh.js';
 export function JobsDispatchPanel() {
   const { t } = useLocale();
   const [sites, setSites] = useState<SiteDto[]>([]);
+  const [customers, setCustomers] = useState<CustomerDto[]>([]);
   const [jobTypes, setJobTypes] = useState<JobTypeDto[]>([]);
+  const [templates, setTemplates] = useState<ChecklistTemplateDto[]>([]);
   const [employees, setEmployees] = useState<UserDto[]>([]);
   const [jobs, setJobs] = useState<JobDto[]>([]);
   const [siteId, setSiteId] = useState('');
   const [jobTypeId, setJobTypeId] = useState('');
+  const [templateId, setTemplateId] = useState('');
   const [scheduledDate, setScheduledDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [selectedCrew, setSelectedCrew] = useState<string[]>([]);
   const [signoffOverride, setSignoffOverride] = useState<'default' | 'yes' | 'no'>('default');
@@ -21,13 +31,17 @@ export function JobsDispatchPanel() {
 
   const loadMaster = useCallback(async () => {
     try {
-      const [sRes, jtRes, uRes] = await Promise.all([
+      const [sRes, cRes, jtRes, tplRes, uRes] = await Promise.all([
         api.listSites(),
+        api.listCustomers(),
         api.listJobTypes(),
+        api.listTemplates(),
         api.listUsers('employee'),
       ]);
       setSites(sRes.sites);
+      setCustomers(cRes.customers);
       setJobTypes(jtRes.jobTypes);
+      setTemplates(tplRes.templates);
       setEmployees(uRes.users.filter((u) => u.isActive));
       setSiteId((p) => p || sRes.sites[0]?.id || '');
       setJobTypeId((p) => p || jtRes.jobTypes[0]?.id || '');
@@ -62,6 +76,14 @@ export function JobsDispatchPanel() {
     );
   };
 
+  const handleSiteChange = (nextSiteId: string) => {
+    setSiteId(nextSiteId);
+    const site = sites.find((s) => s.id === nextSiteId);
+    const cust = site ? customers.find((c) => c.id === site.customerId) : undefined;
+    const defaultJt = site?.defaultJobTypeId ?? cust?.defaultJobTypeId;
+    if (defaultJt) setJobTypeId(defaultJt);
+  };
+
   const handleDispatch = async (e: FormEvent) => {
     e.preventDefault();
     if (!siteId || !jobTypeId || selectedCrew.length === 0) return;
@@ -70,12 +92,14 @@ export function JobsDispatchPanel() {
       await api.createJob({
         siteId,
         jobTypeId,
+        templateId: templateId || null,
         scheduledDate,
         employeeUserIds: selectedCrew,
         requiresSignoffOverride:
           signoffOverride === 'default' ? null : signoffOverride === 'yes',
       });
       setSelectedCrew([]);
+      setTemplateId('');
       await refreshNow();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
@@ -91,7 +115,7 @@ export function JobsDispatchPanel() {
         <div className="cl-grid-2">
           <label className="cl-label">
             Site
-            <select className="cl-select" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+            <select className="cl-select" value={siteId} onChange={(e) => handleSiteChange(e.target.value)}>
               {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </label>
@@ -99,6 +123,13 @@ export function JobsDispatchPanel() {
             Job Type
             <select className="cl-select" value={jobTypeId} onChange={(e) => setJobTypeId(e.target.value)}>
               {jobTypes.map((jt) => <option key={jt.id} value={jt.id}>{jt.name}</option>)}
+            </select>
+          </label>
+          <label className="cl-label">
+            {t('opsLead.baseChecklist')}
+            <select className="cl-select" value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
+              <option value="">Auto (Site / Customer / Job-Type Default)</option>
+              {templates.map((tpl) => <option key={tpl.id} value={tpl.id}>{tpl.name}</option>)}
             </select>
           </label>
           <label className="cl-label">

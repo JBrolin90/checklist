@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { JobDto } from '@checklist/shared';
 import { api } from '../api/endpoints.js';
+import { ChecklistSectionList } from '../components/ChecklistSectionList.js';
 import { NotesPanel } from '../components/NotesPanel.js';
 import { PhotoGallery } from '../components/PhotoGallery.js';
 import { RefreshBar } from '../components/RefreshBar.js';
@@ -129,14 +130,7 @@ export function CustomerView() {
             </span>
           </div>
 
-          <ul className="cl-list">
-            {(detail.items ?? []).map((item) => (
-              <li key={item.id} className="cl-list-item cl-row-between">
-                <span>{item.translatedText ?? item.sourceText}</span>
-                <span>{item.isCompleted ? '✓' : '○'}</span>
-              </li>
-            ))}
-          </ul>
+          <ChecklistSectionList items={detail.items ?? []} locale={locale} />
 
           <NotesPanel notes={detail.notes ?? []} />
           <PhotoGallery photos={detail.photos ?? []} />

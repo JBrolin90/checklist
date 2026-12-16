@@ -44,6 +44,14 @@ export class JobService {
     const jobType = await this.deps.repos.master.findJobTypeById(tenantId, resolvedJobTypeId);
     if (!jobType) throw notFound('Job type not found');
 
+    if (input.templateId) {
+      const explicitTpl = await this.deps.repos.template.findTemplateById(
+        tenantId,
+        input.templateId,
+      );
+      if (!explicitTpl) throw notFound('Template not found');
+    }
+
     const requiresSignoff =
       input.requiresSignoffOverride ??
       site.requiresSignoffOverride ??
@@ -52,6 +60,7 @@ export class JobService {
     const job = await this.deps.repos.job.createJob(tenantId, {
       siteId: site.id,
       jobTypeId: jobType.id,
+      templateId: input.templateId ?? null,
       scheduledDate: input.scheduledDate,
       requiresSignoff,
     });
@@ -83,7 +92,20 @@ export class JobService {
       this.deps.timeTracking.listEntries(tenantId, jobId),
     ]);
 
-    const [translatedItems, translatedNotes] = await Promise.all([
+    const uniqueSections = new Map<string, { key: string; sourceLanguage: string; sourceText: string }>();
+    for (const item of snapshotItems) {
+      if (!item.sectionName) continue;
+      const key = `${item.sourceLanguage}::${item.sectionName}`;
+      if (!uniqueSections.has(key)) {
+        uniqueSections.set(key, {
+          key,
+          sourceLanguage: item.sourceLanguage,
+          sourceText: item.sectionName,
+        });
+      }
+    }
+
+    const [translatedItems, translatedSections, translatedNotes] = await Promise.all([
       this.deps.translations.translateEntries(
         tenantId,
         'checklist_item',
@@ -93,6 +115,12 @@ export class JobService {
           sourceLanguage: item.sourceLanguage,
           sourceText: item.sourceText,
         })),
+      ),
+      this.deps.translations.translateEntries(
+        tenantId,
+        'checklist_section',
+        viewerLanguage,
+        Array.from(uniqueSections.values()),
       ),
       this.deps.translations.translateEntries(
         tenantId,
@@ -112,6 +140,7 @@ export class JobService {
       siteId: job.siteId,
       customerId: site.customerId,
       jobTypeId: job.jobTypeId,
+      templateId: job.templateId,
       scheduledDate: job.scheduledDate,
       status: job.status,
       requiresSignoff: job.requiresSignoff,
@@ -126,14 +155,19 @@ export class JobService {
       })),
       items: snapshotItems.map((item): JobChecklistItemDto => {
         const tr = translatedItems.get(item.id);
+        const secKey = item.sectionName ? `${item.sourceLanguage}::${item.sectionName}` : null;
+        const secTr = secKey ? translatedSections.get(secKey) : undefined;
         return {
           id: item.id,
           jobId: item.jobId,
           itemKey: item.itemKey,
+          sectionName: item.sectionName ?? null,
           sourceLanguage: toLocale(item.sourceLanguage),
           sourceText: item.sourceText,
           translatedText: tr?.translatedText ?? item.sourceText,
           translated: tr?.translated ?? false,
+          translatedSectionName: secTr?.translatedText ?? item.sectionName ?? null,
+          sectionTranslated: item.sectionName ? (secTr?.translated ?? false) : undefined,
           isCompleted: item.isCompleted,
           completedByUserId: item.completedByUserId,
           completedAt: item.completedAt?.toISOString() ?? null,

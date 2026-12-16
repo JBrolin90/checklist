@@ -25,7 +25,7 @@ export interface ApiClientOptions {
 }
 
 export interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
   query?: Record<string, string | undefined>;
   includeLangQuery?: boolean;
@@ -187,6 +187,26 @@ export class ApiClient {
       form.append('jobChecklistItemId', jobChecklistItemId);
     }
     const url = this.buildUrl(`/api/v1/jobs/${jobId}/photos`);
+    const res = await this.executeFetch(url, { method: 'POST', body: form }, false);
+    if (!res.ok) throw await this.parseError(res);
+    return (await res.json()) as T;
+  }
+
+  async uploadDocument<T>(
+    path: string,
+    file: File,
+    fields?: Record<string, string | undefined>,
+  ): Promise<T> {
+    const form = new FormData();
+    if (fields) {
+      for (const [key, value] of Object.entries(fields)) {
+        if (value !== undefined && value.trim().length > 0) {
+          form.append(key, value.trim());
+        }
+      }
+    }
+    form.append('file', file, file.name);
+    const url = this.buildUrl(path);
     const res = await this.executeFetch(url, { method: 'POST', body: form }, false);
     if (!res.ok) throw await this.parseError(res);
     return (await res.json()) as T;

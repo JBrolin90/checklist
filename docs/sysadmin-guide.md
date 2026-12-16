@@ -41,7 +41,11 @@ The server (`apps/api`) and local CLI commands (`migrate`, `bootstrap-admin`, `c
 | `LLM_BASE_URL` | `http://192.168.2.5:9931/v1` | OpenAI-compatible LLM endpoint (`llama.cpp` or cloud API) |
 | `LLM_MODEL` | `Qwen4-35B-Quality` | Model name sent to `/v1/chat/completions` |
 | `LLM_API_KEY` | *(optional for local)* | Bearer API key for the LLM endpoint |
-| `LLM_TIMEOUT_MS` | `30000` | Request timeout before graceful untranslated fallback |
+| `LLM_TIMEOUT_MS` | `30000` | Primary LLM request timeout before fallback or untranslated degradation |
+| `LLM_FALLBACK_BASE_URL` | *(optional)* | Optional fallback OpenAI-compatible URL (e.g., `https://openrouter.ai/api/v1`) |
+| `LLM_FALLBACK_MODEL` | *(optional)* | Fallback model identifier (e.g., `qwen/qwen4-35b-a3b`) |
+| `LLM_FALLBACK_API_KEY` | *(optional)* | Bearer API key for the fallback LLM endpoint |
+| `LLM_FALLBACK_TIMEOUT_MS` | `60000` | Request timeout for the fallback LLM endpoint |
 
 ---
 
@@ -90,13 +94,17 @@ npm run cli -- config llm \
 | `--base-url <url>` | Base URL of the OpenAI-compatible `/v1` API (`llama.cpp`, OpenAI, Gemini OpenAI-compat, etc.). |
 | `--model <model>` | Model identifier sent in `/chat/completions`. |
 | `--api-key <key>` | API key persisted to `.env` (`0600`) and masked in terminal output. |
-| `--timeout-ms <ms>` | Timeout in milliseconds before graceful degradation to source text. |
-| `--test` | Sends a live Swedish-to-English test translation (`"Torka köksbänkar"`) and reports whether it succeeded cleanly with zero degraded keys. |
+| `--timeout-ms <ms>` | Timeout in milliseconds before fallback or graceful degradation to source text. |
+| `--fallback-base-url <url>` | Optional fallback OpenAI-compatible `/v1` API (`LLM_FALLBACK_BASE_URL`, e.g., `https://openrouter.ai/api/v1`). |
+| `--fallback-model <model>` | Fallback model identifier (`LLM_FALLBACK_MODEL`, e.g., `qwen/qwen4-35b-a3b`). |
+| `--fallback-api-key <key>` | Fallback API key (`LLM_FALLBACK_API_KEY`), masked in output. |
+| `--fallback-timeout-ms <ms>` | Fallback timeout in milliseconds (`LLM_FALLBACK_TIMEOUT_MS`, default `60000`). |
+| `--test` | Sends a live Swedish-to-English test translation (`"Torka köksbänkar"`) and reports whether primary or fallback (`usedFallback`) succeeded cleanly. |
 
 ---
 
 #### Step 3 — Apply PostgreSQL Migrations (`migrate`)
-Creates the target schema if needed, initializes the `_migrations` ledger, and applies all pending SQL migrations idempotently (`0001_initial.sql`, `0002_names_jobtypes_defaults.sql`, `0003_user_roles.sql`, etc.):
+Creates the target schema if needed, initializes the `_migrations` ledger, and applies all pending SQL migrations idempotently (`0001_initial.sql`, `0002_names_jobtypes_defaults.sql`, `0003_user_roles.sql`, `0004_templates_sections_base_checklists.sql`, etc.):
 
 ```bash
 npm run cli -- migrate
@@ -220,9 +228,9 @@ npm run cli -- deactivate-employee <employee-uuid>
 ---
 
 #### Step 9 — Import Checklist Templates (`import-template`)
-You can import templates in two ways:
+You can import templates in two ways (and Operation Leads can also upload documents directly in the Web UI via `POST /api/v1/templates/parse-document`):
 1. **Direct Canonical JSON (`.json`):** Deterministic, Zod-validated import—no LLM call required.
-2. **On-the-Fly PDF / Excel / CSV / Text (`.pdf`, `.xlsx`, `.xls`, `.csv`, `.txt`, `.md`):** Extracts raw text/rows locally (`pdftotext` for PDF, `xlsx` for spreadsheets) and converts it on the fly into Canonical JSON using the configured LLM (`config llm`).
+2. **On-the-Fly Document Conversion (`.pdf`, `.docx`, `.odp`, `.odt`, `.xlsx`, `.xls`, `.csv`, `.ods`, `.txt`, `.md`):** Extracts raw text/rows locally (`pdftotext` for PDF, pure-Node ZIP/XML for `.docx`/`.odp`/`.odt`, `xlsx` for spreadsheets) and converts it on the fly into Canonical JSON (including `sectionName` room headings) using the configured LLM (`config llm`).
 
 ##### Canonical Template Import JSON Specification (`version: 1`)
 ```json
@@ -264,10 +272,12 @@ npm run cli -- import-template ./templates/hemstadning.canonical.json
 
 | Option | Description |
 |---|---|
-| `--job-type-code <code>` | Target job type code (from `list-job-types`). Required if not inside the file. |
+| `--job-type-code <code>` | Target job type code (from `list-job-types`). |
+| `--job-type-codes <codes>` | Comma-separated list of target job type codes to associate with the template. |
 | `--job-type-id <uuid>` | Alternative to `--job-type-code` using the job type UUID directly. |
 | `--template-name <name>` | Overrides or hints the template display name. |
-| `--lang <en\|sv\|es>` | Default `sourceLanguage` hint when converting raw PDF/Excel files. |
+| `--lang <en\|sv\|es>` | Default `sourceLanguage` hint when converting raw documents. |
+| `--create-new` | Always create a new template instead of updating an existing default template. |
 | `--out <jsonPath>` | Writes the validated Canonical JSON to disk so you can inspect, edit, or version-control it. |
 | `--dry-run` | Runs conversion & server validation without creating or replacing template items in PostgreSQL. |
 

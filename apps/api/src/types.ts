@@ -13,6 +13,7 @@ import type {
 import type { TranslationProvider } from '@checklist/llm';
 import type { StorageProvider } from '@checklist/storage';
 import type { SupportedLocale, UserRole } from '@checklist/shared';
+import type { CanonicalTemplateImport } from '@checklist/template-import';
 import type { TimeTrackingProvider } from '@checklist/time-tracking';
 import type { ApiConfig } from './config.js';
 import type { TokenService } from './modules/auth/tokens.js';
@@ -66,6 +67,18 @@ export interface ApiRepos {
   sync: SyncRepo;
 }
 
+export interface TemplateDocumentParseOptions {
+  templateName?: string;
+  defaultSourceLanguage?: SupportedLocale;
+  availableJobTypes?: Array<{ code: string; name: string }>;
+}
+
+export type TemplateDocumentParser = (
+  buffer: Buffer,
+  filename: string,
+  options: TemplateDocumentParseOptions,
+) => Promise<{ extractedFormat: string; draft: CanonicalTemplateImport }>;
+
 export interface ApiContext {
   config: ApiConfig;
   pool: Pool;
@@ -81,6 +94,7 @@ export interface ApiContext {
   jobService: JobService;
   retentionService: RetentionService;
   masterDataSyncProvider?: MasterDataSyncProvider;
+  templateDocumentParser: TemplateDocumentParser;
 }
 
 declare module 'fastify' {

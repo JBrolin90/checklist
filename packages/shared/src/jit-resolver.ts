@@ -3,6 +3,7 @@ import type { OverrideType, SupportedLocale } from './types.js';
 export interface BaseTemplateItemInput {
   id: string;
   itemKey: string;
+  sectionName?: string | null;
   sourceLanguage: SupportedLocale;
   sourceText: string;
   sortOrder: number;
@@ -14,6 +15,7 @@ export interface SiteOverrideInput {
   overrideType: OverrideType;
   targetTemplateItemId?: string | null;
   itemKey?: string;
+  sectionName?: string | null;
   sourceLanguage?: SupportedLocale | null;
   sourceText?: string | null;
   sortOrder?: number | null;
@@ -32,6 +34,7 @@ export interface JitResolveOptions {
 
 export interface ResolvedChecklistItem {
   itemKey: string;
+  sectionName: string | null;
   sourceLanguage: SupportedLocale;
   sourceText: string;
   sortOrder: number;
@@ -56,6 +59,7 @@ export function isCadenceRuleDue(
 
 interface SortableCandidate {
   itemKey: string;
+  sectionName: string | null;
   sourceLanguage: SupportedLocale;
   sourceText: string;
   rawSortOrder: number;
@@ -96,6 +100,7 @@ export function resolveJitChecklist(
     if (subtractedIds.has(item.id)) continue;
     candidates.push({
       itemKey: item.itemKey,
+      sectionName: item.sectionName?.trim() || null,
       sourceLanguage: item.sourceLanguage,
       sourceText: item.sourceText,
       rawSortOrder: item.sortOrder,
@@ -110,6 +115,7 @@ export function resolveJitChecklist(
     if (!override.sourceLanguage || !override.sourceText) continue;
     candidates.push({
       itemKey: override.itemKey ?? `override_${override.id}`,
+      sectionName: override.sectionName?.trim() || null,
       sourceLanguage: override.sourceLanguage,
       sourceText: override.sourceText,
       rawSortOrder: override.sortOrder ?? 1000,
@@ -131,6 +137,7 @@ export function resolveJitChecklist(
 
   return candidates.map((candidate, index) => ({
     itemKey: candidate.itemKey,
+    sectionName: candidate.sectionName,
     sourceLanguage: candidate.sourceLanguage,
     sourceText: candidate.sourceText,
     sortOrder: index,
