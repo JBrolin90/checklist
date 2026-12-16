@@ -1,4 +1,5 @@
 import { and, asc, eq } from 'drizzle-orm';
+import type { CalendarUnit, FrequencyType } from '@checklist/shared';
 import type { ChecklistDb } from '../client.js';
 import { siteItemOverrides, type OverrideType } from '../schema/checklist.js';
 
@@ -7,18 +8,31 @@ export interface CreateSiteOverrideInput {
   templateId: string;
   overrideType: OverrideType;
   targetTemplateItemId?: string | null;
+  targetRoomBlockItemId?: string | null;
+  siteRoomId?: string | null;
   sectionName?: string | null;
   sourceLanguage?: string | null;
   sourceText?: string | null;
+  instructions?: string | null;
+  prerequisites?: string | null;
+  frequencyType?: FrequencyType | null;
+  calendarUnit?: CalendarUnit | null;
+  estimatedMinutes?: number | null;
   sortOrder?: number;
   cadenceInterval?: number | null;
   cadenceOffset?: number | null;
 }
 
 export interface UpdateSiteOverrideInput {
+  siteRoomId?: string | null;
   sectionName?: string | null;
   sourceLanguage?: string;
   sourceText?: string;
+  instructions?: string | null;
+  prerequisites?: string | null;
+  frequencyType?: FrequencyType | null;
+  calendarUnit?: CalendarUnit | null;
+  estimatedMinutes?: number | null;
   sortOrder?: number;
   cadenceInterval?: number | null;
   cadenceOffset?: number | null;
@@ -36,9 +50,16 @@ export function createSiteOverrideRepo(db: ChecklistDb) {
           templateId: input.templateId,
           overrideType: input.overrideType,
           targetTemplateItemId: input.targetTemplateItemId ?? null,
+          targetRoomBlockItemId: input.targetRoomBlockItemId ?? null,
+          siteRoomId: input.siteRoomId ?? null,
           sectionName: input.sectionName ?? null,
           sourceLanguage: input.sourceLanguage ?? null,
           sourceText: input.sourceText ?? null,
+          instructions: input.instructions ?? null,
+          prerequisites: input.prerequisites ?? null,
+          frequencyType: input.frequencyType ?? null,
+          calendarUnit: input.calendarUnit ?? null,
+          estimatedMinutes: input.estimatedMinutes ?? null,
           sortOrder: input.sortOrder ?? 0,
           cadenceInterval: input.cadenceInterval ?? null,
           cadenceOffset: input.cadenceOffset ?? null,

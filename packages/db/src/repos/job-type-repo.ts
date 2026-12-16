@@ -1,4 +1,5 @@
 import { and, eq } from 'drizzle-orm';
+import type { PricingMode } from '@checklist/shared';
 import type { ChecklistDb } from '../client.js';
 import { jobTypes } from '../schema/core.js';
 
@@ -7,6 +8,11 @@ export interface CreateJobTypeInput {
   name: string;
   description?: string | null;
   sourceLanguage?: string;
+  pricingMode?: PricingMode;
+  defaultHourlyRateOre?: number | null;
+  defaultPerSqmRateOre?: number | null;
+  defaultIsRutEligible?: boolean;
+  vatRateBps?: number;
   externalSource?: string | null;
   externalId?: string | null;
 }
@@ -22,6 +28,11 @@ export function createJobTypeRepo(db: ChecklistDb) {
           name: input.name,
           description: input.description ?? null,
           sourceLanguage: input.sourceLanguage ?? 'sv',
+          pricingMode: input.pricingMode ?? 'hourly',
+          defaultHourlyRateOre: input.defaultHourlyRateOre ?? null,
+          defaultPerSqmRateOre: input.defaultPerSqmRateOre ?? null,
+          defaultIsRutEligible: input.defaultIsRutEligible ?? true,
+          vatRateBps: input.vatRateBps ?? 2500,
           externalSource: input.externalSource ?? null,
           externalId: input.externalId ?? null,
         })
@@ -49,6 +60,29 @@ export function createJobTypeRepo(db: ChecklistDb) {
 
     async listJobTypes(tenantId: string) {
       return db.select().from(jobTypes).where(eq(jobTypes.tenantId, tenantId)).orderBy(jobTypes.name);
+    },
+
+    async updateJobType(
+      tenantId: string,
+      jobTypeId: string,
+      patch: Partial<{
+        name: string;
+        description: string | null;
+        sourceLanguage: string;
+        pricingMode: PricingMode;
+        defaultHourlyRateOre: number | null;
+        defaultPerSqmRateOre: number | null;
+        defaultIsRutEligible: boolean;
+        vatRateBps: number;
+        isActive: boolean;
+      }>,
+    ) {
+      const [row] = await db
+        .update(jobTypes)
+        .set({ ...patch, updatedAt: new Date() })
+        .where(and(eq(jobTypes.tenantId, tenantId), eq(jobTypes.id, jobTypeId)))
+        .returning();
+      return row ?? null;
     },
 
     async upsertJobTypeByExternal(

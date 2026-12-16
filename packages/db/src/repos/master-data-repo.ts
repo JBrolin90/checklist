@@ -11,6 +11,9 @@ export interface CreateCustomerInput {
   familyName?: string | null;
   defaultJobTypeId?: string | null;
   baseTemplateId?: string | null;
+  isRutEligible?: boolean | null;
+  hourlyRateOverrideOre?: number | null;
+  perSqmRateOverrideOre?: number | null;
   defaultRequiresSignoff?: boolean;
   externalSource?: string | null;
   externalId?: string | null;
@@ -23,6 +26,14 @@ export interface CreateSiteInput {
   defaultJobTypeId?: string | null;
   baseTemplateId?: string | null;
   requiresSignoffOverride?: boolean | null;
+  areaSqm?: number | null;
+  defaultVisitFrequency?: string | null;
+  isRutEligible?: boolean | null;
+  hourlyRateOverrideOre?: number | null;
+  perSqmRateOverrideOre?: number | null;
+  travelFeeOre?: number;
+  materialFeeOre?: number;
+  firstVisitExtraMinutes?: number;
   externalSource?: string | null;
   externalId?: string | null;
 }
@@ -39,6 +50,9 @@ export function createMasterDataRepo(db: ChecklistDb) {
           familyName: input.familyName ?? null,
           defaultJobTypeId: input.defaultJobTypeId ?? null,
           baseTemplateId: input.baseTemplateId ?? null,
+          isRutEligible: input.isRutEligible ?? null,
+          hourlyRateOverrideOre: input.hourlyRateOverrideOre ?? null,
+          perSqmRateOverrideOre: input.perSqmRateOverrideOre ?? null,
           defaultRequiresSignoff: input.defaultRequiresSignoff ?? false,
           externalSource: input.externalSource ?? null,
           externalId: input.externalId ?? null,
@@ -72,6 +86,9 @@ export function createMasterDataRepo(db: ChecklistDb) {
         familyName: string | null;
         defaultJobTypeId: string | null;
         baseTemplateId: string | null;
+        isRutEligible: boolean | null;
+        hourlyRateOverrideOre: number | null;
+        perSqmRateOverrideOre: number | null;
         defaultRequiresSignoff: boolean;
         status: CustomerStatus;
         lastSessionAt: Date | null;
@@ -129,6 +146,14 @@ export function createMasterDataRepo(db: ChecklistDb) {
           defaultJobTypeId: input.defaultJobTypeId ?? null,
           baseTemplateId: input.baseTemplateId ?? null,
           requiresSignoffOverride: input.requiresSignoffOverride ?? null,
+          areaSqm: input.areaSqm ?? null,
+          defaultVisitFrequency: input.defaultVisitFrequency ?? null,
+          isRutEligible: input.isRutEligible ?? null,
+          hourlyRateOverrideOre: input.hourlyRateOverrideOre ?? null,
+          perSqmRateOverrideOre: input.perSqmRateOverrideOre ?? null,
+          travelFeeOre: input.travelFeeOre ?? 0,
+          materialFeeOre: input.materialFeeOre ?? 0,
+          firstVisitExtraMinutes: input.firstVisitExtraMinutes ?? 0,
           externalSource: input.externalSource ?? null,
           externalId: input.externalId ?? null,
         })
@@ -166,6 +191,14 @@ export function createMasterDataRepo(db: ChecklistDb) {
         defaultJobTypeId: string | null;
         baseTemplateId: string | null;
         requiresSignoffOverride: boolean | null;
+        areaSqm: number | null;
+        defaultVisitFrequency: string | null;
+        isRutEligible: boolean | null;
+        hourlyRateOverrideOre: number | null;
+        perSqmRateOverrideOre: number | null;
+        travelFeeOre: number;
+        materialFeeOre: number;
+        firstVisitExtraMinutes: number;
         isActive: boolean;
       }>,
     ) {

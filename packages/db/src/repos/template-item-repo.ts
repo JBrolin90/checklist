@@ -1,4 +1,5 @@
 import { and, asc, eq } from 'drizzle-orm';
+import type { CalendarUnit, FrequencyType } from '@checklist/shared';
 import type { ChecklistDb } from '../client.js';
 import { templateItems } from '../schema/checklist.js';
 
@@ -8,6 +9,13 @@ export interface CreateTemplateItemInput {
   sectionName?: string | null;
   sourceLanguage: string;
   sourceText: string;
+  instructions?: string | null;
+  prerequisites?: string | null;
+  frequencyType?: FrequencyType;
+  cadenceInterval?: number | null;
+  cadenceOffset?: number | null;
+  calendarUnit?: CalendarUnit | null;
+  estimatedMinutes?: number;
   sortOrder?: number;
 }
 
@@ -16,6 +24,13 @@ export interface ReplaceTemplateItemInput {
   sectionName?: string | null;
   sourceLanguage: string;
   sourceText: string;
+  instructions?: string | null;
+  prerequisites?: string | null;
+  frequencyType?: FrequencyType;
+  cadenceInterval?: number | null;
+  cadenceOffset?: number | null;
+  calendarUnit?: CalendarUnit | null;
+  estimatedMinutes?: number;
   sortOrder?: number;
 }
 
@@ -31,6 +46,13 @@ export function createTemplateItemRepo(db: ChecklistDb) {
           sectionName: input.sectionName ?? null,
           sourceLanguage: input.sourceLanguage,
           sourceText: input.sourceText,
+          instructions: input.instructions ?? null,
+          prerequisites: input.prerequisites ?? null,
+          frequencyType: input.frequencyType ?? 'every_visit',
+          cadenceInterval: input.cadenceInterval ?? null,
+          cadenceOffset: input.cadenceOffset ?? null,
+          calendarUnit: input.calendarUnit ?? null,
+          estimatedMinutes: input.estimatedMinutes ?? 0,
           sortOrder: input.sortOrder ?? 0,
         })
         .returning();
@@ -62,6 +84,13 @@ export function createTemplateItemRepo(db: ChecklistDb) {
         sectionName: string | null;
         sourceLanguage: string;
         sourceText: string;
+        instructions: string | null;
+        prerequisites: string | null;
+        frequencyType: FrequencyType;
+        cadenceInterval: number | null;
+        cadenceOffset: number | null;
+        calendarUnit: CalendarUnit | null;
+        estimatedMinutes: number;
         sortOrder: number;
         isActive: boolean;
       }>,
@@ -94,6 +123,13 @@ export function createTemplateItemRepo(db: ChecklistDb) {
               sectionName: item.sectionName ?? null,
               sourceLanguage: item.sourceLanguage,
               sourceText: item.sourceText,
+              instructions: item.instructions ?? null,
+              prerequisites: item.prerequisites ?? null,
+              frequencyType: item.frequencyType ?? 'every_visit',
+              cadenceInterval: item.cadenceInterval ?? null,
+              cadenceOffset: item.cadenceOffset ?? null,
+              calendarUnit: item.calendarUnit ?? null,
+              estimatedMinutes: item.estimatedMinutes ?? 0,
               sortOrder: item.sortOrder ?? idx,
             })),
           )

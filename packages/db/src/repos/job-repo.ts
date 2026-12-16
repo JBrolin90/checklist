@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
+import type { ChecklistItemOrigin, FrequencyType, JobPriceSnapshotDto } from '@checklist/shared';
 import type { ChecklistDb } from '../client.js';
 import {
   jobAssignments,
@@ -15,14 +16,28 @@ export interface CreateJobInput {
   scheduledDate: string;
   scheduledStartAt?: Date | null;
   requiresSignoff?: boolean;
+  visitNumber?: number;
 }
 
 export interface SnapshotItemInput {
   itemKey: string;
   sectionName?: string | null;
+  siteRoomId?: string | null;
+  roomLabel?: string | null;
   sourceLanguage: string;
   sourceText: string;
+  instructions?: string | null;
+  prerequisites?: string | null;
+  frequencyType?: FrequencyType;
+  estimatedMinutes?: number;
+  origin?: ChecklistItemOrigin;
+  addonId?: string | null;
   sortOrder: number;
+}
+
+export interface SnapshotMetadataInput {
+  estimatedMinutes?: number;
+  priceSnapshot?: JobPriceSnapshotDto | null;
 }
 
 export function createJobRepo(db: ChecklistDb) {
@@ -38,6 +53,7 @@ export function createJobRepo(db: ChecklistDb) {
           scheduledDate: input.scheduledDate,
           scheduledStartAt: input.scheduledStartAt ?? null,
           requiresSignoff: input.requiresSignoff ?? false,
+          visitNumber: input.visitNumber ?? 1,
         })
         .returning();
       return row!;
@@ -152,7 +168,12 @@ export function createJobRepo(db: ChecklistDb) {
       return row ?? null;
     },
 
-    async createChecklistSnapshot(tenantId: string, jobId: string, items: SnapshotItemInput[]) {
+    async createChecklistSnapshot(
+      tenantId: string,
+      jobId: string,
+      items: SnapshotItemInput[],
+      meta?: SnapshotMetadataInput,
+    ) {
       return db.transaction(async (tx) => {
         const now = new Date();
         const inserted =
@@ -166,8 +187,16 @@ export function createJobRepo(db: ChecklistDb) {
                     jobId,
                     itemKey: item.itemKey,
                     sectionName: item.sectionName ?? null,
+                    siteRoomId: item.siteRoomId ?? null,
+                    roomLabel: item.roomLabel ?? null,
                     sourceLanguage: item.sourceLanguage,
                     sourceText: item.sourceText,
+                    instructions: item.instructions ?? null,
+                    prerequisites: item.prerequisites ?? null,
+                    frequencyType: item.frequencyType ?? 'every_visit',
+                    estimatedMinutes: item.estimatedMinutes ?? 0,
+                    origin: item.origin ?? 'base',
+                    addonId: item.addonId ?? null,
                     sortOrder: item.sortOrder,
                   })),
                 )
@@ -175,7 +204,12 @@ export function createJobRepo(db: ChecklistDb) {
 
         await tx
           .update(jobs)
-          .set({ snapshotGeneratedAt: now, updatedAt: now })
+          .set({
+            snapshotGeneratedAt: now,
+            ...(meta?.estimatedMinutes !== undefined ? { estimatedMinutes: meta.estimatedMinutes } : {}),
+            ...(meta?.priceSnapshot !== undefined ? { priceSnapshot: meta.priceSnapshot } : {}),
+            updatedAt: now,
+          })
           .where(and(eq(jobs.tenantId, tenantId), eq(jobs.id, jobId)));
 
         return inserted;

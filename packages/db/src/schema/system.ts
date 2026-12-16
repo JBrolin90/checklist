@@ -13,6 +13,9 @@ import { tenants, users } from './core.js';
 export type TranslationContextType =
   | 'checklist_item'
   | 'checklist_section'
+  | 'checklist_instruction'
+  | 'checklist_prerequisite'
+  | 'addon_name'
   | 'employee_note'
   | 'ui_string'
   | 'job_type';

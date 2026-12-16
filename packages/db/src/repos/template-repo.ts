@@ -15,6 +15,7 @@ export interface TemplateJobTypeLinkRecord {
 export interface CreateTemplateInput {
   name: string;
   description?: string | null;
+  parentTemplateId?: string | null;
   defaultSourceLanguage?: string;
   jobTypeLinks?: TemplateJobTypeLinkRecord[];
 }
@@ -89,6 +90,7 @@ export function createTemplateRepo(db: ChecklistDb) {
           .values({
             tenantId,
             jobTypeId: links[0]?.jobTypeId ?? null,
+            parentTemplateId: input.parentTemplateId ?? null,
             name: input.name,
             description: input.description ?? null,
             defaultSourceLanguage: input.defaultSourceLanguage ?? 'sv',
@@ -107,6 +109,7 @@ export function createTemplateRepo(db: ChecklistDb) {
       patch: Partial<{
         name: string;
         description: string | null;
+        parentTemplateId: string | null;
         defaultSourceLanguage: string;
         isActive: boolean;
         jobTypeId: string | null;

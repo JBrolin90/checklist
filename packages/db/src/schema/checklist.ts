@@ -9,9 +9,16 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type {
+  CalendarUnit,
+  ChecklistItemOrigin,
+  FrequencyType,
+  JobPriceSnapshotDto,
+  OverrideType,
+} from '@checklist/shared';
 import { jobTypes, sites, tenants, users } from './core.js';
 
-export type OverrideType = 'add' | 'subtract';
+export type { OverrideType };
 export type JobStatus = 'scheduled' | 'in_progress' | 'awaiting_signoff' | 'completed' | 'cancelled';
 export type JobItemAction = 'completed' | 'uncompleted';
 
@@ -25,6 +32,7 @@ export const checklistTemplates = pgTable('checklist_templates', {
   id: uuid('id').defaultRandom().primaryKey(),
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   jobTypeId: uuid('job_type_id').references(() => jobTypes.id, { onDelete: 'cascade' }),
+  parentTemplateId: uuid('parent_template_id'),
   name: text('name').notNull(),
   description: text('description'),
   defaultSourceLanguage: text('default_source_language').notNull().default('sv'),
@@ -66,6 +74,13 @@ export const templateItems = pgTable(
     sectionName: text('section_name'),
     sourceLanguage: text('source_language').notNull(),
     sourceText: text('source_text').notNull(),
+    instructions: text('instructions'),
+    prerequisites: text('prerequisites'),
+    frequencyType: text('frequency_type').$type<FrequencyType>().notNull().default('every_visit'),
+    cadenceInterval: integer('cadence_interval'),
+    cadenceOffset: integer('cadence_offset'),
+    calendarUnit: text('calendar_unit').$type<CalendarUnit>(),
+    estimatedMinutes: integer('estimated_minutes').notNull().default(0),
     sortOrder: integer('sort_order').notNull().default(0),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -90,9 +105,16 @@ export const siteItemOverrides = pgTable(
     targetTemplateItemId: uuid('target_template_item_id').references(() => templateItems.id, {
       onDelete: 'cascade',
     }),
+    targetRoomBlockItemId: uuid('target_room_block_item_id'),
+    siteRoomId: uuid('site_room_id'),
     sectionName: text('section_name'),
     sourceLanguage: text('source_language'),
     sourceText: text('source_text'),
+    instructions: text('instructions'),
+    prerequisites: text('prerequisites'),
+    frequencyType: text('frequency_type').$type<FrequencyType>(),
+    calendarUnit: text('calendar_unit').$type<CalendarUnit>(),
+    estimatedMinutes: integer('estimated_minutes'),
     sortOrder: integer('sort_order').notNull().default(0),
     cadenceInterval: integer('cadence_interval'),
     cadenceOffset: integer('cadence_offset'),
@@ -115,6 +137,9 @@ export const jobs = pgTable(
     scheduledStartAt: timestamp('scheduled_start_at', { withTimezone: true }),
     status: text('status').$type<JobStatus>().notNull().default('scheduled'),
     requiresSignoff: boolean('requires_signoff').notNull().default(false),
+    visitNumber: integer('visit_number').notNull().default(1),
+    estimatedMinutes: integer('estimated_minutes').notNull().default(0),
+    priceSnapshot: jsonb('price_snapshot').$type<JobPriceSnapshotDto>(),
     snapshotGeneratedAt: timestamp('snapshot_generated_at', { withTimezone: true }),
     startedAt: timestamp('started_at', { withTimezone: true }),
     completedAt: timestamp('completed_at', { withTimezone: true }),
@@ -158,6 +183,14 @@ export const jobChecklistItems = pgTable(
     sectionName: text('section_name'),
     sourceLanguage: text('source_language').notNull(),
     sourceText: text('source_text').notNull(),
+    siteRoomId: uuid('site_room_id'),
+    roomLabel: text('room_label'),
+    instructions: text('instructions'),
+    prerequisites: text('prerequisites'),
+    frequencyType: text('frequency_type').$type<FrequencyType>().notNull().default('every_visit'),
+    estimatedMinutes: integer('estimated_minutes').notNull().default(0),
+    origin: text('origin').$type<ChecklistItemOrigin>().notNull().default('base'),
+    addonId: uuid('addon_id'),
     sortOrder: integer('sort_order').notNull().default(0),
     isCompleted: boolean('is_completed').notNull().default(false),
     completedByUserId: uuid('completed_by_user_id').references(() => users.id, {

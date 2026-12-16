@@ -2,12 +2,14 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   index,
+  integer,
   pgTable,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { PricingMode } from '@checklist/shared';
 
 export type UserRole = 'employee' | 'customer' | 'ops_lead' | 'sys_admin';
 export type CustomerStatus = 'active' | 'inactivity_warned' | 'inactive' | 'purged';
@@ -32,6 +34,11 @@ export const jobTypes = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     sourceLanguage: text('source_language').notNull().default('sv'),
+    pricingMode: text('pricing_mode').$type<PricingMode>().notNull().default('hourly'),
+    defaultHourlyRateOre: integer('default_hourly_rate_ore'),
+    defaultPerSqmRateOre: integer('default_per_sqm_rate_ore'),
+    defaultIsRutEligible: boolean('default_is_rut_eligible').notNull().default(true),
+    vatRateBps: integer('vat_rate_bps').notNull().default(2500),
     isActive: boolean('is_active').notNull().default(true),
     externalSource: text('external_source'),
     externalId: text('external_id'),
@@ -58,6 +65,9 @@ export const customers = pgTable(
       onDelete: 'set null',
     }),
     baseTemplateId: uuid('base_template_id'),
+    isRutEligible: boolean('is_rut_eligible'),
+    hourlyRateOverrideOre: integer('hourly_rate_override_ore'),
+    perSqmRateOverrideOre: integer('per_sqm_rate_override_ore'),
     status: text('status').$type<CustomerStatus>().notNull().default('active'),
     defaultRequiresSignoff: boolean('default_requires_signoff').notNull().default(false),
     lastSessionAt: timestamp('last_session_at', { withTimezone: true }),
@@ -93,6 +103,15 @@ export const sites = pgTable(
     }),
     baseTemplateId: uuid('base_template_id'),
     requiresSignoffOverride: boolean('requires_signoff_override'),
+    areaSqm: integer('area_sqm'),
+    defaultVisitFrequency: text('default_visit_frequency'),
+    isRutEligible: boolean('is_rut_eligible'),
+    hourlyRateOverrideOre: integer('hourly_rate_override_ore'),
+    perSqmRateOverrideOre: integer('per_sqm_rate_override_ore'),
+    travelFeeOre: integer('travel_fee_ore').notNull().default(0),
+    materialFeeOre: integer('material_fee_ore').notNull().default(0),
+    firstVisitExtraMinutes: integer('first_visit_extra_minutes').notNull().default(0),
+    completedVisitCount: integer('completed_visit_count').notNull().default(0),
     isActive: boolean('is_active').notNull().default(true),
     externalSource: text('external_source'),
     externalId: text('external_id'),

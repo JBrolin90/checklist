@@ -53,6 +53,18 @@ export {
 } from './schema/system.js';
 
 export {
+  addonItems,
+  checklistAddons,
+  jobAddons,
+  roomBlockItems,
+  roomBlocks,
+  siteAddonConfigs,
+  siteItemCompletions,
+  siteRooms,
+  templateBlocks,
+} from './schema/catalog.js';
+
+export {
   createAuthRepo,
   type AuthRepo,
   type CreateTenantInput,
@@ -83,6 +95,7 @@ export {
   type CreateJobInput,
   type JobRepo,
   type SnapshotItemInput,
+  type SnapshotMetadataInput,
 } from './repos/job-repo.js';
 
 export {
@@ -106,3 +119,22 @@ export {
 } from './repos/retention-repo.js';
 
 export { createSyncRepo, type SyncRepo } from './repos/sync-repo.js';
+
+export {
+  createCatalogRepo,
+  type CatalogRepo,
+  type CreateAddonInput,
+  type CreateAddonItemInput,
+  type CreateRoomBlockInput,
+  type CreateRoomBlockItemInput,
+} from './repos/catalog-repo.js';
+
+export {
+  createSiteStructureRepo,
+  type AttachJobAddonInput,
+  type CreateSiteRoomInput,
+  type SiteStructureRepo,
+  type UpsertSiteAddonConfigInput,
+} from './repos/site-structure-repo.js';
+
+export { seedSwedishCatalog, type SeedCatalogSummary } from './seed-swedish-catalog.js';
