@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { groupChecklistItemsBySection } from '@checklist/shared';
 import { MobileApiClient } from './services/api-client';
 import { parseSseChunk } from './services/sse-client';
 import { resolveAvailableScreens, resolveRoleScreen } from './services/types';
@@ -144,5 +145,37 @@ describe('Role screen selector & SSE parser', () => {
     expect(events[0]?.type).toBe('heartbeat');
     expect(events[1]?.type).toBe('job_status_changed');
     expect(remainder).toBe('data: {"type":"partial');
+  });
+
+  it('calls ops-lead base checklist and site override endpoints via api.ops', async () => {
+    const calls: Array<{ url: string; method?: string; body?: string }> = [];
+    const mockFetch: typeof fetch = vi.fn(async (input, init) => {
+      calls.push({ url: String(input), method: init?.method, body: String(init?.body ?? '') });
+      return jsonResponse({ site: { id: 's1', baseTemplateId: 'tpl-1' } });
+    });
+
+    const api = new MobileApiClient({ baseUrl: 'https://api.example.com', fetchImpl: mockFetch });
+    api.setTokens('access-123', 'refresh-456');
+    await api.ops.updateSite('s1', { baseTemplateId: 'tpl-1' });
+    await api.ops.getSiteResolvedChecklist('s1');
+
+    expect(calls[0]).toMatchObject({
+      url: 'https://api.example.com/api/v1/sites/s1',
+      method: 'PATCH',
+    });
+    expect(calls[1]).toMatchObject({
+      url: 'https://api.example.com/api/v1/sites/s1/resolved-checklist',
+      method: 'GET',
+    });
+
+    const groups = groupChecklistItemsBySection([
+      { sectionName: 'Kök', translatedSectionName: 'Kitchen' },
+      { sectionName: 'Badrum', translatedSectionName: 'Bathroom' },
+      { sectionName: 'Kök', translatedSectionName: 'Kitchen' },
+    ]);
+    expect(groups.map((g) => ({ title: g.title, count: g.items.length }))).toEqual([
+      { title: 'Kitchen', count: 2 },
+      { title: 'Bathroom', count: 1 },
+    ]);
   });
 });

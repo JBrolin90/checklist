@@ -23,8 +23,8 @@ The Sys Admin operates through the **`checklist-admin` CLI** (on the server via 
 | Category | Command | Purpose |
 |---|---|---|
 | **Configuration** | `config db [--url] [--schema] [--test]` | Configure & test PostgreSQL (`DATABASE_URL`, `DATABASE_SCHEMA`) in `.env` (`0600`) |
-| | `config llm [--base-url] [--model] [--api-key] [--timeout-ms] [--test]` | Configure & test OpenAI-compatible LLM (`llama.cpp` / cloud API) |
-| **Local DB** | `migrate [--schema <schema>]` | Create schema if missing and apply pending SQL migrations (`0001`, `0002`, `0003`, ...) |
+| | `config llm [--base-url] [--model] [--api-key] [--timeout-ms] [--fallback-*] [--test]` | Configure & test primary and optional fallback OpenAI-compatible LLMs (`llama.cpp` / OpenRouter) |
+| **Local DB** | `migrate [--schema <schema>]` | Create schema if missing and apply pending SQL migrations (`0001`, `0002`, `0003`, `0004`, ...) |
 | | `bootstrap-admin [--tenant-slug] [--username] ...` | Seed initial tenant + `sys_admin` user and print an oral 8-char OTP |
 | **Auth** | `activate <username> <otp> <newPassword>` | Activate account with oral OTP (min 8-char password) and save JWT |
 | | `login <username> <password>` | Authenticate and store token in `~/.config/checklist-admin/token.json` |
@@ -36,7 +36,7 @@ The Sys Admin operates through the **`checklist-admin` CLI** (on the server via 
 | | `list-customers [--status]` | Inspect customers, names, retention status, and `defaultJobTypeId` |
 | | `list-job-types [--lang <en\|sv\|es>]` | List job types translated into the requested language |
 | **Sync & Import** | `sync-hems [--dry-run] [--active-window-days]` | Read-only pull from `HEMS_Econ` SQL Server |
-| | `import-template <file> [--dry-run] [--out <json>]` | Import Canonical JSON or convert `.pdf`/`.xlsx`/`.csv`/`.txt` via LLM |
+| | `import-template <file> [--job-type-codes] [--create-new] [--dry-run] [--out <json>]` | Import Canonical JSON or convert `.pdf`/`.docx`/`.odp`/`.odt`/`.xlsx`/`.csv`/`.txt` via LLM |
 | **Retention** | `run-retention [--dry-run]` | Run 23m warning → 24m auto-inactivation → +2y purge |
 
 ## Remote CLI Usage from Workstation

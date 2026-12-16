@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { JobDto, JobSseEvent, SupportedLocale } from '@checklist/shared';
 import { api } from '../api/endpoints.js';
+import { ChecklistSectionList } from '../components/ChecklistSectionList.js';
 import { NotesPanel } from '../components/NotesPanel.js';
 import { PhotoGallery } from '../components/PhotoGallery.js';
 import { JobStatusBadge } from '../components/StatusBadge.js';
@@ -138,32 +139,12 @@ export function EmployeeJobDetail({ job, onJobUpdated }: EmployeeJobDetailProps)
 
       {error && <div className="cl-error">{error}</div>}
 
-      <div className="cl-stack">
-        {(job.items ?? []).map((item) => (
-          <label key={item.id} className="cl-check-row">
-            <input
-              type="checkbox"
-              checked={item.isCompleted}
-              onChange={(e) => void handleToggleItem(item.id, e.target.checked)}
-            />
-            <div className="cl-stack" style={{ gap: 'var(--cl-space-1)', flex: 1 }}>
-              <span
-                style={{
-                  textDecoration: item.isCompleted ? 'line-through' : 'none',
-                  color: item.isCompleted
-                    ? 'var(--cl-color-text-muted)'
-                    : 'var(--cl-color-text-primary)',
-                }}
-              >
-                {item.translatedText ?? item.sourceText}
-              </span>
-              {item.translated === false && item.sourceLanguage !== locale && (
-                <span className="cl-muted">{t('customer.untranslatedIndicator')}</span>
-              )}
-            </div>
-          </label>
-        ))}
-      </div>
+      <ChecklistSectionList
+        items={job.items ?? []}
+        locale={locale}
+        editable
+        onToggle={(itemId, nextCompleted) => void handleToggleItem(itemId, nextCompleted)}
+      />
 
       <NotesPanel notes={job.notes ?? []} canAdd onAddNote={handleAddNote} />
       <PhotoGallery photos={job.photos ?? []} canUpload onUpload={handleUploadPhoto} />

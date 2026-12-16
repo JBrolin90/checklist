@@ -30,6 +30,16 @@ async function assertJobTypeExistsIfSet(
   if (!found) throw notFound('Job type not found');
 }
 
+async function assertTemplateExistsIfSet(
+  ctx: ApiContext,
+  tenantId: string,
+  templateId: string | null | undefined,
+): Promise<void> {
+  if (!templateId) return;
+  const found = await ctx.repos.template.findTemplateById(tenantId, templateId);
+  if (!found) throw notFound('Template not found');
+}
+
 export async function registerMasterDataRoutes(
   app: FastifyInstance,
   ctx: ApiContext,
@@ -52,12 +62,25 @@ export async function registerMasterDataRoutes(
       const actor = getAuthUser(request);
       const body = parseOrThrow(createCustomerRequestSchema, request.body);
       await assertJobTypeExistsIfSet(ctx, actor.tenantId, body.defaultJobTypeId);
+      await assertTemplateExistsIfSet(ctx, actor.tenantId, body.baseTemplateId);
+
+      let resolvedBaseTemplateId = body.baseTemplateId ?? null;
+      if (body.baseTemplateId === undefined && body.defaultJobTypeId) {
+        const defaultTpl =
+          (await ctx.repos.template.findDefaultTemplateByJobType(
+            actor.tenantId,
+            body.defaultJobTypeId,
+          )) ??
+          (await ctx.repos.template.findTemplateByJobType(actor.tenantId, body.defaultJobTypeId));
+        resolvedBaseTemplateId = defaultTpl?.id ?? null;
+      }
 
       const customer = await ctx.repos.master.createCustomer(actor.tenantId, {
         name: body.name,
         givenName: body.givenName ?? null,
         familyName: body.familyName ?? null,
         defaultJobTypeId: body.defaultJobTypeId ?? null,
+        baseTemplateId: resolvedBaseTemplateId,
         defaultRequiresSignoff: body.defaultRequiresSignoff,
       });
 
@@ -106,6 +129,7 @@ export async function registerMasterDataRoutes(
       assertUuid(customerId, 'customerId');
       const body = parseOrThrow(updateCustomerRequestSchema, request.body);
       await assertJobTypeExistsIfSet(ctx, actor.tenantId, body.defaultJobTypeId);
+      await assertTemplateExistsIfSet(ctx, actor.tenantId, body.baseTemplateId);
 
       const updated = await ctx.repos.master.updateCustomer(actor.tenantId, customerId, body);
       if (!updated) throw notFound('Customer not found');
@@ -156,12 +180,14 @@ export async function registerMasterDataRoutes(
       const customer = await ctx.repos.master.findCustomerById(actor.tenantId, body.customerId);
       if (!customer) throw notFound('Customer not found');
       await assertJobTypeExistsIfSet(ctx, actor.tenantId, body.defaultJobTypeId);
+      await assertTemplateExistsIfSet(ctx, actor.tenantId, body.baseTemplateId);
 
       const site = await ctx.repos.master.createSite(actor.tenantId, {
         customerId: body.customerId,
         name: body.name,
         address: body.address ?? '',
         defaultJobTypeId: body.defaultJobTypeId ?? null,
+        baseTemplateId: body.baseTemplateId ?? null,
         requiresSignoffOverride: body.requiresSignoffOverride ?? null,
       });
       return reply.status(201).send({ site });
@@ -177,11 +203,13 @@ export async function registerMasterDataRoutes(
       assertUuid(siteId, 'siteId');
       const body = parseOrThrow(updateSiteRequestSchema, request.body);
       await assertJobTypeExistsIfSet(ctx, actor.tenantId, body.defaultJobTypeId);
+      await assertTemplateExistsIfSet(ctx, actor.tenantId, body.baseTemplateId);
 
       const updated = await ctx.repos.master.updateSite(actor.tenantId, siteId, {
         ...(body.name !== undefined ? { name: body.name } : {}),
         ...(body.address !== undefined ? { address: body.address ?? '' } : {}),
         ...(body.defaultJobTypeId !== undefined ? { defaultJobTypeId: body.defaultJobTypeId } : {}),
+        ...(body.baseTemplateId !== undefined ? { baseTemplateId: body.baseTemplateId } : {}),
         ...(body.requiresSignoffOverride !== undefined
           ? { requiresSignoffOverride: body.requiresSignoffOverride }
           : {}),

@@ -95,7 +95,7 @@ checklist/
 │   ├── storage/             # Extractable Blob/Photo StorageProvider (LocalDisk V1 -> S3/R2 V2)
 │   ├── time-tracking/       # Extractable TimeTrackingProvider interface & V1 Start/Stop adapter
 │   ├── hems-sync/           # Extractable read-only HEMS_Econ SQL Server sync module
-│   ├── template-import/     # Extractable Canonical JSON & PDF/Excel -> LLM template importer
+│   ├── template-import/     # Extractable Canonical JSON & PDF/DOCX/ODF/Excel -> LLM template importer
 │   └── ui-design/           # Isolated Design System (tokens, themes, platform-neutral UI specs/primitives)
 ├── docs/
 │   ├── PRD.md
@@ -175,8 +175,8 @@ export interface TranslationProvider {
   ): Promise<TranslationBatchResult>;
 }
 ```
-- **V1 Adapter (`OpenAiCompatibleTranslationProvider`):** Configured via `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_TIMEOUT_MS`.
-- **Qwen4 / `llama.cpp` Safeguards (harvested from Incarnation 1):** Sends `chat_template_kwargs: { enable_thinking: false }`, strips any residual `<think>...</think>` tags, enforces strict JSON output schema for batched checklist items, and degrades gracefully on timeout/error.
+- **V1 Adapter (`OpenAiCompatibleTranslationProvider` + `requestChatCompletionWithFallback`):** Configured via primary `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_TIMEOUT_MS` and optional fallback `LLM_FALLBACK_BASE_URL`, `LLM_FALLBACK_API_KEY`, `LLM_FALLBACK_MODEL`, `LLM_FALLBACK_TIMEOUT_MS` (shared by `apps/api`, `@checklist/template-import`, `apps/cli`, and `scripts/translate-ui.ts`).
+- **Qwen4 / `llama.cpp` & OpenRouter Safeguards:** Local endpoints send `chat_template_kwargs: { enable_thinking: false }`, while OpenRouter endpoints (`openrouter.ai`) send `reasoning: { enabled: false }` plus `HTTP-Referer`/`X-Title` headers. On primary timeout, HTTP error, or unparseable JSON, all LLM clients automatically fail over to the configured fallback endpoint (e.g., OpenRouter `qwen/qwen4-35b-a3b`), and translation degrades gracefully if both fail.
 
 ### 4.2 `packages/storage` — Photo Storage Provider
 ```ts
@@ -239,7 +239,11 @@ erDiagram
     users ||--o{ user_sessions : authenticates
     customers ||--o{ users : customer_portal_users
 
-    job_types ||--o{ checklist_templates : templates
+    job_types ||--o{ template_job_types : links
+    checklist_templates ||--o{ template_job_types : associates
+    checklist_templates ||--o{ customers : base_template
+    checklist_templates ||--o{ sites : site_base_template
+    checklist_templates ||--o{ jobs : uses_template
     checklist_templates ||--o{ template_items : contains
     sites ||--o{ site_item_overrides : customizes
     checklist_templates ||--o{ site_item_overrides : overrides
@@ -262,13 +266,16 @@ erDiagram
 ### 5.2 Key Table Design Highlights
 - **Core Master Data (`tenants`, `users`, `customers`, `sites`, `job_types`):**
   - `users`: keyed by `(tenant_id, username)`, `given_name`, `family_name`, `display_name` (plus optional `email`/`phone`), `roles TEXT[]` (`employee | customer | ops_lead | sys_admin`, GIN-indexed via migration `0003_user_roles.sql`) plus primary `role` derived by `resolvePrimaryRole` (`sys_admin > ops_lead > employee > customer`), `preferred_language` (nullable → defaults to device locale), `password_hash` (scrypt), `external_source`, `external_id`.
-  - `customers`: `given_name`, `family_name`, `name`, `default_job_type_id` (nullable FK to `job_types`, overridable per site or per job), `status` (`active | inactivity_warned | inactive | purged`), `default_requires_signoff`, `last_session_at`, `inactivity_warned_at`, `inactivated_at`, `purge_after_at` (`inactivated_at + 2 years`), `external_source`, `external_id`.
-  - `sites`: `customer_id`, `name`, `address`, `default_job_type_id` (nullable override), `requires_signoff_override` (nullable), `is_active`.
+  - `customers`: `given_name`, `family_name`, `name`, `default_job_type_id` (nullable FK to `job_types`, overridable per site or per job), `base_template_id` (nullable FK to `checklist_templates`, auto-populated from default job type's default template when created; overridable per site/job), `status` (`active | inactivity_warned | inactive | purged`), `default_requires_signoff`, `last_session_at`, `inactivity_warned_at`, `inactivated_at`, `purge_after_at` (`inactivated_at + 2 years`), `external_source`, `external_id`.
+  - `sites`: `customer_id`, `name`, `address`, `default_job_type_id` (nullable override), `base_template_id` (nullable override), `requires_signoff_override` (nullable), `is_active`.
   - `job_types`: `code`, `name`, `source_language` (default `'sv'`, translated via `translation_cache` with context `'job_type'`), `description`, `is_active`, `external_source`, `external_id`.
-- **Checklist Domain (`checklist_templates`, `template_items`, `site_item_overrides`, `jobs`, `job_checklist_items`, `job_item_events`):**
-  - `template_items`: `template_id`, `item_key`, `source_language`, `source_text`, `sort_order`, `is_active`.
-  - `site_item_overrides`: `site_id`, `template_id`, `override_type` (`add | subtract`), `target_template_item_id` (for `subtract`), `source_language` + `source_text` (for `add`), `sort_order`, plus nullable V1.1-ready columns `cadence_interval` & `cadence_offset`.
-  - `job_checklist_items`: immutable snapshot created at JIT generation (`source_language`, `source_text`, `is_completed`, `completed_by_user_id`, `completed_at`, `sort_order`, `version`).
+- **Checklist Domain (`checklist_templates`, `template_job_types`, `template_items`, `site_item_overrides`, `jobs`, `job_checklist_items`, `job_item_events`):**
+  - `checklist_templates`: `id`, `tenant_id`, `job_type_id` (nullable primary ref), `name`, `description`, `default_source_language`, `is_active`.
+  - `template_job_types`: many-to-many join (`tenant_id`, `template_id`, `job_type_id`, `is_default`) with partial unique index ensuring at most one `is_default = true` template per `(tenant_id, job_type_id)`.
+  - `template_items`: `template_id`, `item_key`, `section_name` (nullable room/area heading), `source_language`, `source_text`, `sort_order`, `is_active`.
+  - `site_item_overrides`: `site_id`, `template_id`, `override_type` (`add | subtract`), `target_template_item_id` (for `subtract`), `section_name`, `source_language` + `source_text` (for `add`), `sort_order`, plus nullable V1.1-ready columns `cadence_interval` & `cadence_offset`.
+  - `jobs`: includes `template_id` (nullable explicit template override; resolved at snapshot time via `resolveJobTemplateChoice`: explicit job `templateId` → `site.baseTemplateId ?? customer.baseTemplateId` when matching default job type → `jobType` default template).
+  - `job_checklist_items`: immutable snapshot created at JIT generation (`section_name`, `source_language`, `source_text`, `is_completed`, `completed_by_user_id`, `completed_at`, `sort_order`, `version`). Section headings translate via `translation_cache` with context `'checklist_section'`.
   - `job_item_events`: append-only audit trail (`job_checklist_item_id`, `actor_user_id`, `action` `completed | uncompleted`, `occurred_at`).
   - `job_notes`: append-only (`job_id`, `job_checklist_item_id`, `author_user_id`, `source_language`, `original_text`, `created_at`).
   - `job_photos`: append-only, immutable by employees (`job_id`, `job_checklist_item_id`, `uploaded_by_user_id`, `storage_key`, `mime_type`, `size_bytes`, `sha256`, `created_at`).
@@ -393,11 +400,11 @@ sequenceDiagram
 ### 7.2 UI Design System & Cross-Platform Strategy
 - **`packages/ui-design`:** Owned by the **UI Designer** role. Defines color palette, semantic status colors (pending/done/warning/error), spacing scale, typography tokens, layout blueprints, and accessibility contrast rules—versioned and testable in isolation. Zero hardcoded `#hex` literals in client apps.
 - **Mobile (`apps/mobile` — React Native / Expo SDK 58):**
-  - Single multi-role app (`resolveAvailableScreens(user.roles)`) displaying tappable role pills in `NativeHeader`, a workspace switcher bar when a user holds multiple workspaces (`ops_lead`, `employee`, `customer`), live self-role refresh via `api.me()` on updates, and `RoleSelector` / `InviteUserCard` / `UsersRolesListCard` in Ops Lead view.
+  - Single multi-role app (`resolveAvailableScreens(user.roles)`) displaying tappable role pills in `NativeHeader`, a workspace switcher bar when a user holds multiple workspaces (`ops_lead`, `employee`, `customer`), live self-role refresh via `api.me()` on updates, section-grouped checklists (`GroupedChecklistItems`), `CustomerChecklistCard` for selecting/customizing customer & site base checklists, and `RoleSelector` / `InviteUserCard` / `UsersRolesListCard` in Ops Lead view.
   - Uses native navigation headers/tabs (`react-native-screens` + `react-native-safe-area-context`) for authentic iOS and Android platform look & feel.
   - Local sandbox photo manager (`expo-camera` + `expo-image-manipulator` JPEG compression + `expo-file-system` private dir + startup/daily cleanup deleting **only server-confirmed synced** files older than 48h).
 - **Web (`apps/web` — React + Vite SPA):**
-  - Role-aware layouts for Employee, Customer, Operation Lead, and Sys Admin with clickable top-left header role tabs (`role="tablist"` / `cl-role-chip`) when holding multiple roles, automatic `refreshUser()` (`GET /api/v1/auth/me`) after self-role updates, and `RoleSelector` chip widgets on both Sys Admin (`SysAdminUsersCard`) and Ops Lead (`UsersInvitePanel`) user forms.
+  - Role-aware layouts for Employee, Customer, Operation Lead, and Sys Admin with clickable top-left header role tabs (`role="tablist"` / `cl-role-chip`) when holding multiple roles, automatic `refreshUser()` (`GET /api/v1/auth/me`) after self-role updates, `RoleSelector` chip widgets on both Sys Admin (`SysAdminUsersCard`) and Ops Lead (`UsersInvitePanel`) user forms, plus Operation Lead LLM document import (`TemplateImportCard`), multi-job-type association editor (`TemplateListEditorCard`), customer/site base-checklist customizer (`SiteChecklistCustomizer`), and section-grouped checklists (`ChecklistSectionList`).
   - Visible **"Last refreshed"** timestamp + 15–30s auto-refresh + manual refresh button on tracking views.
 
 ---

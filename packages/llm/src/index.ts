@@ -1,6 +1,7 @@
 export type {
   FetchLike,
   LlmClientConfig,
+  LlmEndpointConfig,
   TranslationBatchResult,
   TranslationContext,
   TranslationItemInput,
@@ -12,3 +13,11 @@ export {
   OpenAiCompatibleTranslationProvider,
   stripThinkingAndFences,
 } from './openai-provider.js';
+export {
+  isOpenRouterBaseUrl,
+  requestChatCompletionWithFallback,
+  requestSingleChatCompletion,
+  type LlmChatMessage,
+  type LlmChatRequest,
+  type LlmChatResponse,
+} from './chat-client.js';

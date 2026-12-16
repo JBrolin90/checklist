@@ -13,6 +13,7 @@ import type {
   UpdateUserRolesRequest,
   UserDto,
 } from '@checklist/shared';
+import { createOpsApi } from './ops-api';
 import type { ApiNotification, AuthSessionUser, AuthTokensPayload, InviteUserResult } from './types';
 
 export interface ApiClientConfig {
@@ -44,12 +45,14 @@ export class MobileApiClient {
   private readonly fetchImpl: typeof fetch;
   private readonly onTokensUpdated?: ApiClientConfig['onTokensUpdated'];
   private readonly onAuthExpired?: ApiClientConfig['onAuthExpired'];
+  readonly ops: ReturnType<typeof createOpsApi>;
 
   constructor(config: ApiClientConfig = {}) {
     this.baseUrl = (config.baseUrl ?? DEFAULT_API_BASE_URL).replace(/\/+$/, '');
     this.fetchImpl = config.fetchImpl ?? fetch;
     this.onTokensUpdated = config.onTokensUpdated;
     this.onAuthExpired = config.onAuthExpired;
+    this.ops = createOpsApi((path, init) => this.request(path, init));
   }
 
   getBaseUrl(): string { return this.baseUrl; }

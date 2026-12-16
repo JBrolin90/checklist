@@ -95,16 +95,16 @@ stateDiagram-v2
 ### FR-2: Master Data (`Customer -> Site`) & `HEMS_Econ` Sync
 - **FR-2.1:** A **Customer** can have **1..N Sites** (`Customer -> Site`), each with its own address and checklist customizations.
 - **FR-2.2:** Both **Customers** and **Employees** store and display explicit **`given_name`** and **`family_name`** (alongside display/company name fallback for business customers).
-- **FR-2.3:** Each **Customer** has an optional **`default_job_type_id`** (optionally overridable per Site and always changeable on a per-assignment/job basis when dispatching).
+- **FR-2.3:** Each **Customer** has an optional **`default_job_type_id`** and **`base_template_id`** (auto-populated from the default job type's default template when created, and overridable per Customer, per Site, or on a per-job basis when dispatching).
 - **FR-2.4:** Support read-only, idempotent master-data synchronization from SQL Server `HEMS_Econ` (`dbo.Jobs` → job types tagged with `source_language = 'sv'`, `dbo.Customers` → customers with given/family names + default site, `dbo.Employees` → employee records with given/family names) keyed by `(external_source, external_id)`.
 - **FR-2.5:** Sync MUST strictly exclude sensitive PII, payroll, bank, and pricing fields (`PersonalNumber`, `SalaryPerHour`, `Bank`, `Account`, `PriceLow`, `PriceHigh`, etc.) and MUST NOT import schedules (schedules remain owned by PostgreSQL).
 - **FR-2.6:** Sync never hard-deletes PostgreSQL records and logs every run (including `--dry-run` mode) to an audit table.
 
-### FR-3: Checklist Templates, Site-Level Overrides & Template Import
-- **FR-3.1:** Operation Leads manage standardized **Checklist Templates**, one per **Job Type**.
-- **FR-3.2:** Each template item, each custom site-override item, and each **Job Type** is authored in **one language** and explicitly tagged with its `source_language` (typically `sv`, occasionally `es`, rarely `en`).
-- **FR-3.3:** Each **Site** may customize a job-type template by **adding** site-specific items and **removing (subtracting)** base template items.
-- **FR-3.4:** **Template Import (Canonical JSON + On-the-Fly PDF/Excel LLM Conversion):** Support importing existing templates via a versioned, Zod-validated **Canonical JSON** format (`version: 1`, `jobTypeCode`/`jobTypeId`, `templateName`, `defaultSourceLanguage`, `items[]`), AND support importing directly from **PDF, Excel (`.xlsx`/`.xls`/`.csv`), or plain text** by extracting raw text and converting it on the fly into the Canonical JSON format via the configured LLM (with `--dry-run` preview/export before applying).
+### FR-3: Checklist Templates, Multi-Job-Type Links, Base Checklists & LLM Import
+- **FR-3.1:** Operation Leads manage standardized **Checklist Templates** (`checklist_templates`), each associable with **0..N Job Types** (`template_job_types`), with at most one template marked `is_default = true` per job type.
+- **FR-3.2:** Each template item, each custom site-override item, and each **Job Type** is authored in **one language** and explicitly tagged with its `source_language` (typically `sv`, occasionally `es`, rarely `en`). Items and site-add overrides may also carry an optional **`section_name`** (room/area heading) preserved through JIT snapshots and translated via `checklist_section`.
+- **FR-3.3:** A **Customer** receives a default **`base_template_id`** from their `default_job_type_id`'s default template, can switch **`base_template_id`** to any template (at customer or site level), and each **Site** customizes that base template by **adding**, **editing**, or **removing (subtracting)** items with live resolved checklist preview (`GET /api/v1/sites/:siteId/resolved-checklist`).
+- **FR-3.4:** **Template Import (Canonical JSON + Operation Lead Document LLM Import):** Support importing templates via **Canonical JSON** (`version: 1`) AND uploading **PDF, Word (`.docx`), OpenDocument (`.odp`/`.odt`), Excel (`.xlsx`/`.xls`/`.csv`/`.ods`), or plain text** in the **Operation Lead Web UI** (`POST /api/v1/templates/parse-document` → editable review/preview → `POST /api/v1/templates/import`) or via CLI (`import-template` with `--dry-run`, `--job-type-codes`, `--create-new`).
 - **FR-3.5:** Data model leaves clean optional fields for V1.1 rolling cadence rules (`cadence_interval`, `cadence_offset`) without complicating V1 UI.
 
 ### FR-4: Just-In-Time (JIT) Session Generation & Shift Pre-Fetch
@@ -131,9 +131,9 @@ stateDiagram-v2
 ### FR-8: Localization & Dynamic LLM Translation
 - **FR-8.1:** **Static App UI:** Authored in **English (`en`)**; V1 ships with **English (`en`), Swedish (`sv`), and Spanish (`es`)** (LTR only in V1). UI translation files can be generated/updated via the same configurable LLM pipeline.
 - **FR-8.2:** **User Language Selection:** Each user selects their preferred display language, defaulting to their device/browser display language.
-- **FR-8.3:** **Dynamic Checklist & Job-Type Translation:** Because checklist items AND **Job Types** carry `source_language` tags, a single checklist may contain mixed source languages and both job-type names and checklist items are translated via the LLM + PostgreSQL cache into each viewer's language.
+- **FR-8.3:** **Dynamic Checklist, Section & Job-Type Translation:** Because checklist items, optional **`section_name`** headings, and **Job Types** carry `source_language` tags, a single checklist may contain mixed source languages and job-type names, section headings (`checklist_section`), and checklist items are translated via the LLM + PostgreSQL cache into each viewer's language.
 - **FR-8.4:** **Note Translation:** Free-text employee notes are LLM-translated on demand (and cached) into the viewer's language, with a **"Show original"** toggle.
-- **FR-8.5:** **Configurable LLM & Cache:** Uses a configurable OpenAI-compatible HTTP endpoint (starting with on-prem `llama.cpp` serving `Qwen4-A35B`, swappable to any cloud API via config) backed by a PostgreSQL translation cache keyed by `(source_language, target_language, content_hash, context_type)`.
+- **FR-8.5:** **Configurable Primary + Fallback LLM & Cache:** Uses a configurable primary OpenAI-compatible HTTP endpoint (starting with on-prem `llama.cpp` serving `Qwen4-A35B`) with an optional automatic fallback OpenAI-compatible endpoint (e.g., OpenRouter `qwen/qwen4-35b-a3b` when the local server is busy or unreachable) across all translation, template-import, CLI, and UI-localization clients, backed by a PostgreSQL translation cache keyed by `(source_language, target_language, content_hash, context_type)`.
 - **FR-8.6:** **Graceful Degradation:** If no cached translation exists and the LLM endpoint is unavailable or times out, the system displays the original untranslated text with a subtle indicator and never blocks fieldwork. Manual translation overrides are deferred past V1.0.
 
 ### FR-9: Customer Lifecycle & Data Retention
@@ -143,7 +143,7 @@ stateDiagram-v2
 
 ### FR-10: Sys Admin CLI, Configuration & Web Administration
 - **FR-10.1:** Sys Admin has both a **CLI** (`checklist-admin`) and a **Web** admin interface, documented in `/docs/sysadmin-guide.md`.
-- **FR-10.2:** CLI uses operator-friendly **employee** terminology (`list-employees`, `invite-employee`, `deactivate-employee`) alongside full multi-role user administration (`list-users`, `invite-user` accepting comma-separated roles, `set-user-roles <userId> <roles>`, `deactivate-user`), plus `health`, `activate`, `login`, `list-customers` (showing given & family name + default job type), `list-job-types` (translated), `sync-hems [--dry-run]`, `run-retention [--dry-run]`, and `import-template` (canonical JSON or PDF/Excel on-the-fly via LLM).
+- **FR-10.2:** CLI uses operator-friendly **employee** terminology (`list-employees`, `invite-employee`, `deactivate-employee`) alongside full multi-role user administration (`list-users`, `invite-user` accepting comma-separated roles, `set-user-roles <userId> <roles>`, `deactivate-user`), plus `health`, `activate`, `login`, `list-customers` (showing given & family name + default job type), `list-job-types` (translated), `sync-hems [--dry-run]`, `run-retention [--dry-run]`, and `import-template` (canonical JSON or `.pdf`/`.docx`/`.odp`/`.odt`/`.xlsx`/`.csv`/`.txt` via LLM, supporting `--job-type-codes` and `--create-new`).
 - **FR-10.3:** CLI provides dedicated configuration & connectivity-test commands for the **main PostgreSQL database** (`config db`) and the **LLM target** (`config llm`), plus local DB lifecycle commands (`migrate`, `bootstrap-admin`).
 
 ---

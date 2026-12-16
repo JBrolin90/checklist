@@ -7,10 +7,15 @@ import type {
   JobNoteDto,
   JobPhotoDto,
   JobTypeDto,
+  ResolvedChecklistItemDto,
   SiteDto,
   SiteItemOverrideDto,
+  SiteResolvedChecklistResponseDto,
   SupportedLocale,
+  TemplateImportItemDto,
+  TemplateImportPayloadDto,
   TemplateItemDto,
+  TemplateJobTypeLinkDto,
   TimeEntryDto,
   UserDto,
 } from '@checklist/shared';
@@ -97,7 +102,22 @@ export interface ToggleItemResponse {
 
 export interface TemplateDetailResponse {
   template: ChecklistTemplateDto;
+  jobTypes?: TemplateJobTypeLinkDto[];
   items: TemplateItemDto[];
+}
+
+export interface ParseTemplateDocumentResponse {
+  extractedFormat: string;
+  draft: TemplateImportPayloadDto & { jobTypeCodes?: string[] };
+  suggestedJobTypeIds: string[];
+}
+
+export interface ImportTemplateResponse {
+  dryRun: boolean;
+  action: 'create' | 'update';
+  template?: ChecklistTemplateDto;
+  jobTypes?: TemplateJobTypeLinkDto[];
+  items: TemplateItemDto[] | TemplateImportItemDto[];
 }
 
 export interface StoredTokens {
@@ -114,10 +134,15 @@ export type {
   JobNoteDto,
   JobPhotoDto,
   JobTypeDto,
+  ResolvedChecklistItemDto,
   SiteDto,
   SiteItemOverrideDto,
+  SiteResolvedChecklistResponseDto,
   SupportedLocale,
+  TemplateImportItemDto,
+  TemplateImportPayloadDto,
   TemplateItemDto,
+  TemplateJobTypeLinkDto,
   TimeEntryDto,
   UserDto,
 };

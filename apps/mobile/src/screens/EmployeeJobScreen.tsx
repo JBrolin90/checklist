@@ -16,7 +16,7 @@ import {
   type SupportedLocale,
 } from '@checklist/shared';
 import { colors, radii, spacing, typography } from '@checklist/ui-design';
-import { ChecklistItemRow } from '../components/ChecklistItemRow';
+import { GroupedChecklistItems } from '../components/GroupedChecklistItems';
 import { NotesSection } from '../components/NotesSection';
 import { PhotoCaptureModal } from '../components/PhotoCaptureModal';
 import { JobStatusBadge } from '../components/StatusBadge';
@@ -193,22 +193,17 @@ export function EmployeeJobScreen({
         </Text>
       </View>
 
-      <View style={styles.list}>
-        {(job.items ?? []).map((item) => (
-          <ChecklistItemRow
-            key={item.id}
-            item={item}
-            locale={locale}
-            editable
-            onToggle={(target) => void handleToggleItem(target)}
-            onAddNote={(target) => setNoteTarget(target)}
-            onAddPhoto={(target) => {
-              setPhotoTarget(target);
-              setCameraOpen(true);
-            }}
-          />
-        ))}
-      </View>
+      <GroupedChecklistItems
+        items={job.items ?? []}
+        locale={locale}
+        editable
+        onToggle={(target) => void handleToggleItem(target)}
+        onAddNote={(target) => setNoteTarget(target)}
+        onAddPhoto={(target) => {
+          setPhotoTarget(target);
+          setCameraOpen(true);
+        }}
+      />
 
       <NotesSection
         notes={job.notes ?? []}

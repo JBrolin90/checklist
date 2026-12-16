@@ -29,6 +29,7 @@ export type ItemEventAction = (typeof ITEM_EVENT_ACTIONS)[number];
 
 export const TRANSLATION_CONTEXTS = [
   'checklist_item',
+  'checklist_section',
   'employee_note',
   'ui_string',
   'job_type',
@@ -86,6 +87,7 @@ export interface CustomerDto {
   givenName: string | null;
   familyName: string | null;
   defaultJobTypeId: string | null;
+  baseTemplateId: string | null;
   status: CustomerStatus;
   defaultRequiresSignoff: boolean;
   lastSessionAt: string | null;
@@ -104,6 +106,7 @@ export interface SiteDto {
   name: string;
   address: string | null;
   defaultJobTypeId: string | null;
+  baseTemplateId: string | null;
   requiresSignoffOverride: boolean | null;
   isActive: boolean;
   createdAt: string;
@@ -123,56 +126,7 @@ export interface JobTypeDto {
   externalId: string | null;
 }
 
-export interface TemplateImportItemDto {
-  itemKey: string;
-  sourceLanguage: SupportedLocale;
-  sourceText: string;
-  sortOrder: number;
-}
-
-export interface TemplateImportPayloadDto {
-  version: 1;
-  jobTypeCode?: string;
-  jobTypeId?: string;
-  templateName: string;
-  defaultSourceLanguage: SupportedLocale;
-  items: TemplateImportItemDto[];
-}
-
-export interface TemplateItemDto {
-  id: string;
-  templateId: string;
-  itemKey: string;
-  sourceLanguage: SupportedLocale;
-  sourceText: string;
-  sortOrder: number;
-  isActive: boolean;
-}
-
-export interface ChecklistTemplateDto {
-  id: string;
-  tenantId: string;
-  jobTypeId: string;
-  name: string;
-  version: number;
-  isActive: boolean;
-  items?: TemplateItemDto[];
-}
-
-export interface SiteItemOverrideDto {
-  id: string;
-  tenantId: string;
-  siteId: string;
-  templateId: string;
-  overrideType: OverrideType;
-  targetTemplateItemId: string | null;
-  sourceLanguage: SupportedLocale | null;
-  sourceText: string | null;
-  sortOrder: number | null;
-  cadenceInterval: number | null;
-  cadenceOffset: number | null;
-  isActive: boolean;
-}
+export * from './types-templates.js';
 
 export interface JobAssignmentDto {
   jobId: string;
@@ -185,10 +139,13 @@ export interface JobChecklistItemDto {
   id: string;
   jobId: string;
   itemKey: string;
+  sectionName: string | null;
   sourceLanguage: SupportedLocale;
   sourceText: string;
   translatedText?: string;
   translated?: boolean;
+  translatedSectionName?: string | null;
+  sectionTranslated?: boolean;
   isCompleted: boolean;
   completedByUserId: string | null;
   completedAt: string | null;
@@ -238,6 +195,7 @@ export interface JobDto {
   siteId: string;
   customerId: string;
   jobTypeId: string;
+  templateId: string | null;
   scheduledDate: string;
   status: JobStatus;
   requiresSignoff: boolean;

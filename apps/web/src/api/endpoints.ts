@@ -11,9 +11,14 @@ import type {
   InviteUserRequest,
   InviteUserResponse,
   LoginRequest,
+  SetTemplateJobTypesRequest,
   SupportedLocale,
+  TemplateImportRequest,
   TemplateItemInput,
   UpdateCustomerRequest,
+  UpdateSiteOverrideRequest,
+  UpdateSiteRequest,
+  UpdateTemplateRequest,
   UpdateUserRolesRequest,
 } from '@checklist/shared';
 import { apiClient } from './client.js';
@@ -23,6 +28,7 @@ import type {
   ChecklistTemplateDto,
   CustomerDto,
   HealthResponse,
+  ImportTemplateResponse,
   JobDetailResponse,
   JobDto,
   JobListResponse,
@@ -31,12 +37,15 @@ import type {
   JobTypeDto,
   MyJobsTodayResponse,
   NotificationDto,
+  ParseTemplateDocumentResponse,
   RetentionRunSummary,
   SiteDto,
   SiteItemOverrideDto,
+  SiteResolvedChecklistResponseDto,
   SyncRunDto,
   TemplateDetailResponse,
   TemplateItemDto,
+  TemplateJobTypeLinkDto,
   TimeEntryDto,
   ToggleItemResponse,
   UserDto,
@@ -86,6 +95,13 @@ export const api = {
   listSites: () => apiClient.request<{ sites: SiteDto[] }>('/api/v1/sites'),
   createSite: (body: CreateSiteRequest) =>
     apiClient.request<{ site: SiteDto }>('/api/v1/sites', { method: 'POST', body }),
+  updateSite: (siteId: string, body: UpdateSiteRequest) =>
+    apiClient.request<{ site: SiteDto }>(`/api/v1/sites/${siteId}`, { method: 'PATCH', body }),
+  getSiteResolvedChecklist: (siteId: string, templateId?: string) =>
+    apiClient.request<SiteResolvedChecklistResponseDto>(
+      `/api/v1/sites/${siteId}/resolved-checklist`,
+      { query: { templateId } },
+    ),
   listJobTypes: () => apiClient.request<{ jobTypes: JobTypeDto[] }>('/api/v1/job-types'),
   createJobType: (body: CreateJobTypeRequest) =>
     apiClient.request<{ jobType: JobTypeDto }>('/api/v1/job-types', { method: 'POST', body }),
@@ -107,6 +123,26 @@ export const api = {
     apiClient.request<TemplateDetailResponse>(`/api/v1/templates/${templateId}`),
   createTemplate: (body: CreateTemplateRequest) =>
     apiClient.request<TemplateDetailResponse>('/api/v1/templates', { method: 'POST', body }),
+  updateTemplate: (templateId: string, body: UpdateTemplateRequest) =>
+    apiClient.request<TemplateDetailResponse>(`/api/v1/templates/${templateId}`, {
+      method: 'PATCH',
+      body,
+    }),
+  setTemplateJobTypes: (templateId: string, body: SetTemplateJobTypesRequest) =>
+    apiClient.request<{ template: ChecklistTemplateDto; jobTypes: TemplateJobTypeLinkDto[] }>(
+      `/api/v1/templates/${templateId}/job-types`,
+      { method: 'PUT', body },
+    ),
+  parseTemplateDocument: (
+    file: File,
+    opts?: { templateName?: string; defaultSourceLanguage?: SupportedLocale },
+  ) =>
+    apiClient.uploadDocument<ParseTemplateDocumentResponse>('/api/v1/templates/parse-document', file, {
+      templateName: opts?.templateName,
+      defaultSourceLanguage: opts?.defaultSourceLanguage,
+    }),
+  importTemplate: (body: TemplateImportRequest) =>
+    apiClient.request<ImportTemplateResponse>('/api/v1/templates/import', { method: 'POST', body }),
   addTemplateItem: (templateId: string, body: TemplateItemInput) =>
     apiClient.request<{ item: TemplateItemDto }>(`/api/v1/templates/${templateId}/items`, {
       method: 'POST',
@@ -119,6 +155,11 @@ export const api = {
   createSiteOverride: (body: CreateSiteOverrideRequest) =>
     apiClient.request<{ override: SiteItemOverrideDto }>('/api/v1/site-overrides', {
       method: 'POST',
+      body,
+    }),
+  updateSiteOverride: (overrideId: string, body: UpdateSiteOverrideRequest) =>
+    apiClient.request<{ override: SiteItemOverrideDto }>(`/api/v1/site-overrides/${overrideId}`, {
+      method: 'PATCH',
       body,
     }),
   deleteSiteOverride: (overrideId: string) =>

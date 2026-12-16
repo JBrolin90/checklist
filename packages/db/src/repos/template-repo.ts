@@ -1,82 +1,218 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import type { ChecklistDb } from '../client.js';
-import {
-  checklistTemplates,
-  siteItemOverrides,
-  templateItems,
-  type OverrideType,
-} from '../schema/checklist.js';
+import { checklistTemplates, templateJobTypes } from '../schema/checklist.js';
+import { createSiteOverrideRepo } from './site-override-repo.js';
+import { createTemplateItemRepo } from './template-item-repo.js';
 
-export interface CreateTemplateItemInput {
-  templateId: string;
-  itemKey: string;
-  sourceLanguage: string;
-  sourceText: string;
-  sortOrder?: number;
+export type { CreateSiteOverrideInput, UpdateSiteOverrideInput } from './site-override-repo.js';
+export type { CreateTemplateItemInput, ReplaceTemplateItemInput } from './template-item-repo.js';
+
+export interface TemplateJobTypeLinkRecord {
+  jobTypeId: string;
+  isDefault: boolean;
 }
 
-export interface ReplaceTemplateItemInput {
-  itemKey: string;
-  sourceLanguage: string;
-  sourceText: string;
-  sortOrder?: number;
+export interface CreateTemplateInput {
+  name: string;
+  description?: string | null;
+  defaultSourceLanguage?: string;
+  jobTypeLinks?: TemplateJobTypeLinkRecord[];
 }
 
-export interface CreateSiteOverrideInput {
-  siteId: string;
-  templateId: string;
-  overrideType: OverrideType;
-  targetTemplateItemId?: string | null;
-  sourceLanguage?: string | null;
-  sourceText?: string | null;
-  sortOrder?: number;
-  cadenceInterval?: number | null;
-  cadenceOffset?: number | null;
+type DbExecutor = Parameters<Parameters<ChecklistDb['transaction']>[0]>[0] | ChecklistDb;
+
+function deduplicateLinks(links: readonly TemplateJobTypeLinkRecord[]): TemplateJobTypeLinkRecord[] {
+  const map = new Map<string, boolean>();
+  for (const link of links) {
+    const prev = map.get(link.jobTypeId) ?? false;
+    map.set(link.jobTypeId, prev || link.isDefault);
+  }
+  return Array.from(map.entries()).map(([jobTypeId, isDefault]) => ({ jobTypeId, isDefault }));
+}
+
+async function applyTemplateJobTypeLinks(
+  tx: DbExecutor,
+  tenantId: string,
+  templateId: string,
+  links: readonly TemplateJobTypeLinkRecord[],
+) {
+  const deduped = deduplicateLinks(links);
+  await tx
+    .delete(templateJobTypes)
+    .where(and(eq(templateJobTypes.tenantId, tenantId), eq(templateJobTypes.templateId, templateId)));
+
+  for (const link of deduped) {
+    if (link.isDefault) {
+      await tx
+        .update(templateJobTypes)
+        .set({ isDefault: false })
+        .where(
+          and(
+            eq(templateJobTypes.tenantId, tenantId),
+            eq(templateJobTypes.jobTypeId, link.jobTypeId),
+            eq(templateJobTypes.isDefault, true),
+          ),
+        );
+    }
+  }
+
+  const inserted =
+    deduped.length === 0
+      ? []
+      : await tx
+          .insert(templateJobTypes)
+          .values(
+            deduped.map((link) => ({
+              tenantId,
+              templateId,
+              jobTypeId: link.jobTypeId,
+              isDefault: link.isDefault,
+            })),
+          )
+          .returning();
+
+  await tx
+    .update(checklistTemplates)
+    .set({ jobTypeId: deduped[0]?.jobTypeId ?? null, updatedAt: new Date() })
+    .where(and(eq(checklistTemplates.tenantId, tenantId), eq(checklistTemplates.id, templateId)));
+
+  return inserted;
 }
 
 export function createTemplateRepo(db: ChecklistDb) {
   return {
-    async upsertTemplate(tenantId: string, input: { jobTypeId: string; name: string }) {
-      const [row] = await db
-        .insert(checklistTemplates)
-        .values({
-          tenantId,
-          jobTypeId: input.jobTypeId,
-          name: input.name,
-        })
-        .onConflictDoUpdate({
-          target: [checklistTemplates.tenantId, checklistTemplates.jobTypeId],
-          set: { name: input.name, isActive: true, updatedAt: new Date() },
-        })
-        .returning();
-      return row!;
+    async createTemplate(tenantId: string, input: CreateTemplateInput) {
+      return db.transaction(async (tx) => {
+        const links = deduplicateLinks(input.jobTypeLinks ?? []);
+        const [row] = await tx
+          .insert(checklistTemplates)
+          .values({
+            tenantId,
+            jobTypeId: links[0]?.jobTypeId ?? null,
+            name: input.name,
+            description: input.description ?? null,
+            defaultSourceLanguage: input.defaultSourceLanguage ?? 'sv',
+          })
+          .returning();
+        if (links.length > 0) {
+          await applyTemplateJobTypeLinks(tx, tenantId, row!.id, links);
+        }
+        return row!;
+      });
     },
 
-    async findTemplateByJobType(tenantId: string, jobTypeId: string) {
+    async updateTemplate(
+      tenantId: string,
+      templateId: string,
+      patch: Partial<{
+        name: string;
+        description: string | null;
+        defaultSourceLanguage: string;
+        isActive: boolean;
+        jobTypeId: string | null;
+      }>,
+    ) {
       const [row] = await db
-        .select()
-        .from(checklistTemplates)
+        .update(checklistTemplates)
+        .set({ ...patch, updatedAt: new Date() })
+        .where(and(eq(checklistTemplates.tenantId, tenantId), eq(checklistTemplates.id, templateId)))
+        .returning();
+      return row ?? null;
+    },
+
+    async setTemplateJobTypes(
+      tenantId: string,
+      templateId: string,
+      links: TemplateJobTypeLinkRecord[],
+    ) {
+      return db.transaction((tx) => applyTemplateJobTypeLinks(tx, tenantId, templateId, links));
+    },
+
+    async listTemplateJobTypes(tenantId: string, templateId?: string) {
+      const cond = templateId
+        ? and(eq(templateJobTypes.tenantId, tenantId), eq(templateJobTypes.templateId, templateId))
+        : eq(templateJobTypes.tenantId, tenantId);
+      return db.select().from(templateJobTypes).where(cond);
+    },
+
+    async findDefaultTemplateByJobType(tenantId: string, jobTypeId: string) {
+      const [row] = await db
+        .select({ template: checklistTemplates })
+        .from(templateJobTypes)
+        .innerJoin(checklistTemplates, eq(checklistTemplates.id, templateJobTypes.templateId))
         .where(
           and(
-            eq(checklistTemplates.tenantId, tenantId),
-            eq(checklistTemplates.jobTypeId, jobTypeId),
+            eq(templateJobTypes.tenantId, tenantId),
+            eq(templateJobTypes.jobTypeId, jobTypeId),
+            eq(templateJobTypes.isDefault, true),
+            eq(checklistTemplates.isActive, true),
           ),
         )
         .limit(1);
-      return row ?? null;
+      return row?.template ?? null;
+    },
+
+    async findTemplateByJobType(tenantId: string, jobTypeId: string) {
+      const rows = await db
+        .select({ template: checklistTemplates })
+        .from(templateJobTypes)
+        .innerJoin(checklistTemplates, eq(checklistTemplates.id, templateJobTypes.templateId))
+        .where(
+          and(
+            eq(templateJobTypes.tenantId, tenantId),
+            eq(templateJobTypes.jobTypeId, jobTypeId),
+            eq(checklistTemplates.isActive, true),
+          ),
+        )
+        .orderBy(desc(templateJobTypes.isDefault), asc(checklistTemplates.createdAt))
+        .limit(1);
+      if (rows[0]?.template) return rows[0].template;
+
+      const [legacy] = await db
+        .select()
+        .from(checklistTemplates)
+        .where(
+          and(eq(checklistTemplates.tenantId, tenantId), eq(checklistTemplates.jobTypeId, jobTypeId)),
+        )
+        .limit(1);
+      return legacy ?? null;
     },
 
     async findTemplateByJobTypeId(tenantId: string, jobTypeId: string) {
       return this.findTemplateByJobType(tenantId, jobTypeId);
     },
 
+    async upsertTemplate(
+      tenantId: string,
+      input: { jobTypeId: string; name: string; description?: string | null; defaultSourceLanguage?: string },
+    ) {
+      const existing =
+        (await this.findDefaultTemplateByJobType(tenantId, input.jobTypeId)) ??
+        (await this.findTemplateByJobType(tenantId, input.jobTypeId));
+      if (existing) {
+        const updated = await this.updateTemplate(tenantId, existing.id, {
+          name: input.name,
+          isActive: true,
+          ...(input.description !== undefined ? { description: input.description } : {}),
+          ...(input.defaultSourceLanguage !== undefined
+            ? { defaultSourceLanguage: input.defaultSourceLanguage }
+            : {}),
+        });
+        return updated!;
+      }
+      return this.createTemplate(tenantId, {
+        name: input.name,
+        description: input.description,
+        defaultSourceLanguage: input.defaultSourceLanguage,
+        jobTypeLinks: [{ jobTypeId: input.jobTypeId, isDefault: true }],
+      });
+    },
+
     async findTemplateById(tenantId: string, templateId: string) {
       const [row] = await db
         .select()
         .from(checklistTemplates)
-        .where(
-          and(eq(checklistTemplates.tenantId, tenantId), eq(checklistTemplates.id, templateId)),
-        )
+        .where(and(eq(checklistTemplates.tenantId, tenantId), eq(checklistTemplates.id, templateId)))
         .limit(1);
       return row ?? null;
     },
@@ -89,125 +225,8 @@ export function createTemplateRepo(db: ChecklistDb) {
         .orderBy(asc(checklistTemplates.name));
     },
 
-    async addTemplateItem(tenantId: string, input: CreateTemplateItemInput) {
-      const [row] = await db
-        .insert(templateItems)
-        .values({
-          tenantId,
-          templateId: input.templateId,
-          itemKey: input.itemKey,
-          sourceLanguage: input.sourceLanguage,
-          sourceText: input.sourceText,
-          sortOrder: input.sortOrder ?? 0,
-        })
-        .returning();
-      return row!;
-    },
-
-    async listTemplateItems(tenantId: string, templateId: string, activeOnly = true) {
-      const cond = activeOnly
-        ? and(
-            eq(templateItems.tenantId, tenantId),
-            eq(templateItems.templateId, templateId),
-            eq(templateItems.isActive, true),
-          )
-        : and(eq(templateItems.tenantId, tenantId), eq(templateItems.templateId, templateId));
-      return db.select().from(templateItems).where(cond).orderBy(asc(templateItems.sortOrder));
-    },
-
-    async updateTemplateItem(
-      tenantId: string,
-      itemId: string,
-      patch: Partial<{ sourceLanguage: string; sourceText: string; sortOrder: number; isActive: boolean }>,
-    ) {
-      const [row] = await db
-        .update(templateItems)
-        .set({ ...patch, updatedAt: new Date() })
-        .where(and(eq(templateItems.tenantId, tenantId), eq(templateItems.id, itemId)))
-        .returning();
-      return row ?? null;
-    },
-
-    async replaceTemplateItems(
-      tenantId: string,
-      templateId: string,
-      items: ReplaceTemplateItemInput[],
-    ) {
-      return db.transaction(async (tx) => {
-        await tx
-          .delete(templateItems)
-          .where(
-            and(eq(templateItems.tenantId, tenantId), eq(templateItems.templateId, templateId)),
-          );
-        if (items.length === 0) return [];
-        return tx
-          .insert(templateItems)
-          .values(
-            items.map((item, idx) => ({
-              tenantId,
-              templateId,
-              itemKey: item.itemKey,
-              sourceLanguage: item.sourceLanguage,
-              sourceText: item.sourceText,
-              sortOrder: item.sortOrder ?? idx,
-            })),
-          )
-          .returning();
-      });
-    },
-
-    async createSiteOverride(tenantId: string, input: CreateSiteOverrideInput) {
-      const [row] = await db
-        .insert(siteItemOverrides)
-        .values({
-          tenantId,
-          siteId: input.siteId,
-          templateId: input.templateId,
-          overrideType: input.overrideType,
-          targetTemplateItemId: input.targetTemplateItemId ?? null,
-          sourceLanguage: input.sourceLanguage ?? null,
-          sourceText: input.sourceText ?? null,
-          sortOrder: input.sortOrder ?? 0,
-          cadenceInterval: input.cadenceInterval ?? null,
-          cadenceOffset: input.cadenceOffset ?? null,
-        })
-        .returning();
-      return row!;
-    },
-
-    async listSiteOverrides(
-      tenantId: string,
-      siteId: string,
-      templateId: string,
-      activeOnly = true,
-    ) {
-      const cond = activeOnly
-        ? and(
-            eq(siteItemOverrides.tenantId, tenantId),
-            eq(siteItemOverrides.siteId, siteId),
-            eq(siteItemOverrides.templateId, templateId),
-            eq(siteItemOverrides.isActive, true),
-          )
-        : and(
-            eq(siteItemOverrides.tenantId, tenantId),
-            eq(siteItemOverrides.siteId, siteId),
-            eq(siteItemOverrides.templateId, templateId),
-          );
-      return db
-        .select()
-        .from(siteItemOverrides)
-        .where(cond)
-        .orderBy(asc(siteItemOverrides.sortOrder));
-    },
-
-    async deactivateSiteOverride(tenantId: string, overrideId: string) {
-      const [row] = await db
-        .update(siteItemOverrides)
-        .set({ isActive: false, updatedAt: new Date() })
-        .where(and(eq(siteItemOverrides.tenantId, tenantId), eq(siteItemOverrides.id, overrideId)))
-        .returning();
-      return row ?? null;
-    },
+    ...createTemplateItemRepo(db),
+    ...createSiteOverrideRepo(db),
   };
 }
 

@@ -11,7 +11,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t, type JobDto, type SupportedLocale } from '@checklist/shared';
 import { colors, radii, spacing, typography } from '@checklist/ui-design';
-import { ChecklistItemRow } from '../components/ChecklistItemRow';
+import { GroupedChecklistItems } from '../components/GroupedChecklistItems';
 import { NotesSection } from '../components/NotesSection';
 import { JobStatusBadge } from '../components/StatusBadge';
 import { usePlatformTheme } from '../hooks/usePlatformTheme';
@@ -140,9 +140,11 @@ export function CustomerJobsScreen({ api, locale }: CustomerJobsScreenProps) {
             ) : null}
           </View>
 
-          {(selectedJob.items ?? []).map((item) => (
-            <ChecklistItemRow key={item.id} item={item} locale={locale} editable={false} />
-          ))}
+          <GroupedChecklistItems
+            items={selectedJob.items ?? []}
+            locale={locale}
+            editable={false}
+          />
 
           <NotesSection notes={selectedJob.notes ?? []} locale={locale} editable={false} />
         </View>

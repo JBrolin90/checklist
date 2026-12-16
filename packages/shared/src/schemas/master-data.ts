@@ -9,6 +9,7 @@ export const createCustomerRequestSchema = z.object({
   givenName: z.string().trim().min(1).max(100).nullable().optional(),
   familyName: z.string().trim().min(1).max(100).nullable().optional(),
   defaultJobTypeId: z.string().uuid().nullable().optional(),
+  baseTemplateId: z.string().uuid().nullable().optional(),
   defaultRequiresSignoff: z.boolean().default(false),
   defaultSiteName: z.string().trim().min(1).max(200).optional(),
   defaultSiteAddress: z.string().trim().max(400).nullable().optional(),
@@ -19,6 +20,7 @@ export const updateCustomerRequestSchema = z.object({
   givenName: z.string().trim().min(1).max(100).nullable().optional(),
   familyName: z.string().trim().min(1).max(100).nullable().optional(),
   defaultJobTypeId: z.string().uuid().nullable().optional(),
+  baseTemplateId: z.string().uuid().nullable().optional(),
   defaultRequiresSignoff: z.boolean().optional(),
   status: z.enum(['active', 'inactive']).optional(),
 });
@@ -28,6 +30,7 @@ export const createSiteRequestSchema = z.object({
   name: z.string().trim().min(1).max(200),
   address: z.string().trim().max(400).nullable().optional(),
   defaultJobTypeId: z.string().uuid().nullable().optional(),
+  baseTemplateId: z.string().uuid().nullable().optional(),
   requiresSignoffOverride: z.boolean().nullable().optional(),
 });
 
@@ -35,6 +38,7 @@ export const updateSiteRequestSchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
   address: z.string().trim().max(400).nullable().optional(),
   defaultJobTypeId: z.string().uuid().nullable().optional(),
+  baseTemplateId: z.string().uuid().nullable().optional(),
   requiresSignoffOverride: z.boolean().nullable().optional(),
   isActive: z.boolean().optional(),
 });

@@ -11,6 +11,7 @@ import { sites } from '../schema/core.js';
 export interface CreateJobInput {
   siteId: string;
   jobTypeId: string;
+  templateId?: string | null;
   scheduledDate: string;
   scheduledStartAt?: Date | null;
   requiresSignoff?: boolean;
@@ -18,6 +19,7 @@ export interface CreateJobInput {
 
 export interface SnapshotItemInput {
   itemKey: string;
+  sectionName?: string | null;
   sourceLanguage: string;
   sourceText: string;
   sortOrder: number;
@@ -32,6 +34,7 @@ export function createJobRepo(db: ChecklistDb) {
           tenantId,
           siteId: input.siteId,
           jobTypeId: input.jobTypeId,
+          templateId: input.templateId ?? null,
           scheduledDate: input.scheduledDate,
           scheduledStartAt: input.scheduledStartAt ?? null,
           requiresSignoff: input.requiresSignoff ?? false,
@@ -162,6 +165,7 @@ export function createJobRepo(db: ChecklistDb) {
                     tenantId,
                     jobId,
                     itemKey: item.itemKey,
+                    sectionName: item.sectionName ?? null,
                     sourceLanguage: item.sourceLanguage,
                     sourceText: item.sourceText,
                     sortOrder: item.sortOrder,

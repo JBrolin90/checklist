@@ -17,6 +17,7 @@ export const canonicalItemKeySchema = z
 
 export const canonicalTemplateItemSchema = z.object({
   itemKey: canonicalItemKeySchema,
+  sectionName: z.string().trim().min(1).max(120).nullable().optional(),
   sourceLanguage: templateLanguageSchema,
   sourceText: z.string().trim().min(1).max(500),
   sortOrder: z.number().int().min(0).max(100_000),
@@ -27,6 +28,7 @@ export const canonicalTemplateImportSchema = z
     version: z.literal(1),
     jobTypeCode: z.string().trim().min(1).max(100).optional(),
     jobTypeId: z.string().trim().min(1).max(100).optional(),
+    jobTypeCodes: z.array(z.string().trim().min(1).max(100)).optional(),
     templateName: z.string().trim().min(1).max(200),
     defaultSourceLanguage: templateLanguageSchema,
     items: z.array(canonicalTemplateItemSchema).min(1).max(500),

@@ -1,19 +1,13 @@
+import { requestSingleChatCompletion } from './chat-client.js';
 import type {
   FetchLike,
   LlmClientConfig,
+  LlmEndpointConfig,
   TranslationBatchResult,
   TranslationContext,
   TranslationItemInput,
   TranslationProvider,
 } from './types.js';
-
-interface ChatCompletionResponse {
-  choices?: Array<{
-    message?: {
-      content?: string | null;
-    };
-  }>;
-}
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
@@ -63,6 +57,8 @@ function buildMessages(
 ): Array<{ role: 'system' | 'user'; content: string }> {
   const contextDescriptions: Record<TranslationContext, string> = {
     checklist_item: 'cleaning and field-service checklist items',
+    checklist_section:
+      'short room or area section headings in cleaning checklists (e.g. Kitchen, Bathroom, Living Room)',
     employee_note: 'short field-service employee notes',
     ui_string: 'application UI strings',
     job_type: 'short service and job-type category names for cleaning and facility services',
@@ -88,20 +84,22 @@ function buildMessages(
 }
 
 export class OpenAiCompatibleTranslationProvider implements TranslationProvider {
-  private readonly baseUrl: string;
-  private readonly apiKey: string | undefined;
-  private readonly model: string;
-  private readonly timeoutMs: number;
+  private readonly primary: LlmEndpointConfig;
+  private readonly fallback: LlmEndpointConfig | undefined;
   private readonly fetchFn: FetchLike;
 
   constructor(config: LlmClientConfig) {
-    this.baseUrl = config.baseUrl.replace(/\/+$/, '');
-    this.apiKey = config.apiKey;
-    this.model = config.model;
-    this.timeoutMs =
-      config.timeoutMs !== undefined && config.timeoutMs > 0
-        ? config.timeoutMs
-        : DEFAULT_TIMEOUT_MS;
+    this.primary = {
+      baseUrl: config.baseUrl,
+      apiKey: config.apiKey,
+      model: config.model,
+      timeoutMs: config.timeoutMs,
+      extraHeaders: config.extraHeaders,
+    };
+    this.fallback =
+      config.fallback && config.fallback.baseUrl.trim() && config.fallback.model.trim()
+        ? config.fallback
+        : undefined;
     this.fetchFn = config.fetchFn ?? ((input, init) => fetch(input, init));
   }
 
@@ -125,12 +123,14 @@ export class OpenAiCompatibleTranslationProvider implements TranslationProvider 
     }
 
     if (pending.length === 0) {
-      return { translations, modelName: this.model, degradedKeys };
+      return { translations, modelName: this.primary.model, degradedKeys };
     }
 
-    const parsed = await this.requestTranslations(pending, targetLanguage, context);
+    const messages = buildMessages(pending, targetLanguage, context);
+    const outcome = await this.requestWithOptionalFallback(messages);
+
     for (const item of pending) {
-      const translated = parsed?.[item.key];
+      const translated = outcome.parsed?.[item.key];
       if (translated !== undefined) {
         translations[item.key] = translated;
       } else {
@@ -139,53 +139,47 @@ export class OpenAiCompatibleTranslationProvider implements TranslationProvider 
       }
     }
 
-    return { translations, modelName: this.model, degradedKeys };
+    return {
+      translations,
+      modelName: outcome.modelName,
+      degradedKeys,
+      ...(outcome.usedFallback ? { usedFallback: true } : {}),
+    };
   }
 
-  private async requestTranslations(
-    items: TranslationItemInput[],
-    targetLanguage: string,
-    context: TranslationContext,
+  private async tryEndpoint(
+    endpoint: LlmEndpointConfig,
+    messages: Array<{ role: 'system' | 'user'; content: string }>,
   ): Promise<Record<string, string> | null> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
-
     try {
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-      };
-      if (this.apiKey && this.apiKey.trim().length > 0) {
-        headers['Authorization'] = `Bearer ${this.apiKey}`;
-      }
-
-      const response = await this.fetchFn(`${this.baseUrl}/chat/completions`, {
-        method: 'POST',
-        headers,
-        signal: controller.signal,
-        body: JSON.stringify({
-          model: this.model,
-          temperature: 0,
-          messages: buildMessages(items, targetLanguage, context),
-          response_format: { type: 'json_object' },
-          chat_template_kwargs: { enable_thinking: false },
-        }),
-      });
-
-      if (!response.ok) {
-        return null;
-      }
-
-      const data = (await response.json()) as ChatCompletionResponse;
-      const content = data.choices?.[0]?.message?.content;
-      if (typeof content !== 'string' || content.trim().length === 0) {
-        return null;
-      }
-
+      const content = await requestSingleChatCompletion(
+        endpoint,
+        { messages, temperature: 0, responseFormatJsonObject: true },
+        this.fetchFn,
+        DEFAULT_TIMEOUT_MS,
+      );
       return parseTranslationJson(content);
     } catch {
       return null;
-    } finally {
-      clearTimeout(timer);
     }
+  }
+
+  private async requestWithOptionalFallback(
+    messages: Array<{ role: 'system' | 'user'; content: string }>,
+  ): Promise<{ parsed: Record<string, string> | null; modelName: string; usedFallback: boolean }> {
+    const primaryParsed = await this.tryEndpoint(this.primary, messages);
+    if (primaryParsed !== null) {
+      return { parsed: primaryParsed, modelName: this.primary.model, usedFallback: false };
+    }
+
+    if (this.fallback) {
+      const fallbackParsed = await this.tryEndpoint(this.fallback, messages);
+      if (fallbackParsed !== null) {
+        return { parsed: fallbackParsed, modelName: this.fallback.model, usedFallback: true };
+      }
+      return { parsed: null, modelName: this.fallback.model, usedFallback: true };
+    }
+
+    return { parsed: null, modelName: this.primary.model, usedFallback: false };
   }
 }

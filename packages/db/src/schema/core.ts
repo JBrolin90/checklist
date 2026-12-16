@@ -57,6 +57,7 @@ export const customers = pgTable(
     defaultJobTypeId: uuid('default_job_type_id').references(() => jobTypes.id, {
       onDelete: 'set null',
     }),
+    baseTemplateId: uuid('base_template_id'),
     status: text('status').$type<CustomerStatus>().notNull().default('active'),
     defaultRequiresSignoff: boolean('default_requires_signoff').notNull().default(false),
     lastSessionAt: timestamp('last_session_at', { withTimezone: true }),
@@ -90,6 +91,7 @@ export const sites = pgTable(
     defaultJobTypeId: uuid('default_job_type_id').references(() => jobTypes.id, {
       onDelete: 'set null',
     }),
+    baseTemplateId: uuid('base_template_id'),
     requiresSignoffOverride: boolean('requires_signoff_override'),
     isActive: boolean('is_active').notNull().default(true),
     externalSource: text('external_source'),
