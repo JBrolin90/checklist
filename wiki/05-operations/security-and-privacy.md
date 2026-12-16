@@ -2,7 +2,7 @@
 title: Security, Privacy & Retention Operations
 pillar: operations
 status: active
-updated: 2026-12-12
+updated: 2026-12-16
 sources:
   - apps/api/src/server.ts
   - apps/api/src/modules/auth/guard.ts
@@ -23,7 +23,7 @@ related:
   - Passwords hashed with salted `crypto.scrypt` and verified with `crypto.timingSafeEqual` (minimum 8 chars).
   - Oral 8-char OTPs hashed with SHA-256, single-use (`usedAt`), 48-hour expiry.
   - Access JWTs (HS256, 15 min) + rotating Refresh Tokens (30 days, SHA-256 hashed in `user_sessions`) + 60s single-use SSE tickets (`POST /api/v1/auth/sse-ticket`).
-- **Multi-Role RBAC & Ownership Isolation:** Users hold non-empty `roles: UserRole[]` (`users.roles TEXT[]` checked via `hasRole` / `requireRole`). Non-`sys_admin` callers are blocked (`403`) from granting or revoking `sys_admin` during `POST /api/v1/auth/invite` or `PATCH /api/v1/users/:userId/roles`. Every query filters by `tenant_id`; `assertJobAccess` and `listJobsForActor` evaluate all held roles (Employees access jobs in `job_assignments`; Customers access jobs for their `customer_id`; dual-role users merge both scopes); `pino` logs redact `password`, `newPassword`, `otp`, `authorization`, and `refreshToken`.
+- **Multi-Role RBAC & Ownership Isolation:** Users hold non-empty `roles: UserRole[]` (`users.roles TEXT[]` checked via `hasRole` / `requireRole`). Non-`sys_admin` callers are blocked (`403`) from granting or revoking `sys_admin` during `POST /api/v1/auth/invite` or `PATCH /api/v1/users/:userId/roles`. Every query filters by `tenant_id`; `assertJobAccess` and `listJobsForActor` evaluate all held roles (Employees access jobs in `job_assignments`; Customers access jobs for their `customer_id`; dual-role users merge both scopes); `apps/api/src/modules/jobs/sanitizer.ts` strips `priceSnapshot` and all pricing fields for employee-only callers (`403` on `/api/v1/catalog/addons`); `pino` logs redact `password`, `newPassword`, `otp`, `authorization`, and `refreshToken`.
 
 ---
 

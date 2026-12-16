@@ -2,7 +2,7 @@
 title: Operation Lead Guide (Templates, Overrides & Dispatch)
 pillar: usage
 status: active
-updated: 2026-12-12
+updated: 2026-12-16
 sources:
   - docs/PRD.md
   - apps/web/src/views/OpsLeadView.tsx
@@ -27,11 +27,11 @@ Operation Leads own day-to-day business operations via the Web app (`https://sin
 
 ---
 
-## 2. Templates, LLM Document Import, Job-Type Defaults & Customer Customization
-- **Import from Operation Lead (Web UI + CLI):** Upload `.pdf`, `.docx`, `.odp`, `.odt`, `.xlsx`, `.xls`, `.csv`, `.ods`, `.txt`, `.md`, or `.json` files in the Web Templates tab (`POST /api/v1/templates/parse-document`). The local LLM extracts actionable items, detects `defaultSourceLanguage`, preserves room/area headings (`sectionName`), and suggests matching job types for review before saving (`POST /api/v1/templates/import`).
-- **Multi-Job-Type Associations:** Associate any template with **0..N Job Types** (`PUT /api/v1/templates/:templateId/job-types`), marking it as the **Default** for one or more job types.
-- **Customer & Site Base Checklists:** New customers with a `defaultJobTypeId` automatically inherit that job type's default template as their `baseTemplateId`. Operation Leads can switch a Customer or Site to any other base checklist in both Web and Mobile (`CustomerChecklistCard`) and customize it with add/edit/subtract overrides (with optional `sectionName`) and a live resolved preview (`GET /api/v1/sites/:siteId/resolved-checklist`).
-- **Per-Item Languages & Section Translation:** Every template item, custom site item, and section heading translates into each viewer's language via `@checklist/llm` + `translation_cache`.
+## 2. Structured Catalog, Layered Templates, Site Rooms & Pricing
+- **Catalog Tab (Room Blocks & Add-Ons):** Manage reusable **Room/Zone Blocks** (`room_blocks`, `room_block_items` with default frequency, estimated minutes, instructions, and prerequisites) and **Add-On Packages** (`checklist_addons`, e.g., *Ugn invändigt*, *Kyl/Frys*, *Byte av sängkläder*). Sys Admins can seed the Swedish standard cleaning catalog via one click or `checklist-admin seed-catalog`.
+- **Layered Templates & Multi-Job-Type Links:** Templates can extend a parent template (`parent_template_id`, e.g., *Storstädning* extending *Hemstädning Standard*), attach reusable Room Blocks, associate with **0..N Job Types** (`PUT /api/v1/templates/:templateId/job-types`), or import from PDF/DOCX/ODF/Excel via LLM (`POST /api/v1/templates/parse-document`).
+- **Site Room Layout, Profile & Pricing Preview:** Configure each site's `area_sqm`, `is_rut_eligible`, custom hourly/m² rates, travel/material fees, and real room multiplicity (`SiteRoomsEditor`, e.g., `Stora Badrummet` + `Gäst-WC`), apply `add`/`subtract`/`modify` item overrides, and preview resolved tasks + estimated duration + RUT/VAT price breakdown by Visit # (`GET /api/v1/sites/:siteId/resolved-checklist`).
+- **Per-Item Languages & Full Guidance Translation:** Every item, room heading, operational instruction, customer prerequisite, and add-on name translates into each viewer's language via `@checklist/llm` + `translation_cache`.
 
 ---
 

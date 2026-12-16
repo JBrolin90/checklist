@@ -2,7 +2,7 @@
 title: Sys Admin & CLI Handbook
 pillar: usage
 status: active
-updated: 2026-12-12
+updated: 2026-12-16
 sources:
   - docs/sysadmin-guide.md
   - apps/cli/src/index.ts
@@ -37,6 +37,7 @@ The Sys Admin operates through the **`checklist-admin` CLI** (on the server via 
 | | `list-job-types [--lang <en\|sv\|es>]` | List job types translated into the requested language |
 | **Sync & Import** | `sync-hems [--dry-run] [--active-window-days]` | Read-only pull from `HEMS_Econ` SQL Server |
 | | `import-template <file> [--job-type-codes] [--create-new] [--dry-run] [--out <json>]` | Import Canonical JSON or convert `.pdf`/`.docx`/`.odp`/`.odt`/`.xlsx`/`.csv`/`.txt` via LLM |
+| **Catalog & Seed** | `seed-catalog [--dry-run]` / `list-room-blocks` / `list-addons` | Idempotently seed Swedish cleaning job types, room blocks, add-ons & starter templates; inspect catalog |
 | **Retention** | `run-retention [--dry-run]` | Run 23m warning → 24m auto-inactivation → +2y purge |
 
 ## Remote CLI Usage from Workstation

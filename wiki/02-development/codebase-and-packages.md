@@ -2,7 +2,7 @@
 title: Monorepo Codebase, Extractable Packages & Agent Roles
 pillar: development
 status: active
-updated: 2026-12-12
+updated: 2026-12-16
 sources:
   - docs/ARCHITECTURE.md
   - docs/TASKS.md
@@ -70,8 +70,8 @@ flowchart LR
 ### Extractable Packages (`packages/*`)
 | Package | Path | Responsibility & Ports |
 |---|---|---|
-| `@checklist/shared` | `packages/shared/` | Domain DTOs, Zod schemas, JIT add/subtract resolver, static `en`/`sv`/`es` i18n, and `@checklist/shared/otp` |
-| `@checklist/db` | `packages/db/` | Drizzle ORM schemas (`core`, `checklist`, `system`), migrations `0001`–`0004`, `search_path` scoping, tenant-scoped repos |
+| `@checklist/shared` | `packages/shared/` | Domain DTOs, Zod schemas, pure structured JIT resolver (`structured-resolver.ts`, template layering, room multiplicity, hybrid cadences), integer-öre Swedish RUT/B2B pricing calculator (`pricing-calculator.ts`), static `en`/`sv`/`es` i18n, and `@checklist/shared/otp` |
+| `@checklist/db` | `packages/db/` | Drizzle ORM schemas (`core`, `checklist`, `catalog`, `system`), migrations `0001`–`0005`, `search_path` scoping, tenant-scoped repos, and idempotent Swedish catalog seed (`seedSwedishCatalog`) |
 | `@checklist/llm` | `packages/llm/` | `TranslationProvider` port, `OpenAiCompatibleTranslationProvider` (Qwen4 `<think>` stripping, batch JSON, fallback), `NoopTranslationProvider` |
 | `@checklist/storage` | `packages/storage/` | `StorageProvider` port, `LocalDiskStorageProvider` (SHA-256 + path-traversal guard), `InMemoryStorageProvider` |
 | `@checklist/time-tracking` | `packages/time-tracking/` | `TimeTrackingProvider` port + GPS-ready `ClockEventMetadata` + Start/Stop session guards |

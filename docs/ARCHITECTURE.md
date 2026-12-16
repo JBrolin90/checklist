@@ -44,17 +44,17 @@ flowchart TB
         Caddy["Caddy Reverse Proxy (Auto Let's Encrypt TLS :443)"]
     end
 
-    subgraph MiniPC["On-Premises Linux Mini PC (systemd services)"]
+    subgraph MiniPC["On-Premises Linux Mini PC (systemd + Podman Quadlet)"]
         API["Fastify API Server (apps/api - Modular Monolith)"]
         Static["Static Web Bundle (apps/web/dist)"]
         Disk["Local Photo Storage (StorageProvider: LocalDisk)"]
         Sched["In-Process Scheduler (Retention & Notifications)"]
+        PG[("PostgreSQL 18 (Core + Checklist + Translation Cache)")]
+        HEMS[("SQL Server 2022 Express (HEMS_Econ + BLA, LAN 1433)")]
     end
 
     subgraph LAN["On-Premises LAN Infrastructure"]
-        PG[("PostgreSQL (Core + Checklist + Translation Cache)")]
         LLM["llama.cpp Server (Qwen4-A35B OpenAI-Compat API)"]
-        HEMS[("SQL Server HEMS_Econ (Read-Only Sync)")]
     end
 
     Mob -- HTTPS REST + SSE --> Caddy
@@ -67,13 +67,13 @@ flowchart TB
     API --> Disk
     API --> Sched
     API -- OpenAI /v1/chat/completions --> LLM
-    API -- Read-Only Pull (packages/hems-sync) --> HEMS
+    API -- Read-Only Pull (127.0.0.1:1433, packages/hems-sync) --> HEMS
 ```
 
 ### Deployment Notes (V1 Native Linux / `systemd`)
-- **Development (Fedora workstation):** Services run directly in terminal (`pnpm dev`) against the existing dev PostgreSQL (`192.168.2.9`, using an isolated test schema for automated integration tests) and local `llama.cpp` (`192.168.2.5:9931`).
-- **Production (Mini PC):** Managed as native `systemd` services (`checklist-api.service`, `caddy.service`, optional `ddns-updater.timer`). Zero Docker overhead required in V1, while keeping the app 12-factor stateless (except configurable `StorageProvider`) so containerization for SaaS is trivial later.
-- **Backups (Post-1.0):** Nightly `pg_dump` + local photo directory encrypted sync via `rclone` during the `20:00–06:00` maintenance window.
+- **Development (Fedora workstation):** Services run directly in terminal (`npm run dev:api` / `dev:web`) against the dev PostgreSQL (`192.168.2.9`, using an isolated `*_test` schema for automated integration tests), local `llama.cpp` (`192.168.2.5:9931`), and dev SQL Server (`192.168.2.9:1433`).
+- **Production (Mini PC):** Application services run natively under `systemd` (`checklist-api.service`, `caddy.service`, `postgresql.service`, optional `ddns-updater.timer`), while `HEMS_Econ` and legacy `BLA*` accounting databases are co-hosted via a Podman Quadlet (`mssql.service`, SQL Server 2022 Express capped at `2048 MB` SQL / `2560 MB` cgroup on a 15 GiB `ext4` loopback volume—selected over SQL Server 2025 because the Celeron J3455 lacks AVX/AVX2). `checklist-api` connects via `127.0.0.1:1433` while LAN clients (MS Access / Björn Lundén) connect on `192.168.2.20:1433` guarded by `raw PREROUTING` + `firewalld` (`192.168.2.0/24` only).
+- **Backups & Windows Sync:** SQL Server runs in `SIMPLE` recovery (`512 MB` max log) with a nightly `02:00` `systemd` timer (`mssql-backup.timer`) producing `zstd`-compressed `.bak.zst` snapshots with 7-day retention; PostgreSQL runs a nightly `02:15` `systemd` timer (`pg-backup.timer`) producing `zstd`-compressed custom dumps with 7-day retention; `offsite-backup.timer` (`02:30`) syncs SQL Server, PostgreSQL, `/var/lib/checklist/uploads`, and host configs encrypted via `rclone crypt` to Google Drive; and `hems-win-sync.timer` (`07:30`/`12:30`/`17:30`/`21:30`) runs a best-effort sync of `HEMS_Econ` from `192.168.2.217:1433` when reachable on the LAN.
 
 ---
 
@@ -171,7 +171,15 @@ export interface TranslationProvider {
   translateBatch(
     items: TranslationItemInput[],
     targetLanguage: string,
-    context: 'checklist_item' | 'employee_note' | 'ui_string',
+    context:
+      | 'checklist_item'
+      | 'checklist_section'
+      | 'checklist_instruction'
+      | 'checklist_prerequisite'
+      | 'addon_name'
+      | 'employee_note'
+      | 'ui_string'
+      | 'job_type',
   ): Promise<TranslationBatchResult>;
 }
 ```
@@ -232,6 +240,8 @@ erDiagram
     tenants ||--o{ customers : serves
     tenants ||--o{ job_types : defines
     tenants ||--o{ checklist_templates : owns
+    tenants ||--o{ room_blocks : defines
+    tenants ||--o{ checklist_addons : defines
     tenants ||--o{ jobs : schedules
 
     customers ||--o{ sites : has_locations
@@ -241,16 +251,28 @@ erDiagram
 
     job_types ||--o{ template_job_types : links
     checklist_templates ||--o{ template_job_types : associates
+    checklist_templates ||--o| checklist_templates : extends_parent
+    checklist_templates ||--o{ template_blocks : composes
+    room_blocks ||--o{ template_blocks : reused_in
+    room_blocks ||--o{ room_block_items : contains
+    checklist_addons ||--o{ addon_items : contains
     checklist_templates ||--o{ customers : base_template
     checklist_templates ||--o{ sites : site_base_template
     checklist_templates ||--o{ jobs : uses_template
     checklist_templates ||--o{ template_items : contains
+    sites ||--o{ site_rooms : instantiates
+    room_blocks ||--o{ site_rooms : typed_by
     sites ||--o{ site_item_overrides : customizes
+    sites ||--o{ site_addon_configs : subscribes_or_prices
+    checklist_addons ||--o{ site_addon_configs : configures
+    sites ||--o{ site_item_completions : tracks_calendar_cadence
     checklist_templates ||--o{ site_item_overrides : overrides
-    template_items ||--o{ site_item_overrides : removes_target
+    template_items ||--o{ site_item_overrides : targets_item
 
     sites ||--o{ jobs : located_at
     job_types ||--o{ jobs : typed_as
+    jobs ||--o{ job_addons : attaches
+    checklist_addons ||--o{ job_addons : booked_as
     jobs ||--o{ job_assignments : assigns_crew
     users ||--o{ job_assignments : works_on
     jobs ||--o{ job_time_entries : tracks_time
@@ -266,19 +288,25 @@ erDiagram
 ### 5.2 Key Table Design Highlights
 - **Core Master Data (`tenants`, `users`, `customers`, `sites`, `job_types`):**
   - `users`: keyed by `(tenant_id, username)`, `given_name`, `family_name`, `display_name` (plus optional `email`/`phone`), `roles TEXT[]` (`employee | customer | ops_lead | sys_admin`, GIN-indexed via migration `0003_user_roles.sql`) plus primary `role` derived by `resolvePrimaryRole` (`sys_admin > ops_lead > employee > customer`), `preferred_language` (nullable → defaults to device locale), `password_hash` (scrypt), `external_source`, `external_id`.
-  - `customers`: `given_name`, `family_name`, `name`, `default_job_type_id` (nullable FK to `job_types`, overridable per site or per job), `base_template_id` (nullable FK to `checklist_templates`, auto-populated from default job type's default template when created; overridable per site/job), `status` (`active | inactivity_warned | inactive | purged`), `default_requires_signoff`, `last_session_at`, `inactivity_warned_at`, `inactivated_at`, `purge_after_at` (`inactivated_at + 2 years`), `external_source`, `external_id`.
-  - `sites`: `customer_id`, `name`, `address`, `default_job_type_id` (nullable override), `base_template_id` (nullable override), `requires_signoff_override` (nullable), `is_active`.
-  - `job_types`: `code`, `name`, `source_language` (default `'sv'`, translated via `translation_cache` with context `'job_type'`), `description`, `is_active`, `external_source`, `external_id`.
-- **Checklist Domain (`checklist_templates`, `template_job_types`, `template_items`, `site_item_overrides`, `jobs`, `job_checklist_items`, `job_item_events`):**
-  - `checklist_templates`: `id`, `tenant_id`, `job_type_id` (nullable primary ref), `name`, `description`, `default_source_language`, `is_active`.
+  - `customers`: `given_name`, `family_name`, `name`, `default_job_type_id` (nullable FK to `job_types`, overridable per site or per job), `base_template_id` (nullable FK to `checklist_templates`, auto-populated from default job type's default template when created; overridable per site/job), `is_rut_eligible`, `hourly_rate_override_ore`, `per_sqm_rate_override_ore`, `status` (`active | inactivity_warned | inactive | purged`), `default_requires_signoff`, `last_session_at`, `inactivity_warned_at`, `inactivated_at`, `purge_after_at` (`inactivated_at + 2 years`), `external_source`, `external_id`.
+  - `sites`: `customer_id`, `name`, `address`, `default_job_type_id` (nullable override), `base_template_id` (nullable override), `requires_signoff_override` (nullable), `area_sqm`, `default_visit_frequency`, `is_rut_eligible`, `hourly_rate_override_ore`, `per_sqm_rate_override_ore`, `travel_fee_ore`, `material_fee_ore`, `first_visit_extra_minutes`, `completed_visit_count`, `is_active`.
+  - `job_types`: `code`, `name`, `source_language` (default `'sv'`, translated via `translation_cache` with context `'job_type'`), `description`, `pricing_mode` (`hourly | per_sqm | fixed`), `default_hourly_rate_ore`, `default_per_sqm_rate_ore`, `default_is_rut_eligible`, `vat_rate_bps` (default `2500`), `is_active`, `external_source`, `external_id`.
+- **Structured Checklist Catalog & Domain (Migration `0005`):**
+  - `room_blocks` & `room_block_items`: reusable Room/Zone Blocks (`residential | commercial | property`, `base_minutes`, room-level `instructions`/`prerequisites`) and child items (`frequency_type`: `every_visit | every_n_visits | calendar | as_needed | addon`, `cadence_interval`, `cadence_offset`, `calendar_unit`: `monthly | quarterly | biannual | annual`, `estimated_minutes`).
+  - `checklist_addons` & `addon_items`: bookable Add-On packages (`pricing_mode`: `fixed | per_unit | hourly`, `default_price_ore`, `estimated_minutes`, `is_rut_eligible`, `customer_bookable`, `prerequisites`).
+  - `checklist_templates`: adds `parent_template_id` (up to 3-level inheritance merged by `resolveLayeredTemplates`), plus `template_blocks` join (`default_quantity`, `sort_order`).
   - `template_job_types`: many-to-many join (`tenant_id`, `template_id`, `job_type_id`, `is_default`) with partial unique index ensuring at most one `is_default = true` template per `(tenant_id, job_type_id)`.
-  - `template_items`: `template_id`, `item_key`, `section_name` (nullable room/area heading), `source_language`, `source_text`, `sort_order`, `is_active`.
-  - `site_item_overrides`: `site_id`, `template_id`, `override_type` (`add | subtract`), `target_template_item_id` (for `subtract`), `section_name`, `source_language` + `source_text` (for `add`), `sort_order`, plus nullable V1.1-ready columns `cadence_interval` & `cadence_offset`.
-  - `jobs`: includes `template_id` (nullable explicit template override; resolved at snapshot time via `resolveJobTemplateChoice`: explicit job `templateId` → `site.baseTemplateId ?? customer.baseTemplateId` when matching default job type → `jobType` default template).
-  - `job_checklist_items`: immutable snapshot created at JIT generation (`section_name`, `source_language`, `source_text`, `is_completed`, `completed_by_user_id`, `completed_at`, `sort_order`, `version`). Section headings translate via `translation_cache` with context `'checklist_section'`.
+  - `template_items`: `template_id`, `item_key`, `section_name`, `source_language`, `source_text`, `instructions`, `prerequisites`, `frequency_type`, `cadence_interval`, `cadence_offset`, `calendar_unit`, `estimated_minutes`, `sort_order`, `is_active`.
+  - `site_rooms`: per-site room instances (`room_block_id`, `label`, `quantity_index`, `area_sqm`, `extra_minutes`, `instructions`, `sort_order`).
+  - `site_item_overrides`: `site_id`, `template_id`, `override_type` (`add | subtract | modify`), `target_template_item_id`, `target_room_block_item_id`, `site_room_id`, `section_name`, `source_language`, `source_text`, `instructions`, `prerequisites`, `frequency_type`, `calendar_unit`, `estimated_minutes`, `sort_order`, `cadence_interval`, `cadence_offset`.
+  - `site_addon_configs` & `site_item_completions`: per-site recurring add-on subscriptions/custom prices and calendar-cadence last completion timestamps (`(tenant_id, site_id, item_key)`).
+  - `jobs` & `job_addons`: `template_id`, `visit_number`, `estimated_minutes`, `price_snapshot` (JSONB `JobPriceSnapshotDto` in integer öre), plus attached add-ons (`status`: `requested | approved | included | declined`).
+  - `job_checklist_items`: immutable snapshot created at JIT generation (`section_name`, `site_room_id`, `room_label`, `source_language`, `source_text`, `instructions`, `prerequisites`, `frequency_type`, `estimated_minutes`, `origin`, `addon_id`, `is_completed`, `completed_by_user_id`, `completed_at`, `sort_order`, `version`).
   - `job_item_events`: append-only audit trail (`job_checklist_item_id`, `actor_user_id`, `action` `completed | uncompleted`, `occurred_at`).
-  - `job_notes`: append-only (`job_id`, `job_checklist_item_id`, `author_user_id`, `source_language`, `original_text`, `created_at`).
-  - `job_photos`: append-only, immutable by employees (`job_id`, `job_checklist_item_id`, `uploaded_by_user_id`, `storage_key`, `mime_type`, `size_bytes`, `sha256`, `created_at`).
+  - `job_notes` & `job_photos`: append-only notes and immutable employee photos.
+- **Pure Resolver, Pricing Engine & Employee Price Sanitizer:**
+  - `packages/shared/src/structured-resolver.ts` evaluates template inheritance, `site_rooms` multiplicity, `subtract`/`modify`/`add` overrides, hybrid frequencies, and add-ons; `packages/shared/src/pricing-calculator.ts` computes integer öre totals (`inkl. moms` + 50% RUT on eligible labor when `isRutEligible = true`, `exkl. moms` + 25% VAT when `false`).
+  - `apps/api/src/modules/jobs/sanitizer.ts` strips `priceSnapshot` and all pricing fields from job responses when the caller holds only the `employee` role; `GET /api/v1/catalog/addons` enforces `requireRole('customer', 'ops_lead', 'sys_admin')`.
 - **Translation Cache (`translation_cache`):**
   - Unique key: `(tenant_id, context_type, source_language, target_language, source_text_sha256)`.
   - Columns: `source_text`, `translated_text`, `model_name`, `source` (`llm` in V1; ready for `manual` pinning in V2), `created_at`.

@@ -2,7 +2,7 @@
 title: Employee User Guide (Field & Cleaning Staff)
 pillar: usage
 status: active
-updated: 2026-12-12
+updated: 2026-12-16
 sources:
   - docs/PRD.md
   - apps/mobile/src/screens/EmployeeHomeScreen.tsx
@@ -35,7 +35,8 @@ Employees use the standalone **Checklist Field** app (Android/iOS) on personal d
 ---
 
 ## 3. Executing a Job On-Site
-- **Start / Stop Time Tracking:** Tap **Start** when you begin cleaning and **Stop** when finished.
+- **Collapsible Room Cards & Guidance:** Checklist items are grouped into collapsible room/section cards showing per-room progress (`4/7`) and estimated minutes, with subtle frequency badges (`Vid behov` / `Tillägg` / cadence) and translated operational instructions and customer prerequisites.
+- **Start / Stop Time Tracking & Estimated Duration:** View total `estimatedMinutes` alongside your Start/Stop timer (pricing details are never exposed in employee views). Tap **Start** when you begin cleaning and **Stop** when finished.
 - **Real-Time Peer Sync:** Multiple crew members can work the same checklist simultaneously. Whenever a peer checks/unchecks an item, adds a note, or uploads a photo, your screen updates immediately via SSE.
 - **Checkboxes:** Tap any checklist row (large `>= 56px` touch target) to complete or uncomplete it in V1. Every toggle is audited with actor and timestamp. If the translation server is unreachable for an uncached item, the original text displays with a subtle untranslated indicator so work never stops.
 - **Notes (Append-Only):** Add notes to report special conditions (automatically translated for Operation Leads and Customers).

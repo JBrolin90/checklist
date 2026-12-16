@@ -2,7 +2,7 @@
 title: Customer User Guide (Live Tracking & Sign-Off)
 pillar: usage
 status: active
-updated: 2026-12-12
+updated: 2026-12-16
 sources:
   - docs/PRD.md
   - apps/web/src/views/CustomerView.tsx
@@ -26,6 +26,7 @@ Customers can follow cleaning progress at their site(s) from either the **Web po
 ---
 
 ## 2. Live Progress Tracking
+- **Collapsible Rooms & Price Summary:** Checklist items are grouped into collapsible room cards with live completion counters, translated instructions/prerequisites, estimated duration, and your job's RUT/VAT price breakdown (`priceSnapshot`) when configured.
 - **Auto-Refresh + Timestamp:** Your active job view automatically refreshes every **20 seconds** (within the 15–30s NFR) and displays a visible **`Last refreshed: HH:MM:SS`** timestamp plus a manual **Refresh** button.
 - **Translated Notes with "Show Original":** Any note written by cleaning staff (e.g., in Spanish or Swedish) is automatically translated into your language, with a **Show original** toggle on each note.
 - **Exception Photos:** View any JPEG exception photos attached by staff during the visit.

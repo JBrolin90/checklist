@@ -134,14 +134,24 @@ flowchart LR
 ### Phase 5 — Native Linux (`systemd`) & Caddy Production Readiness
 | ID | Task | Owner | Target | Verification / Done Criteria |
 |---|---|---|---|---|
-| **T5.1** | Author native Linux `systemd` unit files (`checklist-api.service`, `ddns-updater.timer`), production `Caddyfile` (auto Let's Encrypt TLS + static `apps/web/dist` + SSE flush config), and operational runbook | CLI & Ops Engineer | `deploy/systemd/*` | Verified local service startup, clean reload/restart, and HTTPS/SSE proxying |
+| **T5.1** | Author native Linux `systemd` unit files (`checklist-api.service`, `ddns-updater.timer`, `mssql.container`, `mssql-backup.*`, `pg-backup.*`, `offsite-backup.*`, `hems-win-sync.*`, `deploy/scripts/*`), production `Caddyfile` (auto Let's Encrypt TLS + static `apps/web/dist` + SSE flush config), and operational runbook | CLI & Ops Engineer | `deploy/systemd/*`, `deploy/scripts/*` | Verified local service startup, clean reload/restart, SQL/PG backups, encrypted `rclone` off-site sync, best-effort Windows `HEMS_Econ` sync, and HTTPS/SSE proxying |
 | **T5.2** | End-to-End Dry Run on Fedora Dev Server + Android/iOS Device Testing: oral OTP onboarding → HEMS sync → site override → multi-employee live check-off + JPEG photo + translated note → customer sign-off | QA + Product Owner | Full stack | All V1 acceptance criteria signed off for Release 1.0 |
 
 ---
 
+### Phase 6 — Structured Checklist Design, Hybrid Cadence, Time & Pricing Engine (Completed on `feat/structured-checklists`)
+| ID | Task | Owner | Target | Verification / Done Criteria |
+|---|---|---|---|---|
+| **T6.1** | Structured catalog DTOs, Zod schemas, pure hybrid frequency + template inheritance + room multiplicity resolver (`structured-resolver.ts`), and pure integer-öre Swedish RUT/B2B pricing calculator (`pricing-calculator.ts`) | Principal Architect | `packages/shared`, `packages/llm` | 36 unit tests (`@checklist/shared`) + 13 unit tests (`@checklist/llm`) pass; zero `node:*` imports |
+| **T6.2** | Additive migration `0005_structured_checklists_pricing.sql`, Drizzle `catalog.ts` schema, tenant-scoped `catalog`/`siteStructure` repos, and idempotent Swedish standard catalog seed (`seedSwedishCatalog`) | Backend Engineer | `packages/db` | Idempotent migration & seed verified against `checklist_structured_test` schema |
+| **T6.3** | Catalog & site-structure API routes (`/api/v1/room-blocks`, `/api/v1/addons`, `/api/v1/catalog/addons`, `/api/v1/sites/:siteId/rooms`, `/api/v1/sites/:siteId/addons/:addonId`, `/api/v1/templates/:templateId/blocks`, `/api/v1/jobs/:jobId/addons`, `/api/v1/admin/seed-catalog`), Employee price sanitizer (`sanitizer.ts`), 5-context translation hydration, and CLI `seed-catalog` / `list-room-blocks` / `list-addons` | Backend + CLI Engineers | `apps/api`, `apps/cli`, `packages/template-import` | `structured-workflow.integration.test.ts` passes E2E + `403`/price-stripping security assertions |
+| **T6.4** | Web & Mobile structured checklist UI: O-L Catalog tab, layered Template Editor, Site Room Layout & Pricing Profile, Visit # + RUT/VAT live preview, Add-On dispatch, collapsible room cards with progress (`4/7`) & translated instructions/prerequisites (strictly zero prices for Employees) | Web + Mobile + UI Engineers | `apps/web`, `apps/mobile` | `vite build`, `typecheck`, `lint`, `check:lines` (< 300 lines), zero `#hex` literals, Web & Mobile unit tests pass |
+
+---
+
 ## 5. Deferred Post-1.0 Backlog (Tracked Cleanly)
+- **Customer App self-service Add-On booking UI** (building on `checklist_addons.customer_bookable`, `job_addons.status`, and `GET /api/v1/catalog/addons`).
 - **Automated `rclone` encrypted cloud backups** (nightly `pg_dump` + photo directory sync + restore test).
-- **Rolling cadence checklist rules** (`cadence_interval`, `cadence_offset` + O-L JIT preview).
 - **GPS-enhanced `TimeTrackingProvider` adapter** (check-in coordinates / geofencing).
 - **Offline-first mobile execution** (local SQLite mutation queue + conflict merge).
 - **RTL layout support** and additional languages beyond `en`/`sv`/`es`.

@@ -283,7 +283,24 @@ npm run cli -- import-template ./templates/hemstadning.canonical.json
 
 ---
 
-#### Step 10 — Verify Retention Policy (`run-retention`)
+#### Step 10 — Seed Swedish Standard Checklist Catalog (`seed-catalog`)
+Idempotently populate standard Swedish cleaning Job Types (`hemstadning`, `storstadning`, `flyttstadning`, `visningsstadning`, `kontorsstadning`, `trappstadning`), reusable Room/Zone Blocks, Add-On Packages, and layered starter templates (requires migration `0005_structured_checklists_pricing.sql`):
+
+```bash
+# Preview what will be created without writing to PostgreSQL
+npm run cli -- seed-catalog --dry-run
+
+# Seed catalog idempotently (safe to re-run; skips existing codes/templates)
+npm run cli -- seed-catalog
+
+# Inspect catalog room blocks and add-ons
+npm run cli -- list-room-blocks
+npm run cli -- list-addons
+```
+
+---
+
+#### Step 11 — Verify Retention Policy (`run-retention`)
 Preview or execute the automated customer inactivity and 2-year retention policy (23-month warning to Operation Lead → 24-month auto-inactivation → +2-year post-inactivation purge):
 
 ```bash
@@ -305,6 +322,11 @@ This chapter documents the native Linux (`systemd` + Caddy + PostgreSQL 18) prod
 | **Production Environment** | `/etc/checklist/api.env` (`0600`) | Symlinked at `/opt/checklist/.env` so API and CLI share one source of truth |
 | **Photo Storage** | `/var/lib/checklist/uploads` (`0750`) | Sandboxed local disk store (`StorageProvider: local`); `ReadWritePaths` in systemd |
 | **PostgreSQL 18** | `postgresql.service` | Loopback-only (`localhost:5432`), `scram-sha-256`, database `checklist`, schema `public` |
+| **SQL Server 2022 Express** | `mssql.service` (`/etc/containers/systemd/mssql.container`) | Podman Quadlet (`MSSQL_MEMORY_LIMIT_MB=2048`, `--memory=2560m`) on 15 GiB `ext4` loopback (`/var/lib/mssql/data`); hosts `HEMS_Econ` + 9 `BLA*` DBs in `SIMPLE` recovery (`HEMS_SQL_HOST=127.0.0.1` in `api.env`) |
+| **SQL Server Backup Timer** | `mssql-backup.timer` (`02:00` daily) | Runs `/usr/local/sbin/mssql-backup.sh`: `BACKUP DATABASE` → `zstd` → `/var/backups/mssql/daily/YYYY-MM-DD/` (7-day retention) |
+| **PostgreSQL Backup Timer** | `pg-backup.timer` (`02:15` daily) | Runs `/usr/local/sbin/pg-backup.sh`: `pg_dump --format=custom --compress=zstd checklist` → `/var/backups/postgres/daily/YYYY-MM-DD/checklist.dump` (7-day retention) |
+| **Encrypted Off-Site Sync** | `offsite-backup.timer` (`02:30` daily) | Runs `/usr/local/sbin/offsite-backup.sh` via `rclone` + `gdrive-crypt:` (`/etc/rclone/rclone.conf` `0600`); syncs SQL Server, PostgreSQL, uploads, and host configs to Google Drive (`setup-gdrive-rclone.sh`) |
+| **Windows `HEMS_Econ` Sync** | `hems-win-sync.timer` (`07:30`, `12:30`, `17:30`, `21:30`) | Runs `/usr/local/sbin/hems-win-sync.mjs` (`/etc/checklist/hems-win-sync.env`); best-effort sync from `192.168.2.217:1433` → `127.0.0.1:1433` (skips cleanly with exit `0` if offline/timed out) |
 | **Backend API** | `checklist-api.service` | Binds strictly to `127.0.0.1:3001`, hardened systemd unit, retention timer enabled |
 | **Reverse Proxy & Web** | `caddy.service` (`/etc/caddy/Caddyfile`) | Serves `/opt/checklist/apps/web/dist` and proxies `/api/*` (SSE `flush_interval -1`), `/health`, `/ready`, `/openapi.json` |
 | **CLI Wrapper** | `/usr/local/bin/checklist-admin` | Run `su -s /bin/bash checklist -c "cd /opt/checklist && checklist-admin <cmd>"` |
@@ -320,10 +342,11 @@ systemctl start graphical.target
 ```
 
 ### 2.3 Firewall & SELinux Hardening
-- **`firewalld` (`public` zone on `enp2s0`):** Allows only `ssh` (`22`), `http` (`80`), and `https` (`443`). PostgreSQL (`5432`) and Fastify (`3001`) are never exposed externally.
+- **`firewalld` (`public` zone on `enp2s0`):** Allows `ssh` (`22`), `http` (`80`), and `https` (`443`) publicly, plus a LAN-only rich rule for TCP `1433` (`192.168.2.0/24`) paired with `raw PREROUTING` direct drop rules on `enp2s0` (`! -s 192.168.2.0/24` IPv4 and all IPv6 on `1433/tcp`) so Podman `netavark` DNAT cannot expose SQL Server outside the LAN. PostgreSQL (`5432`) and Fastify (`3001`) remain loopback-only.
 - **SELinux (`Enforcing`):**
   - `setsebool -P httpd_can_network_connect 1` allows Caddy to proxy to `127.0.0.1:3001`.
   - `/opt/checklist/apps/web/dist` is labeled `httpd_sys_content_t` via `semanage fcontext` + `restorecon`.
+  - `/var/lib/mssql/data` and `/var/backups/mssql/staging` use Podman `:Z` relabeling on the dedicated `ext4` loopback mount (ownership `10001:0`, mode `0750`).
 
 ### 2.4 Enabling Public HTTPS via DDNS + Let's Encrypt
 Currently `/etc/caddy/Caddyfile` serves LAN HTTP on `:80` (`http://192.168.2.20/`). When you are ready to expose the server publicly with Dynu DDNS and router port-forwarding (`80/tcp` and `443/tcp` → `192.168.2.20`):
@@ -337,8 +360,18 @@ Currently `/etc/caddy/Caddyfile` serves LAN HTTP on `:80` (`http://192.168.2.20/
 ### 2.5 Day-2 Operations & Redeployment
 ```bash
 # Inspect service health and live logs
-systemctl status postgresql checklist-api caddy
+systemctl status postgresql checklist-api caddy mssql mssql-backup.timer pg-backup.timer offsite-backup.timer hems-win-sync.timer
 journalctl -u checklist-api -f
+journalctl -u mssql -f
+journalctl -u hems-win-sync.service -n 30
+
+# Trigger immediate backups / off-site sync
+systemctl start mssql-backup.service && ls -lh /var/backups/mssql/daily/
+systemctl start pg-backup.service && ls -lh /var/backups/postgres/daily/
+systemctl start offsite-backup.service && journalctl -u offsite-backup.service -n 30
+
+# Trigger an immediate best-effort HEMS_Econ sync from Windows PC (192.168.2.217)
+systemctl start hems-win-sync.service
 
 # Bootstrap initial Sys Admin on sincera-mini (one-time)
 su -s /bin/bash checklist -c "cd /opt/checklist && checklist-admin bootstrap-admin --tenant-slug default --tenant-name 'Your Company' --username sysadmin --display-name 'Joachim Brolin'"
