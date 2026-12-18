@@ -1,4 +1,4 @@
-import type { CustomerStatus } from '@checklist/shared';
+import type { CustomerStatus, CustomerType } from '@checklist/shared';
 import type { HemsCustomerRow, HemsEmployeeRow, HemsJobRow } from './types.js';
 
 export const HEMS_SOURCE_NAME = 'hems_econ' as const;
@@ -111,6 +111,39 @@ export function mapHemsJobRow(row: HemsJobRow): MappedJobType {
   };
 }
 
+/**
+ * Detects Swedish company legal entity suffixes (`AB`, `HB`, `KB`, `BRF`, `Aktiebolag`,
+ * `Handelsbolag`, `Kommanditbolag`, `Ek. för.`) using word boundaries so ordinary names
+ * (e.g., `Jakob`, `Nabila`) are never misclassified.
+ */
+const SWEDISH_COMPANY_NAME_RE =
+  /(?:^|[\s,(])(?:ab|aktiebolag|hb|handelsbolag|kb|kommanditbolag|brf|bostadsrättsförening|ek\.?\s*för\.?)(?:$|[\s,).])/i;
+
+/**
+ * Classifies a HEMS_Econ customer as `'company'`, `'private'`, or `null` (unclassified):
+ * 1. Swedish company legal entity suffix in name (`AB`, `BRF`, `HB`, `KB`, etc.) → `'company'`.
+ * 2. Any RUT/ROT-entitled booking/schedule history → `'private'`.
+ * 3. Existing booking/schedule history with zero RUT/ROT entitlements → `'company'`.
+ * 4. Otherwise `null` (left unclassified for manual editing by an Operation Lead).
+ */
+export function classifyHemsCustomerType(input: {
+  nameCandidates: Array<string | null | undefined>;
+  totalBookings?: number | null;
+  hasRutOrRotBooking?: boolean | number | null;
+}): CustomerType | null {
+  for (const raw of input.nameCandidates) {
+    if (raw && SWEDISH_COMPANY_NAME_RE.test(raw.trim())) {
+      return 'company';
+    }
+  }
+  const hasRutOrRot = Boolean(input.hasRutOrRotBooking);
+  if (hasRutOrRot) return 'private';
+  if ((input.totalBookings ?? 0) > 0 && input.hasRutOrRotBooking !== undefined && input.hasRutOrRotBooking !== null) {
+    return 'company';
+  }
+  return null;
+}
+
 export interface MappedCustomerAndSite {
   isActive: boolean;
   customer: {
@@ -119,6 +152,7 @@ export interface MappedCustomerAndSite {
     name: string;
     givenName: string | null;
     familyName: string | null;
+    customerType: CustomerType | null;
     status: CustomerStatus;
     lastSessionAt: Date | null;
   };
@@ -143,6 +177,11 @@ export function mapHemsCustomerRow(
     row.LastName,
     `Customer #${row.ID}`,
   );
+  const customerType = classifyHemsCustomerType({
+    nameCandidates: [displayName, row.PopularName, row.FirstName, row.LastName],
+    totalBookings: row.TotalBookings,
+    hasRutOrRotBooking: row.HasRutOrRotBooking,
+  });
   const address = formatAddress(row);
   const planSuffix = row.PlanLabel?.trim() ? ` (${row.PlanLabel.trim()})` : '';
 
@@ -154,6 +193,7 @@ export function mapHemsCustomerRow(
       name: displayName,
       givenName,
       familyName,
+      customerType,
       status: isActive ? 'active' : 'inactive',
       lastSessionAt: row.LatestWorkDate ?? null,
     },

@@ -6,6 +6,7 @@ import {
   HEMS_SOURCE_NAME,
   HemsEconSyncProvider,
   buildEmployeeUsername,
+  classifyHemsCustomerType,
   formatAddress,
   formatDisplayName,
   mapHemsCustomerRow,
@@ -195,7 +196,15 @@ describe('HemsEconSyncProvider', () => {
     expect(summary.source).toBe('hems_econ');
     expect(summary.dryRun).toBe(false);
     expect(summary.jobTypes).toEqual({ total: 1, upserted: 1 });
-    expect(summary.customers).toEqual({ total: 2, active: 1, inactive: 1, upserted: 2 });
+    expect(summary.customers).toEqual({
+      total: 2,
+      active: 1,
+      inactive: 1,
+      upserted: 2,
+      classifiedPrivate: 0,
+      classifiedCompany: 1,
+      unclassified: 1,
+    });
     expect(summary.sites).toEqual({ total: 2, upserted: 2 });
     expect(summary.employees).toEqual({ total: 1, active: 1, inactive: 0, upserted: 1 });
 
@@ -238,5 +247,41 @@ describe('HemsEconSyncProvider', () => {
       status: 'failed',
       errorMessage: 'SQL Server unreachable',
     });
+  });
+
+  it('classifies customers via Swedish company suffixes and RUT/ROT booking signals', () => {
+    expect(classifyHemsCustomerType({ nameCandidates: ['Nordic Tech AB'] })).toBe('company');
+    expect(classifyHemsCustomerType({ nameCandidates: ['BRF Solbacken'] })).toBe('company');
+    expect(classifyHemsCustomerType({ nameCandidates: ['Norr HB'] })).toBe('company');
+    expect(classifyHemsCustomerType({ nameCandidates: ['Syd KB'] })).toBe('company');
+    expect(classifyHemsCustomerType({ nameCandidates: ['Exempel Ek. för.'] })).toBe('company');
+    expect(
+      classifyHemsCustomerType({
+        nameCandidates: ['Firma AB'],
+        totalBookings: 4,
+        hasRutOrRotBooking: true,
+      }),
+    ).toBe('company');
+    expect(
+      classifyHemsCustomerType({
+        nameCandidates: ['Jakob Svensson'],
+        totalBookings: 10,
+        hasRutOrRotBooking: true,
+      }),
+    ).toBe('private');
+    expect(
+      classifyHemsCustomerType({
+        nameCandidates: ['Babar Ali'],
+        totalBookings: 5,
+        hasRutOrRotBooking: false,
+      }),
+    ).toBe('company');
+    expect(
+      classifyHemsCustomerType({
+        nameCandidates: ['Anna Berg'],
+        totalBookings: 0,
+        hasRutOrRotBooking: null,
+      }),
+    ).toBeNull();
   });
 });

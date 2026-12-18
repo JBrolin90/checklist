@@ -70,6 +70,8 @@ export function createDrizzleSyncPersistence(db: ChecklistDb): SyncPersistence {
           name: input.customer.name,
           givenName: input.customer.givenName,
           familyName: input.customer.familyName,
+          customerType: input.customer.customerType,
+          isRutEligible: input.customer.customerType === 'company' ? false : null,
           status: input.customer.status,
           lastSessionAt: input.customer.lastSessionAt,
           externalSource: input.customer.externalSource,
@@ -81,6 +83,9 @@ export function createDrizzleSyncPersistence(db: ChecklistDb): SyncPersistence {
             name: input.customer.name,
             givenName: input.customer.givenName,
             familyName: input.customer.familyName,
+            // Only populate customerType/isRutEligible when unset so manual UI edits are never overwritten.
+            customerType: sql`COALESCE(${customers.customerType}, ${input.customer.customerType})`,
+            isRutEligible: sql`CASE WHEN ${customers.customerType} IS NULL AND ${input.customer.customerType} = 'company' THEN false ELSE ${customers.isRutEligible} END`,
             lastSessionAt: sql`GREATEST(${customers.lastSessionAt}, ${input.customer.lastSessionAt})`,
             status: sql`CASE WHEN ${customers.status} = 'purged' THEN ${customers.status} ELSE ${input.customer.status} END`,
             updatedAt: now,
@@ -187,7 +192,15 @@ export class HemsEconSyncProvider implements MasterDataSyncProvider {
           ? dataset.latestScheduleDate.toISOString()
           : null,
         jobTypes: { total: dataset.jobs.length, upserted: 0 },
-        customers: { total: dataset.customers.length, active: 0, inactive: 0, upserted: 0 },
+        customers: {
+          total: dataset.customers.length,
+          active: 0,
+          inactive: 0,
+          upserted: 0,
+          classifiedPrivate: 0,
+          classifiedCompany: 0,
+          unclassified: 0,
+        },
         sites: { total: dataset.customers.length, upserted: 0 },
         employees: { total: dataset.employees.length, active: 0, inactive: 0, upserted: 0 },
       };
@@ -204,6 +217,13 @@ export class HemsEconSyncProvider implements MasterDataSyncProvider {
         const mapped = mapHemsCustomerRow(customerRow, cutoffMs);
         if (mapped.isActive) summary.customers.active++;
         else summary.customers.inactive++;
+        if (mapped.customer.customerType === 'private') {
+          summary.customers.classifiedPrivate = (summary.customers.classifiedPrivate ?? 0) + 1;
+        } else if (mapped.customer.customerType === 'company') {
+          summary.customers.classifiedCompany = (summary.customers.classifiedCompany ?? 0) + 1;
+        } else {
+          summary.customers.unclassified = (summary.customers.unclassified ?? 0) + 1;
+        }
         if (!dryRun) {
           await this.persistence.upsertCustomerAndDefaultSite(tenantId, mapped);
         }

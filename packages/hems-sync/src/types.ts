@@ -20,7 +20,15 @@ export interface SyncSummary {
   activeWindowDays: number;
   latestScheduleDate: string | null;
   jobTypes: { total: number; upserted: number };
-  customers: { total: number; active: number; inactive: number; upserted: number };
+  customers: {
+    total: number;
+    active: number;
+    inactive: number;
+    upserted: number;
+    classifiedPrivate?: number;
+    classifiedCompany?: number;
+    unclassified?: number;
+  };
   sites: { total: number; upserted: number };
   employees: { total: number; active: number; inactive: number; upserted: number };
 }
@@ -50,6 +58,8 @@ export interface HemsCustomerRow {
   phone: string | null;
   PlanLabel: string | null;
   LatestWorkDate: Date | null;
+  TotalBookings?: number | null;
+  HasRutOrRotBooking?: boolean | number | null;
 }
 
 export interface HemsEmployeeRow {

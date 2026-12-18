@@ -15,6 +15,7 @@ export {
   HEMS_SOURCE_NAME,
   buildEmployeeUsername,
   buildJobTypeCode,
+  classifyHemsCustomerType,
   formatAddress,
   formatDisplayName,
   mapHemsCustomerRow,
