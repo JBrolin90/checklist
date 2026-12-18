@@ -3,6 +3,7 @@ import {
   createMasterDataRepo,
   createSyncRepo,
   customers,
+  employees,
   users,
   type ChecklistDb,
 } from '@checklist/db';
@@ -108,6 +109,33 @@ export function createDrizzleSyncPersistence(db: ChecklistDb): SyncPersistence {
 
     async upsertEmployee(tenantId, input) {
       const now = new Date();
+      // Sync into decoupled `employees` domain table first (never forces a login account).
+      const [empRecord] = await db
+        .insert(employees)
+        .values({
+          tenantId,
+          displayName: input.displayName,
+          givenName: input.givenName,
+          familyName: input.familyName,
+          email: input.email,
+          isActive: input.isActive,
+          externalSource: input.externalSource,
+          externalId: input.externalId,
+        })
+        .onConflictDoUpdate({
+          target: [employees.tenantId, employees.externalSource, employees.externalId],
+          set: {
+            displayName: input.displayName,
+            givenName: input.givenName,
+            familyName: input.familyName,
+            email: input.email,
+            isActive: input.isActive,
+            updatedAt: now,
+          },
+        })
+        .returning();
+
+      // Upsert corresponding login user record (preserving existing dual customer/employee links!).
       await db
         .insert(users)
         .values({
@@ -118,6 +146,7 @@ export function createDrizzleSyncPersistence(db: ChecklistDb): SyncPersistence {
           familyName: input.familyName,
           role: 'employee',
           roles: ['employee'],
+          employeeId: empRecord?.id ?? null,
           email: input.email,
           isActive: input.isActive,
           externalSource: input.externalSource,
@@ -129,6 +158,7 @@ export function createDrizzleSyncPersistence(db: ChecklistDb): SyncPersistence {
             displayName: input.displayName,
             givenName: input.givenName,
             familyName: input.familyName,
+            employeeId: sql`COALESCE(${users.employeeId}, ${empRecord?.id ?? null})`,
             roles: sql`CASE WHEN 'employee' = ANY(${users.roles}) THEN ${users.roles} ELSE array_append(${users.roles}, 'employee') END`,
             email: input.email,
             isActive: input.isActive,

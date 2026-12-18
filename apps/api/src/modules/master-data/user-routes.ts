@@ -4,6 +4,7 @@ import {
   USER_ROLES,
   normalizeUserRoles,
   updatePreferencesRequestSchema,
+  updateUserLinksSchema,
   updateUserRolesRequestSchema,
 } from '@checklist/shared';
 import type { users } from '@checklist/db';
@@ -24,6 +25,7 @@ function serializeUserRow(u: typeof users.$inferSelect) {
     role: u.role,
     roles: u.roles && u.roles.length > 0 ? u.roles : [u.role],
     customerId: u.customerId,
+    employeeId: u.employeeId ?? null,
     preferredLanguage: u.preferredLanguage,
     email: u.email,
     phone: u.phone,
@@ -110,6 +112,30 @@ export async function registerMasterDataUserRoutes(
         roles,
         ...(body.customerId !== undefined ? { customerId: body.customerId } : {}),
       });
+      if (!updated) throw notFound('User not found');
+      return { user: serializeUserRow(updated) };
+    },
+  );
+
+  app.patch(
+    '/api/v1/users/:userId/links',
+    { preHandler: requireRole('ops_lead', 'sys_admin') },
+    async (request) => {
+      const actor = getAuthUser(request);
+      const { userId } = request.params as { userId: string };
+      assertUuid(userId, 'userId');
+      const body = parseOrThrow(updateUserLinksSchema, request.body);
+      const existing = await ctx.repos.auth.findUserById(actor.tenantId, userId);
+      if (!existing) throw notFound('User not found');
+      if (body.customerId) {
+        const customer = await ctx.repos.master.findCustomerById(actor.tenantId, body.customerId);
+        if (!customer) throw notFound('Customer not found');
+      }
+      if (body.employeeId) {
+        const emp = await ctx.repos.library.findEmployeeRecordById(actor.tenantId, body.employeeId);
+        if (!emp) throw notFound('Employee record not found');
+      }
+      const updated = await ctx.repos.library.updateUserLinks(actor.tenantId, userId, body);
       if (!updated) throw notFound('User not found');
       return { user: serializeUserRow(updated) };
     },

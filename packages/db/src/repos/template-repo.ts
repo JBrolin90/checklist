@@ -1,4 +1,5 @@
 import { and, asc, desc, eq } from 'drizzle-orm';
+import type { RoomCategory } from '@checklist/shared';
 import type { ChecklistDb } from '../client.js';
 import { checklistTemplates, templateJobTypes } from '../schema/checklist.js';
 import { createSiteOverrideRepo } from './site-override-repo.js';
@@ -15,6 +16,7 @@ export interface TemplateJobTypeLinkRecord {
 export interface CreateTemplateInput {
   name: string;
   description?: string | null;
+  category?: RoomCategory | null;
   parentTemplateId?: string | null;
   defaultSourceLanguage?: string;
   jobTypeLinks?: TemplateJobTypeLinkRecord[];
@@ -93,6 +95,7 @@ export function createTemplateRepo(db: ChecklistDb) {
             parentTemplateId: input.parentTemplateId ?? null,
             name: input.name,
             description: input.description ?? null,
+            category: input.category ?? null,
             defaultSourceLanguage: input.defaultSourceLanguage ?? 'sv',
           })
           .returning();
@@ -109,6 +112,7 @@ export function createTemplateRepo(db: ChecklistDb) {
       patch: Partial<{
         name: string;
         description: string | null;
+        category: RoomCategory | null;
         parentTemplateId: string | null;
         defaultSourceLanguage: string;
         isActive: boolean;

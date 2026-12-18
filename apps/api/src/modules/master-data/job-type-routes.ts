@@ -63,6 +63,7 @@ export async function registerJobTypeRoutes(app: FastifyInstance, ctx: ApiContex
         defaultPerSqmRateOre: body.defaultPerSqmRateOre ?? null,
         defaultIsRutEligible: body.defaultIsRutEligible,
         vatRateBps: body.vatRateBps,
+        category: body.category ?? null,
       });
       return reply.status(201).send({ jobType });
     },

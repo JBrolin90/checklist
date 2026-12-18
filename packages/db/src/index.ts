@@ -140,6 +140,19 @@ export {
 
 export { seedSwedishCatalog, type SeedCatalogSummary } from './seed-swedish-catalog.js';
 export {
+  catalogItemRoomBlocks,
+  catalogItems,
+  employees,
+  roomBlockItemLinks,
+} from './schema/library.js';
+export {
+  createLibraryRepo,
+  type CreateCatalogItemInput,
+  type CreateEmployeeRecordInput,
+  type LibraryRepo,
+  type RoomBlockItemLinkRecordInput,
+} from './repos/library-repo.js';
+export {
   ALL_SWEDISH_CATALOG_TRANSLATIONS,
   SEED_TRANSLATION_MODEL_NAME,
   seedSwedishCatalogTranslations,

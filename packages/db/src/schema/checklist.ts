@@ -15,6 +15,7 @@ import type {
   FrequencyType,
   JobPriceSnapshotDto,
   OverrideType,
+  RoomCategory,
 } from '@checklist/shared';
 import { jobTypes, sites, tenants, users } from './core.js';
 
@@ -35,6 +36,7 @@ export const checklistTemplates = pgTable('checklist_templates', {
   parentTemplateId: uuid('parent_template_id'),
   name: text('name').notNull(),
   description: text('description'),
+  category: text('category').$type<RoomCategory>(),
   defaultSourceLanguage: text('default_source_language').notNull().default('sv'),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

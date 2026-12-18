@@ -95,6 +95,7 @@ export interface UserDto {
   role: UserRole;
   roles: UserRole[];
   customerId: string | null;
+  employeeId?: string | null;
   preferredLanguage: SupportedLocale | null;
   email: string | null;
   phone: string | null;
@@ -165,6 +166,7 @@ export interface JobTypeDto {
   defaultPerSqmRateOre?: number | null;
   defaultIsRutEligible?: boolean;
   vatRateBps?: number;
+  category?: 'residential' | 'commercial' | 'property' | null;
   isActive: boolean;
   externalSource: string | null;
   externalId: string | null;
@@ -172,6 +174,7 @@ export interface JobTypeDto {
 
 export * from './types-templates.js';
 export * from './types-structured.js';
+export * from './types-library.js';
 
 export interface JobAssignmentDto {
   jobId: string;

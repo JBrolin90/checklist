@@ -3,6 +3,7 @@ export * from './roles.js';
 export * from './schemas/auth.js';
 export * from './schemas/master-data.js';
 export * from './schemas/structured.js';
+export * from './schemas/library.js';
 export * from './schemas/templates.js';
 export * from './schemas/jobs.js';
 export * from './jit-resolver.js';

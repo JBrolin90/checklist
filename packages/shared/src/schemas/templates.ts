@@ -42,6 +42,7 @@ export const createTemplateRequestSchema = z
     parentTemplateId: z.string().uuid().nullable().optional(),
     name: z.string().trim().min(1).max(200),
     description: z.string().trim().max(1000).nullable().optional(),
+    category: z.enum(['residential', 'commercial', 'property']).nullable().optional(),
     defaultSourceLanguage: supportedLocaleSchema.default('sv'),
     items: z.array(templateItemInputSchema).max(500).default([]),
     blocks: z.array(templateBlockInputSchema).max(100).optional(),
@@ -61,6 +62,7 @@ export const createTemplateRequestSchema = z
 export const updateTemplateRequestSchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
   description: z.string().trim().max(1000).nullable().optional(),
+  category: z.enum(['residential', 'commercial', 'property']).nullable().optional(),
   parentTemplateId: z.string().uuid().nullable().optional(),
   defaultSourceLanguage: supportedLocaleSchema.optional(),
   isActive: z.boolean().optional(),

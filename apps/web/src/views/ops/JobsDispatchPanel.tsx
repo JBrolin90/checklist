@@ -130,7 +130,7 @@ export function JobsDispatchPanel() {
           <label className="cl-label">
             Job Type
             <select className="cl-select" value={jobTypeId} onChange={(e) => setJobTypeId(e.target.value)}>
-              {jobTypes.map((jt) => <option key={jt.id} value={jt.id}>{jt.translatedName ?? jt.name}</option>)}
+              {jobTypes.filter((jt) => jt.isActive).map((jt) => <option key={jt.id} value={jt.id}>{jt.translatedName ?? jt.name}</option>)}
             </select>
           </label>
           <label className="cl-label">

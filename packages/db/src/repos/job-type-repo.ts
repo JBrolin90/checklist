@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import type { PricingMode } from '@checklist/shared';
+import type { PricingMode, RoomCategory } from '@checklist/shared';
 import type { ChecklistDb } from '../client.js';
 import { jobTypes } from '../schema/core.js';
 
@@ -13,6 +13,7 @@ export interface CreateJobTypeInput {
   defaultPerSqmRateOre?: number | null;
   defaultIsRutEligible?: boolean;
   vatRateBps?: number;
+  category?: RoomCategory | null;
   externalSource?: string | null;
   externalId?: string | null;
 }
@@ -33,6 +34,7 @@ export function createJobTypeRepo(db: ChecklistDb) {
           defaultPerSqmRateOre: input.defaultPerSqmRateOre ?? null,
           defaultIsRutEligible: input.defaultIsRutEligible ?? true,
           vatRateBps: input.vatRateBps ?? 2500,
+          category: input.category ?? null,
           externalSource: input.externalSource ?? null,
           externalId: input.externalId ?? null,
         })
@@ -74,6 +76,7 @@ export function createJobTypeRepo(db: ChecklistDb) {
         defaultPerSqmRateOre: number | null;
         defaultIsRutEligible: boolean;
         vatRateBps: number;
+        category: RoomCategory | null;
         isActive: boolean;
       }>,
     ) {

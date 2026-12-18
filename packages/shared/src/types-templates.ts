@@ -4,6 +4,7 @@ import type {
   ChecklistItemOrigin,
   FrequencyType,
   JobPriceSnapshotDto,
+  RoomCategory,
   SiteRoomDto,
   TemplateBlockDto,
 } from './types-structured.js';
@@ -66,6 +67,7 @@ export interface ChecklistTemplateDto {
   parentTemplateId?: string | null;
   name: string;
   description?: string | null;
+  category?: RoomCategory | null;
   defaultSourceLanguage?: SupportedLocale;
   version: number;
   isActive: boolean;

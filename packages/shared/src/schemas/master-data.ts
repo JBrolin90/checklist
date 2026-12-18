@@ -94,6 +94,7 @@ export const createJobTypeRequestSchema = z.object({
   defaultPerSqmRateOre: z.number().int().min(0).max(10_000_000).nullable().optional(),
   defaultIsRutEligible: z.boolean().default(true),
   vatRateBps: z.number().int().min(0).max(10_000).default(2500),
+  category: z.enum(['residential', 'commercial', 'property']).nullable().optional(),
 });
 
 export const updateJobTypeRequestSchema = z.object({
@@ -105,6 +106,7 @@ export const updateJobTypeRequestSchema = z.object({
   defaultPerSqmRateOre: z.number().int().min(0).max(10_000_000).nullable().optional(),
   defaultIsRutEligible: z.boolean().optional(),
   vatRateBps: z.number().int().min(0).max(10_000).optional(),
+  category: z.enum(['residential', 'commercial', 'property']).nullable().optional(),
   isActive: z.boolean().optional(),
 });
 

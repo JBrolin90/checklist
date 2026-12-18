@@ -105,6 +105,7 @@ export async function registerTemplateRoutes(
         : await ctx.repos.template.createTemplate(actor.tenantId, {
             name: body.name,
             description: body.description ?? null,
+            category: body.category ?? null,
             parentTemplateId: body.parentTemplateId ?? null,
             defaultSourceLanguage: body.defaultSourceLanguage,
             jobTypeLinks: links,

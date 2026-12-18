@@ -9,6 +9,7 @@ import {
   createDbPool,
   createExecutionRepo,
   createJobRepo,
+  createLibraryRepo,
   createMasterDataRepo,
   createRetentionRepo,
   createSiteStructureRepo,
@@ -48,6 +49,7 @@ import { RetentionService } from './modules/retention/service.js';
 import { registerRetentionRoutes } from './modules/retention/routes.js';
 import { registerAdminRoutes } from './modules/admin/routes.js';
 import { registerCatalogRoutes } from './modules/catalog/routes.js';
+import { registerLibraryRoutes } from './modules/library/routes.js';
 import { registerSiteStructureRoutes } from './modules/catalog/site-structure-routes.js';
 
 export interface BuildServerDeps {
@@ -84,6 +86,7 @@ export async function buildServer(deps: BuildServerDeps = {}): Promise<BuiltServ
     master: createMasterDataRepo(db),
     template: createTemplateRepo(db),
     catalog: createCatalogRepo(db),
+    library: createLibraryRepo(db),
     siteStructure: createSiteStructureRepo(db),
     job: createJobRepo(db),
     execution: createExecutionRepo(db),
@@ -243,6 +246,7 @@ export async function buildServer(deps: BuildServerDeps = {}): Promise<BuiltServ
   await registerMasterDataRoutes(app, ctx);
   await registerTemplateRoutes(app, ctx);
   await registerCatalogRoutes(app, ctx);
+  await registerLibraryRoutes(app, ctx);
   await registerSiteStructureRoutes(app, ctx);
   await registerJobRoutes(app, ctx);
   await registerMediaRoutes(app, ctx);

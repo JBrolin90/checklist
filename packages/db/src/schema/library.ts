@@ -1,0 +1,105 @@
+import {
+  boolean,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import type {
+  AddonPricingMode,
+  CalendarUnit,
+  FrequencyType,
+} from '@checklist/shared';
+import { tenants } from './core.js';
+import { roomBlocks } from './catalog.js';
+
+export const employees = pgTable(
+  'employees',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    displayName: text('display_name').notNull(),
+    givenName: text('given_name'),
+    familyName: text('family_name'),
+    email: text('email'),
+    phone: text('phone'),
+    isActive: boolean('is_active').notNull().default(true),
+    lastSessionAt: timestamp('last_session_at', { withTimezone: true }),
+    externalSource: text('external_source'),
+    externalId: text('external_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('uq_employees_tenant_external').on(t.tenantId, t.externalSource, t.externalId),
+    index('idx_employees_tenant_active').on(t.tenantId, t.isActive),
+  ],
+);
+
+export const catalogItems = pgTable(
+  'catalog_items',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    sourceLanguage: text('source_language').notNull().default('sv'),
+    sourceText: text('source_text').notNull(),
+    instructions: text('instructions'),
+    prerequisites: text('prerequisites'),
+    frequencyType: text('frequency_type').$type<FrequencyType>().notNull().default('every_visit'),
+    cadenceInterval: integer('cadence_interval'),
+    cadenceOffset: integer('cadence_offset'),
+    calendarUnit: text('calendar_unit').$type<CalendarUnit>(),
+    estimatedMinutes: integer('estimated_minutes').notNull().default(10),
+    pricingMode: text('pricing_mode').$type<AddonPricingMode>().notNull().default('hourly'),
+    defaultPriceOre: integer('default_price_ore').notNull().default(0),
+    unitLabel: text('unit_label'),
+    isRutEligible: boolean('is_rut_eligible').notNull().default(true),
+    customerBookable: boolean('customer_bookable').notNull().default(true),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('uq_catalog_items_tenant_code').on(t.tenantId, t.code),
+    index('idx_catalog_items_tenant_active').on(t.tenantId, t.isActive),
+  ],
+);
+
+export const catalogItemRoomBlocks = pgTable(
+  'catalog_item_room_blocks',
+  {
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    itemId: uuid('item_id').notNull().references(() => catalogItems.id, { onDelete: 'cascade' }),
+    roomBlockId: uuid('room_block_id').notNull().references(() => roomBlocks.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.itemId, t.roomBlockId] })],
+);
+
+export const roomBlockItemLinks = pgTable(
+  'room_block_item_links',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    roomBlockId: uuid('room_block_id').notNull().references(() => roomBlocks.id, { onDelete: 'cascade' }),
+    itemId: uuid('item_id').notNull().references(() => catalogItems.id, { onDelete: 'cascade' }),
+    sortOrder: integer('sort_order').notNull().default(0),
+    overrideEstimatedMinutes: integer('override_estimated_minutes'),
+    overrideFrequencyType: text('override_frequency_type').$type<FrequencyType>(),
+    overrideCadenceInterval: integer('override_cadence_interval'),
+    overrideCadenceOffset: integer('override_cadence_offset'),
+    overrideCalendarUnit: text('override_calendar_unit').$type<CalendarUnit>(),
+    overrideInstructions: text('override_instructions'),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('uq_room_block_item_links_pair').on(t.roomBlockId, t.itemId),
+    index('idx_room_block_item_links_tenant_block').on(t.tenantId, t.roomBlockId),
+  ],
+);

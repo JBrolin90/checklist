@@ -6,7 +6,9 @@ import {
   type SupportedLocale,
   type UserRole,
 } from '@checklist/shared';
+import type { EmployeeRecordDto } from '@checklist/shared';
 import { api } from '../../api/endpoints.js';
+import { libraryApi } from '../../api/library-endpoints.js';
 import type { CustomerDto, UserDto } from '../../api/types.js';
 import { RoleSelector } from '../../components/RoleSelector.js';
 import { RoleBadge } from '../../components/StatusBadge.js';
@@ -20,6 +22,7 @@ export function UsersInvitePanel() {
 
   const [users, setUsers] = useState<UserDto[]>([]);
   const [customers, setCustomers] = useState<CustomerDto[]>([]);
+  const [employees, setEmployees] = useState<EmployeeRecordDto[]>([]);
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [selectedRoles, setSelectedRoles] = useState<UserRole[]>(['employee']);
@@ -29,13 +32,19 @@ export function UsersInvitePanel() {
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [editRoles, setEditRoles] = useState<UserRole[]>([]);
   const [editCustomerId, setEditCustomerId] = useState('');
+  const [editEmployeeId, setEditEmployeeId] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [uRes, cRes] = await Promise.all([api.listUsers(), api.listCustomers()]);
+      const [uRes, cRes, eRes] = await Promise.all([
+        api.listUsers(),
+        api.listCustomers(),
+        libraryApi.listEmployeeRecords(),
+      ]);
       setUsers(uRes.users);
       setCustomers(cRes.customers);
+      setEmployees(eRes.employees);
       setCustomerId((p) => p || cRes.customers[0]?.id || '');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
@@ -74,7 +83,11 @@ export function UsersInvitePanel() {
     try {
       await api.updateUserRoles(u.id, {
         roles: editRoles,
-        customerId: editRoles.includes('customer') ? (editCustomerId || u.customerId || customers[0]?.id || null) : null,
+        customerId: editCustomerId || null,
+      });
+      await libraryApi.updateUserLinks(u.id, {
+        customerId: editCustomerId || null,
+        employeeId: editEmployeeId || null,
       });
       setEditingUserId(null);
       await load();
@@ -148,7 +161,8 @@ export function UsersInvitePanel() {
                         onClick={() => {
                           setEditingUserId(u.id);
                           setEditRoles(uRoles);
-                          setEditCustomerId(u.customerId ?? customers[0]?.id ?? '');
+                          setEditCustomerId(u.customerId ?? '');
+                          setEditEmployeeId(u.employeeId ?? '');
                         }}
                       >
                         {t('users.editRoles')}
@@ -159,11 +173,22 @@ export function UsersInvitePanel() {
                 {isEditing && (
                   <div className="cl-stack" style={{ gap: 'var(--cl-space-2)' }}>
                     <RoleSelector selectedRoles={editRoles} onChange={setEditRoles} allowSysAdmin={allowSysAdmin} />
-                    {editRoles.includes('customer') && (
-                      <select className="cl-select" value={editCustomerId} onChange={(e) => setEditCustomerId(e.target.value)}>
-                        {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                      </select>
-                    )}
+                    <div className="cl-grid-2">
+                      <label className="cl-label">
+                        {t('users.linkedCustomer')}
+                        <select className="cl-select" value={editCustomerId} onChange={(e) => setEditCustomerId(e.target.value)}>
+                          <option value="">{t('users.noLink')}</option>
+                          {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                        </select>
+                      </label>
+                      <label className="cl-label">
+                        {t('users.linkedEmployee')}
+                        <select className="cl-select" value={editEmployeeId} onChange={(e) => setEditEmployeeId(e.target.value)}>
+                          <option value="">{t('users.noLink')}</option>
+                          {employees.map((emp) => <option key={emp.id} value={emp.id}>{emp.displayName}</option>)}
+                        </select>
+                      </label>
+                    </div>
                     <div className="cl-row">
                       <button type="button" className="cl-btn cl-btn-sm cl-btn-primary" disabled={editRoles.length === 0} onClick={() => void handleSaveRoles(u)}>
                         {t('users.saveRoles')}

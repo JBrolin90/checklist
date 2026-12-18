@@ -5,6 +5,7 @@ import type {
   ChecklistDb,
   ExecutionRepo,
   JobRepo,
+  LibraryRepo,
   MasterDataRepo,
   RetentionRepo,
   SiteStructureRepo,
@@ -63,6 +64,7 @@ export interface ApiRepos {
   master: MasterDataRepo;
   template: TemplateRepo;
   catalog: CatalogRepo;
+  library: LibraryRepo;
   siteStructure: SiteStructureRepo;
   job: JobRepo;
   execution: ExecutionRepo;

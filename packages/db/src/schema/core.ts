@@ -9,7 +9,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import type { CustomerType, PricingMode } from '@checklist/shared';
+import type { CustomerType, PricingMode, RoomCategory } from '@checklist/shared';
 
 export type UserRole = 'employee' | 'customer' | 'ops_lead' | 'sys_admin';
 export type CustomerStatus = 'active' | 'inactivity_warned' | 'inactive' | 'purged';
@@ -42,6 +42,7 @@ export const jobTypes = pgTable(
     defaultPerSqmRateOre: integer('default_per_sqm_rate_ore'),
     defaultIsRutEligible: boolean('default_is_rut_eligible').notNull().default(true),
     vatRateBps: integer('vat_rate_bps').notNull().default(2500),
+    category: text('category').$type<RoomCategory>(),
     isActive: boolean('is_active').notNull().default(true),
     externalSource: text('external_source'),
     externalId: text('external_id'),
@@ -152,6 +153,7 @@ export const users = pgTable(
     preferredLanguage: text('preferred_language'),
     passwordHash: text('password_hash'),
     customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'set null' }),
+    employeeId: uuid('employee_id'),
     isActive: boolean('is_active').notNull().default(true),
     activatedAt: timestamp('activated_at', { withTimezone: true }),
     externalSource: text('external_source'),
