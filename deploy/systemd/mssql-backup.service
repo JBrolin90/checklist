@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly SQL Server 2022 Express Backup (Option A, zstd, 7-day retention)
+Requires=mssql.service
+After=mssql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/mssql-backup.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6

@@ -1,0 +1,23 @@
+[Unit]
+Description=Microsoft SQL Server 2022 Express (HEMS_Econ & BLA)
+After=network-online.target var-lib-mssql-data.mount
+RequiresMountsFor=/var/lib/mssql/data /var/backups/mssql/staging
+
+[Container]
+Image=mcr.microsoft.com/mssql/server:2022-latest
+ContainerName=mssql
+EnvironmentFile=/etc/checklist/mssql.env
+PublishPort=1433:1433
+Volume=/var/lib/mssql/data:/var/opt/mssql:Z
+Volume=/var/backups/mssql/staging:/var/opt/mssql/backup:Z
+StopTimeout=40
+PodmanArgs=--memory=2560m --memory-swap=3072m
+
+[Service]
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=120
+TimeoutStopSec=50
+
+[Install]
+WantedBy=multi-user.target

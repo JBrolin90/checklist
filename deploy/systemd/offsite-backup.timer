@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly Encrypted Off-Site Backup Timer (Google Drive)
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

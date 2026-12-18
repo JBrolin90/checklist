@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly PostgreSQL Backup (checklist, custom zstd, 7-day retention)
+Requires=postgresql.service
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pg-backup.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6

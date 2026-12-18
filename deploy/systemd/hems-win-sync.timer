@@ -1,0 +1,13 @@
+[Unit]
+Description=Best-Effort HEMS_Econ Sync Timer (4x Daily)
+
+[Timer]
+OnCalendar=*-*-* 07:30:00
+OnCalendar=*-*-* 12:30:00
+OnCalendar=*-*-* 17:30:00
+OnCalendar=*-*-* 21:30:00
+RandomizedDelaySec=5m
+Persistent=false
+
+[Install]
+WantedBy=timers.target

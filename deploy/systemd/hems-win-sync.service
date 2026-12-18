@@ -1,0 +1,13 @@
+[Unit]
+Description=Best-Effort Sync of HEMS_Econ from Windows SQL Server to Local SQL Server 2022 Express
+Requires=mssql.service
+After=network-online.target mssql.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/checklist/hems-win-sync.env
+ExecStart=/usr/bin/node /usr/local/sbin/hems-win-sync.mjs
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+TimeoutStartSec=180

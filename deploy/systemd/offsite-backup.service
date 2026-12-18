@@ -1,0 +1,12 @@
+[Unit]
+Description=Encrypted Off-Site Backup Sync to Google Drive (rclone crypt)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/offsite-backup.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+TimeoutStartSec=900

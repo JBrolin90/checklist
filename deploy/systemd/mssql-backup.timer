@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly SQL Server 2022 Express Backup Timer
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
