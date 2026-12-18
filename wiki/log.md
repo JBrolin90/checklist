@@ -2,7 +2,7 @@
 title: Project & Wiki Changelog
 pillar: governance
 status: active
-updated: 2026-12-16
+updated: 2026-12-18
 sources:
   - git log --oneline
 related:
@@ -76,3 +76,7 @@ This log records architectural milestones, builds, live deployments, and wiki up
 ## 2026-12-16 — Structured Checklist Design, Hybrid Cadences, Swedish Catalog & RUT/B2B Pricing (`feat/structured-checklists`)
 - **Action:** Implemented the 3-tier composable structured checklist system on branch `feat/structured-checklists`: migration `0005_structured_checklists_pricing.sql` (`room_blocks`, `room_block_items`, `checklist_addons`, `addon_items`, `template_blocks`, `site_rooms`, `site_addon_configs`, `job_addons`, `site_item_completions`, `checklist_templates.parent_template_id`, integer-öre pricing columns on `job_types`/`customers`/`sites`, and `modify` site overrides); pure `resolveStructuredChecklist` and integer-öre `calculateJobPriceEstimate` (RUT 50% vs B2B `exkl. moms`); idempotent `seedSwedishCatalog` (*Hemstädning*, *Storstädning*, *Flyttstädning [Mäklarsamfundet]*, *Visningsstädning*, *Kontorsstädning*, *Trappstädning*, 10 Room Blocks, 6 Add-Ons); fail-closed Employee price sanitizer (`sanitizer.ts`); 5-context LLM translation (`checklist_instruction`, `checklist_prerequisite`, `addon_name`); `checklist-admin seed-catalog`/`list-room-blocks`/`list-addons`; and Web + Mobile Catalog, Site Room multiplicity, Visit # + RUT preview, and collapsible room cards.
 - **Docs Updated:** [docs/PRD.md](../docs/PRD.md), [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md), [docs/TASKS.md](../docs/TASKS.md), [docs/sysadmin-guide.md](../docs/sysadmin-guide.md), [Codebase & Packages](02-development/codebase-and-packages.md), [Ops Lead Guide](03-usage/ops-lead-guide.md), [Employee Guide](03-usage/employee-guide.md), [Customer Guide](03-usage/customer-guide.md), [Sys Admin Handbook](03-usage/sysadmin-and-cli.md), and [Security & Privacy](05-operations/security-and-privacy.md).
+
+## 2026-12-18 — Hosted Dev Server on `192.168.2.9` (`systemd` + Caddy)
+- **Action:** Provisioned Debian 13 (`trixie`) host `192.168.2.9` (`docker`) with Node.js `v22.24.0`, Caddy `2.6.2`, and `poppler-utils`; synced branch `feat/structured-checklists` to `/opt/checklist` under system user `checklist`; configured `/etc/checklist/api.env` (`0640 root:checklist`, `NODE_ENV=development`, `HOST=127.0.0.1`, `PORT=3001`, `DATABASE_URL=postgres://checklist:checklist@127.0.0.1:5432/checklist`, `DATABASE_SCHEMA=checklist_v2`, `HEMS_SQL_HOST=127.0.0.1`); built workspaces and installed `/usr/local/bin/checklist-admin`; applied additive migrations `0002`–`0005` cleanly to `checklist_v2` (preserving all `124` customers and existing users); and enabled `/etc/systemd/system/checklist-api.service` + HTTP-only `:80` `/etc/caddy/Caddyfile` (`caddy.service`), verified via `/health`, `/ready`, `/openapi.json`, Web SPA `/`, and fail-closed `/api/v1/auth/me`.
+- **Docs Updated:** [Dev Environment](02-development/dev-environment.md) and [Index](index.md).

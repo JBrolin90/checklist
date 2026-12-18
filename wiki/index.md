@@ -2,7 +2,7 @@
 title: Checklist Management System V2 — LLM Wiki Index
 pillar: root
 status: active
-updated: 2026-12-12
+updated: 2026-12-18
 sources:
   - Prompt1.md
   - docs/PRD.md
@@ -68,7 +68,7 @@ flowchart LR
 ### Pillar 2 — Development (`02-development/`)
 | Page | Summary | Link |
 |---|---|---|
-| **Dev Environment** | Fedora workstation setup, `.env`, dev PG (`192.168.2.9`), local `llama.cpp`, `HEMS_Econ` | [dev-environment.md](02-development/dev-environment.md) |
+| **Dev Environment** | Fedora workstation setup, `.env`, hosted `192.168.2.9` `systemd` + Caddy dev server (`checklist_v2`), local `llama.cpp`, `HEMS_Econ` | [dev-environment.md](02-development/dev-environment.md) |
 | **Codebase & Packages** | 8 extractable `packages/*`, 4 `apps/*`, `< 300`-line rule, AI role ownership | [codebase-and-packages.md](02-development/codebase-and-packages.md) |
 | **Testing & Quality** | Unit suites, isolated PG test schemas, live CLI-to-API tests, purity guards | [testing-and-quality.md](02-development/testing-and-quality.md) |
 
