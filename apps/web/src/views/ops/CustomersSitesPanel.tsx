@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { CUSTOMER_TYPES, type CustomerType } from '@checklist/shared';
 import { api } from '../../api/endpoints.js';
 import type {
   ChecklistTemplateDto,
@@ -25,12 +26,13 @@ function findDefaultTemplateForJobType(
 }
 
 export function CustomersSitesPanel() {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const [customers, setCustomers] = useState<CustomerDto[]>([]);
   const [sites, setSites] = useState<SiteDto[]>([]);
   const [jobTypes, setJobTypes] = useState<JobTypeDto[]>([]);
   const [templates, setTemplates] = useState<ChecklistTemplateDto[]>([]);
   const [name, setName] = useState('');
+  const [customerType, setCustomerType] = useState<CustomerType | ''>('');
   const [defaultSiteName, setDefaultSiteName] = useState('');
   const [defaultJobTypeId, setDefaultJobTypeId] = useState('');
   const [baseTemplateId, setBaseTemplateId] = useState('');
@@ -47,7 +49,7 @@ export function CustomersSitesPanel() {
       const [cRes, sRes, jtRes, tplRes] = await Promise.all([
         api.listCustomers(),
         api.listSites(),
-        api.listJobTypes(),
+        api.listJobTypes(locale),
         api.listTemplates(),
       ]);
       setCustomers(cRes.customers);
@@ -58,7 +60,7 @@ export function CustomersSitesPanel() {
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
     }
-  }, [t]);
+  }, [locale, t]);
 
   useEffect(() => {
     void load();
@@ -77,12 +79,15 @@ export function CustomersSitesPanel() {
     try {
       await api.createCustomer({
         name: name.trim(),
+        customerType: customerType || null,
+        isRutEligible: customerType === 'company' ? false : undefined,
         defaultJobTypeId: defaultJobTypeId || null,
         baseTemplateId: baseTemplateId || null,
         defaultRequiresSignoff,
         defaultSiteName: defaultSiteName.trim() || undefined,
       });
       setName('');
+      setCustomerType('');
       setDefaultSiteName('');
       setDefaultJobTypeId('');
       setBaseTemplateId('');
@@ -113,7 +118,13 @@ export function CustomersSitesPanel() {
 
   const patchCustomer = async (
     customerId: string,
-    patch: { status?: 'active' | 'inactive'; defaultJobTypeId?: string | null; baseTemplateId?: string | null },
+    patch: {
+      status?: 'active' | 'inactive';
+      customerType?: CustomerType | null;
+      isRutEligible?: boolean | null;
+      defaultJobTypeId?: string | null;
+      baseTemplateId?: string | null;
+    },
   ) => {
     setError(null);
     try {
@@ -142,10 +153,18 @@ export function CustomersSitesPanel() {
         <form className="cl-card cl-stack" onSubmit={(e) => void handleCreateCustomer(e)}>
           <h3 style={{ margin: 0 }}>{t('opsLead.createCustomer')}</h3>
           <input className="cl-input" placeholder="Customer name" required value={name} onChange={(e) => setName(e.target.value)} />
+          <select className="cl-select" value={customerType} onChange={(e) => setCustomerType(e.target.value as CustomerType | '')}>
+            <option value="">{t('opsLead.customerType')}: {t('opsLead.customerUnclassified')}</option>
+            {CUSTOMER_TYPES.map((ct) => (
+              <option key={ct} value={ct}>
+                {ct === 'private' ? t('opsLead.customerPrivate') : t('opsLead.customerCompany')}
+              </option>
+            ))}
+          </select>
           <input className="cl-input" placeholder="Default site name (optional)" value={defaultSiteName} onChange={(e) => setDefaultSiteName(e.target.value)} />
           <select className="cl-select" value={defaultJobTypeId} onChange={(e) => handleNewCustomerJobType(e.target.value)}>
             <option value="">Default Job Type (optional)</option>
-            {jobTypes.map((jt) => <option key={jt.id} value={jt.id}>{jt.name}</option>)}
+            {jobTypes.map((jt) => <option key={jt.id} value={jt.id}>{jt.translatedName ?? jt.name}</option>)}
           </select>
           <select className="cl-select" value={baseTemplateId} onChange={(e) => setBaseTemplateId(e.target.value)}>
             <option value="">{t('opsLead.baseChecklist')} (auto from job type)</option>
@@ -180,6 +199,23 @@ export function CustomersSitesPanel() {
                   <div className="cl-row">
                     <strong>{customer.name}</strong>
                     <CustomerStatusBadge status={customer.status} />
+                    <select
+                      className="cl-select"
+                      style={{ width: 'auto' }}
+                      aria-label={t('opsLead.customerType')}
+                      value={customer.customerType ?? ''}
+                      onChange={(e) => {
+                        const next = (e.target.value || null) as CustomerType | null;
+                        void patchCustomer(customer.id, {
+                          customerType: next,
+                          ...(next === 'company' ? { isRutEligible: false } : {}),
+                        });
+                      }}
+                    >
+                      <option value="">{t('opsLead.customerUnclassified')}</option>
+                      <option value="private">{t('opsLead.customerPrivate')}</option>
+                      <option value="company">{t('opsLead.customerCompany')}</option>
+                    </select>
                   </div>
                   <button
                     type="button"
@@ -203,7 +239,7 @@ export function CustomersSitesPanel() {
                     }
                   >
                     <option value="">Default Job Type: None</option>
-                    {jobTypes.map((jt) => <option key={jt.id} value={jt.id}>{jt.name}</option>)}
+                    {jobTypes.map((jt) => <option key={jt.id} value={jt.id}>{jt.translatedName ?? jt.name}</option>)}
                   </select>
                   <select
                     className="cl-select"

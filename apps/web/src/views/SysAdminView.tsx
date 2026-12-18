@@ -9,6 +9,7 @@ import type {
   UserDto,
 } from '../api/types.js';
 import { useLocale } from '../context/LocaleContext.js';
+import { SysAdminDurationSettingsCard } from './SysAdminDurationSettingsCard.js';
 import { SysAdminUsersCard } from './SysAdminUsersCard.js';
 
 export function SysAdminView() {
@@ -191,6 +192,8 @@ export function SysAdminView() {
           </ul>
         </div>
       </div>
+
+      <SysAdminDurationSettingsCard onError={setError} />
 
       <SysAdminUsersCard
         users={users}

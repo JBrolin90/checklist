@@ -16,7 +16,7 @@ import { useLocale } from '../../context/LocaleContext.js';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh.js';
 
 export function JobsDispatchPanel() {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const [sites, setSites] = useState<SiteDto[]>([]);
   const [customers, setCustomers] = useState<CustomerDto[]>([]);
   const [jobTypes, setJobTypes] = useState<JobTypeDto[]>([]);
@@ -38,9 +38,9 @@ export function JobsDispatchPanel() {
       const [sRes, cRes, jtRes, tplRes, adRes, uRes] = await Promise.all([
         api.listSites(),
         api.listCustomers(),
-        api.listJobTypes(),
+        api.listJobTypes(locale),
         api.listTemplates(),
-        catalogApi.listAddons(),
+        catalogApi.listAddons(locale),
         api.listUsers('employee'),
       ]);
       setSites(sRes.sites);
@@ -54,7 +54,7 @@ export function JobsDispatchPanel() {
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
     }
-  }, [t]);
+  }, [locale, t]);
 
   const loadJobs = useCallback(async () => {
     setError(null);
@@ -64,7 +64,7 @@ export function JobsDispatchPanel() {
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
     }
-  }, [t]);
+  }, [locale, t]);
 
   useEffect(() => {
     void loadMaster();
@@ -130,7 +130,7 @@ export function JobsDispatchPanel() {
           <label className="cl-label">
             Job Type
             <select className="cl-select" value={jobTypeId} onChange={(e) => setJobTypeId(e.target.value)}>
-              {jobTypes.map((jt) => <option key={jt.id} value={jt.id}>{jt.name}</option>)}
+              {jobTypes.map((jt) => <option key={jt.id} value={jt.id}>{jt.translatedName ?? jt.name}</option>)}
             </select>
           </label>
           <label className="cl-label">
@@ -185,7 +185,7 @@ export function JobsDispatchPanel() {
                       )
                     }
                   />
-                  <span>{a.name} ({a.estimatedMinutes}m)</span>
+                  <span>{a.translatedName ?? a.name} ({a.estimatedMinutes}m)</span>
                 </label>
               ))}
             </div>

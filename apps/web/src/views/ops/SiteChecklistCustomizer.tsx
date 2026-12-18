@@ -126,6 +126,15 @@ export function SiteChecklistCustomizer({
 
   const custMap = new Map(customers.map((c) => [c.id, c]));
   const activeSite = sites.find((s) => s.id === selectedSiteId) ?? null;
+  const activeCustomer = activeSite ? custMap.get(activeSite.customerId) ?? null : null;
+  const siteRoomBlockIds = new Set((resolved?.siteRooms ?? []).map((r) => r.roomBlockId));
+  const applicableAddons =
+    siteRoomBlockIds.size === 0
+      ? addons
+      : addons.filter((a) => {
+          const scoped = a.applicableRoomBlockIds ?? [];
+          return scoped.length === 0 || scoped.some((id) => siteRoomBlockIds.has(id));
+        });
 
   return (
     <div className="cl-card cl-stack">
@@ -164,6 +173,8 @@ export function SiteChecklistCustomizer({
       {activeSite && (
         <SitePricingProfileForm
           site={activeSite}
+          customerType={activeCustomer?.customerType}
+          customerIsRutEligible={activeCustomer?.isRutEligible}
           onSaved={async () => {
             await onBaseChanged?.();
             await loadResolved();
@@ -203,6 +214,11 @@ export function SiteChecklistCustomizer({
                   {t('opsLead.estimatedTime')}: {resolved.estimatedMinutes ?? 0} min
                 </span>
               </div>
+              {(resolved.occupancyExtraMinutes ?? 0) > 0 && (
+                <span className="cl-muted">
+                  {t('opsLead.occupancyExtraMin')}: +{resolved.occupancyExtraMinutes} min
+                </span>
+              )}
               <strong>
                 {resolved.effectiveTemplate
                   ? `${resolved.effectiveTemplate.name} (${resolved.resolvedItems.length} active)`
@@ -227,17 +243,17 @@ export function SiteChecklistCustomizer({
             </div>
           </div>
 
-          {addons.length > 0 && (
+          {applicableAddons.length > 0 && (
             <div className="cl-row">
               <span className="cl-muted">{t('opsLead.addons')}:</span>
-              {addons.map((a) => (
+              {applicableAddons.map((a) => (
                 <button
                   key={a.id}
                   type="button"
                   className={`cl-role-chip ${previewAddonIds.includes(a.id) ? 'cl-role-chip-active' : ''}`}
                   onClick={() => togglePreviewAddon(a.id)}
                 >
-                  + {a.name} ({a.estimatedMinutes}m)
+                  + {a.translatedName ?? a.name} ({a.estimatedMinutes}m)
                 </button>
               ))}
             </div>

@@ -21,12 +21,30 @@ export async function registerJobTypeRoutes(app: FastifyInstance, ctx: ApiContex
       request.headers['accept-language'],
     );
     const items = await ctx.repos.master.listJobTypes(actor.tenantId);
-    const translated = await ctx.translationOrchestrator.translateJobTypes(
-      actor.tenantId,
-      items,
-      viewerLang,
-    );
-    return { viewerLanguage: viewerLang, jobTypes: translated };
+    const [translated, trDescriptions] = await Promise.all([
+      ctx.translationOrchestrator.translateJobTypes(actor.tenantId, items, viewerLang),
+      ctx.translationOrchestrator.translateEntries(
+        actor.tenantId,
+        'checklist_instruction',
+        viewerLang,
+        items
+          .filter((jt) => jt.description)
+          .map((jt) => ({
+            key: jt.id,
+            sourceLanguage: jt.sourceLanguage,
+            sourceText: jt.description!,
+          })),
+      ),
+    ]);
+    return {
+      viewerLanguage: viewerLang,
+      jobTypes: translated.map((jt) => ({
+        ...jt,
+        translatedDescription: jt.description
+          ? (trDescriptions.get(jt.id)?.translatedText ?? jt.description)
+          : null,
+      })),
+    };
   });
 
   app.post(

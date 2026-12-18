@@ -1,7 +1,13 @@
 import { useState, type FormEvent } from 'react';
-import type { RoomBlockDto, SiteRoomDto } from '@checklist/shared';
+import {
+  formatFloorLabel,
+  type RoomBlockDto,
+  type SiteRoomDto,
+} from '@checklist/shared';
 import { catalogApi } from '../../api/catalog-endpoints.js';
 import { useLocale } from '../../context/LocaleContext.js';
+
+const FLOOR_CHOICES = [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
 export interface SiteRoomsEditorProps {
   siteId: string;
@@ -18,9 +24,10 @@ export function SiteRoomsEditor({
   onChanged,
   onError,
 }: SiteRoomsEditorProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const [blockId, setBlockId] = useState(roomBlocks[0]?.id ?? '');
   const [label, setLabel] = useState('');
+  const [floor, setFloor] = useState(0);
   const [extraMin, setExtraMin] = useState(0);
 
   const selectedBlockId = blockId || roomBlocks[0]?.id || '';
@@ -33,14 +40,24 @@ export function SiteRoomsEditor({
     try {
       await catalogApi.createSiteRoom(siteId, {
         roomBlockId: selectedBlockId,
-        label: label.trim() || `${block?.name ?? 'Rum'} ${sameBlockCount + 1}`,
-        sourceLanguage: 'sv',
+        label: label.trim() || `${block?.translatedName ?? block?.name ?? 'Rum'} ${sameBlockCount + 1}`,
+        sourceLanguage: locale,
         quantityIndex: sameBlockCount + 1,
+        floor,
         extraMinutes: extraMin,
         sortOrder: (rooms.length + 1) * 10,
       });
       setLabel('');
       setExtraMin(0);
+      await onChanged();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : t('error.unknownError'));
+    }
+  };
+
+  const handleUpdateFloor = async (roomId: string, nextFloor: number) => {
+    try {
+      await catalogApi.updateSiteRoom(siteId, roomId, { floor: nextFloor });
       await onChanged();
     } catch (err) {
       onError(err instanceof Error ? err.message : t('error.unknownError'));
@@ -55,6 +72,7 @@ export function SiteRoomsEditor({
         label: `${room.label} (${sameCount + 1})`,
         sourceLanguage: room.sourceLanguage,
         quantityIndex: sameCount + 1,
+        floor: room.floor ?? 0,
         extraMinutes: room.extraMinutes,
         sortOrder: (rooms.length + 1) * 10,
       });
@@ -82,10 +100,28 @@ export function SiteRoomsEditor({
             <li key={room.id} className="cl-list-item cl-row-between">
               <span>
                 <strong>{room.label}</strong>{' '}
-                <span className="cl-muted">({room.roomBlockName ?? room.roomBlockId.slice(0, 6)})</span>
-                {room.extraMinutes > 0 && <span className="cl-badge" style={{ marginLeft: 8 }}>+{room.extraMinutes} min</span>}
+                <span className="cl-muted">
+                  ({room.translatedRoomBlockName ?? room.roomBlockName ?? room.roomBlockId.slice(0, 6)})
+                </span>
+                <span className="cl-badge" style={{ marginLeft: 8 }}>
+                  {formatFloorLabel(room.floor ?? 0, locale)}
+                </span>
+                {room.extraMinutes > 0 && (
+                  <span className="cl-badge" style={{ marginLeft: 6 }}>+{room.extraMinutes} min</span>
+                )}
               </span>
               <div className="cl-row">
+                <select
+                  className="cl-select"
+                  style={{ width: 'auto' }}
+                  aria-label={t('opsLead.floor')}
+                  value={room.floor ?? 0}
+                  onChange={(e) => void handleUpdateFloor(room.id, Number(e.target.value))}
+                >
+                  {FLOOR_CHOICES.map((f) => (
+                    <option key={f} value={f}>{formatFloorLabel(f, locale)}</option>
+                  ))}
+                </select>
                 <button type="button" className="cl-btn cl-btn-sm" onClick={() => void handleDuplicate(room)}>
                   {t('opsLead.duplicateRoom')}
                 </button>
@@ -100,7 +136,14 @@ export function SiteRoomsEditor({
       {roomBlocks.length > 0 && (
         <form className="cl-row" onSubmit={(e) => void handleAdd(e)}>
           <select className="cl-select" value={selectedBlockId} onChange={(e) => setBlockId(e.target.value)} style={{ flex: 1 }}>
-            {roomBlocks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            {roomBlocks.map((b) => (
+              <option key={b.id} value={b.id}>{b.translatedName ?? b.name}</option>
+            ))}
+          </select>
+          <select className="cl-select" value={floor} onChange={(e) => setFloor(Number(e.target.value))} style={{ width: 'auto' }} aria-label={t('opsLead.floor')}>
+            {FLOOR_CHOICES.map((f) => (
+              <option key={f} value={f}>{formatFloorLabel(f, locale)}</option>
+            ))}
           </select>
           <input className="cl-input" placeholder="Room label (e.g. Gäst-WC)" value={label} onChange={(e) => setLabel(e.target.value)} style={{ flex: 1 }} />
           <input type="number" className="cl-input" min={0} max={240} value={extraMin} onChange={(e) => setExtraMin(Number(e.target.value))} style={{ width: 80 }} title="+ min" />

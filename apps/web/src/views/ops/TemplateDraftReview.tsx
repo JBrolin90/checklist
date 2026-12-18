@@ -102,7 +102,7 @@ export function TemplateDraftReview({
                   className={`cl-role-chip ${link ? 'cl-role-chip-active' : ''}`}
                   onClick={() => toggleJobType(jt.id)}
                 >
-                  {jt.name} ({jt.code})
+                  {jt.translatedName ?? jt.name} ({jt.code})
                 </button>
                 {link && (
                   <label className="cl-muted" style={{ display: 'inline-flex', gap: 4 }}>

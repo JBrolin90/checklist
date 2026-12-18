@@ -84,9 +84,10 @@ export async function resolveSiteStructuredEstimate(params: ResolveSiteContextPa
   resolvedAddons: Array<{ addon: ChecklistAddonDto; quantity: number; siteConfig?: SiteAddonConfigDto | null }>;
 }> {
   const { repos, tenantId, siteId, templateId } = params;
-  const [site, templateLayers, siteRoomsRaw, siteOverrides, siteAddonConfigsRaw, allAddons, completions] =
+  const [site, tenant, templateLayers, siteRoomsRaw, siteOverrides, siteAddonConfigsRaw, allAddons, completions] =
     await Promise.all([
       repos.master.findSiteById(tenantId, siteId),
+      repos.auth.findTenantById(tenantId),
       loadTemplateInheritanceLayers(repos, tenantId, templateId),
       repos.siteStructure.listSiteRooms(tenantId, siteId, true),
       repos.template.listSiteOverrides(tenantId, siteId, templateId, true),
@@ -181,6 +182,15 @@ export async function resolveSiteStructuredEstimate(params: ResolveSiteContextPa
     scheduledDate: params.scheduledDate,
     lastCompletedAtByKey,
     firstVisitExtraMinutes: site?.firstVisitExtraMinutes ?? 0,
+    occupantCount: site?.occupantCount,
+    petCount: site?.petCount ?? 0,
+    occupancySettings: tenant
+      ? {
+          baselineOccupants: tenant.baselineOccupants,
+          extraMinutesPerOccupant: tenant.extraMinutesPerOccupant,
+          extraMinutesPerPet: tenant.extraMinutesPerPet,
+        }
+      : null,
   });
 
   // Collect applied add-ons from resolved items + explicit/recurring addons for price estimation
@@ -206,6 +216,7 @@ export async function resolveSiteStructuredEstimate(params: ResolveSiteContextPa
         defaultPerSqmRateOre: jobType.defaultPerSqmRateOre,
         defaultIsRutEligible: jobType.defaultIsRutEligible,
         vatRateBps: jobType.vatRateBps,
+        customerType: customer?.customerType,
         customerIsRutEligible: customer?.isRutEligible,
         customerHourlyRateOverrideOre: customer?.hourlyRateOverrideOre,
         customerPerSqmRateOverrideOre: customer?.perSqmRateOverrideOre,
@@ -215,8 +226,13 @@ export async function resolveSiteStructuredEstimate(params: ResolveSiteContextPa
         siteAreaSqm: site?.areaSqm,
         travelFeeOre: site?.travelFeeOre ?? 0,
         materialFeeOre: site?.materialFeeOre ?? 0,
-        baseMinutes: resolved.roomBaseMinutes + resolved.itemMinutes + resolved.firstVisitExtraMinutes,
+        baseMinutes:
+          resolved.roomBaseMinutes +
+          resolved.itemMinutes +
+          resolved.firstVisitExtraMinutes +
+          resolved.occupancyExtraMinutes,
         addonMinutes: resolved.addonMinutes,
+        occupancyExtraMinutes: resolved.occupancyExtraMinutes,
         totalEstimatedMinutes: resolved.totalEstimatedMinutes,
         addons: resolvedAddons,
       })

@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { AddonPricingMode } from '@checklist/shared';
 import type { ChecklistDb } from '../client.js';
-import { addonItems, checklistAddons } from '../schema/catalog.js';
+import { addonItems, addonRoomBlocks, checklistAddons } from '../schema/catalog.js';
 
 export interface CreateAddonInput {
   code: string;
@@ -111,6 +111,26 @@ export function createAddonRepo(db: ChecklistDb) {
       const parts = [eq(addonItems.tenantId, tenantId), eq(addonItems.isActive, true)];
       if (addonIds && addonIds.length > 0) parts.push(inArray(addonItems.addonId, addonIds));
       return db.select().from(addonItems).where(and(...parts)).orderBy(asc(addonItems.sortOrder));
+    },
+
+    async setAddonRoomBlocks(tenantId: string, addonId: string, roomBlockIds: string[]) {
+      const uniqueIds = Array.from(new Set(roomBlockIds));
+      return db.transaction(async (tx) => {
+        await tx
+          .delete(addonRoomBlocks)
+          .where(and(eq(addonRoomBlocks.tenantId, tenantId), eq(addonRoomBlocks.addonId, addonId)));
+        if (uniqueIds.length === 0) return [];
+        return tx
+          .insert(addonRoomBlocks)
+          .values(uniqueIds.map((roomBlockId) => ({ tenantId, addonId, roomBlockId })))
+          .returning();
+      });
+    },
+
+    async listAddonRoomBlocks(tenantId: string, addonIds?: string[]) {
+      const parts = [eq(addonRoomBlocks.tenantId, tenantId)];
+      if (addonIds && addonIds.length > 0) parts.push(inArray(addonRoomBlocks.addonId, addonIds));
+      return db.select().from(addonRoomBlocks).where(and(...parts));
     },
   };
 }

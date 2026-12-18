@@ -18,6 +18,7 @@ export interface SnapshotItemRecord {
   sectionName: string | null;
   siteRoomId: string | null;
   roomLabel: string | null;
+  floor: number | null;
   sourceLanguage: string;
   sourceText: string;
   instructions: string | null;
@@ -182,6 +183,7 @@ export async function hydrateJobTranslations(
       sectionName: item.sectionName ?? null,
       siteRoomId: item.siteRoomId ?? null,
       roomLabel: item.roomLabel ?? null,
+      floor: item.floor ?? null,
       sourceLanguage: toLocaleSafe(item.sourceLanguage),
       sourceText: item.sourceText,
       translatedText: tr?.translatedText ?? item.sourceText,

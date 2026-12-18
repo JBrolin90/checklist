@@ -8,9 +8,10 @@ import { RoomBlocksSection } from './RoomBlocksSection.js';
 
 export function CatalogPanel() {
   const { user } = useAuth();
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const [roomBlocks, setRoomBlocks] = useState<RoomBlockDto[]>([]);
   const [addons, setAddons] = useState<ChecklistAddonDto[]>([]);
+  const [selectedBlockId, setSelectedBlockId] = useState('');
   const [seedInfo, setSeedInfo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -18,15 +19,16 @@ export function CatalogPanel() {
     setError(null);
     try {
       const [rbRes, adRes] = await Promise.all([
-        catalogApi.listRoomBlocks(),
-        catalogApi.listAddons(),
+        catalogApi.listRoomBlocks(locale),
+        catalogApi.listAddons(locale),
       ]);
       setRoomBlocks(rbRes.roomBlocks);
       setAddons(adRes.addons);
+      setSelectedBlockId((prev) => prev || rbRes.roomBlocks[0]?.id || '');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
     }
-  }, [t]);
+  }, [locale, t]);
 
   useEffect(() => {
     void loadCatalog();
@@ -45,6 +47,7 @@ export function CatalogPanel() {
   };
 
   const isSysAdmin = user ? userHasRole(user, 'sys_admin') : false;
+  const activeBlock = roomBlocks.find((b) => b.id === selectedBlockId) ?? roomBlocks[0] ?? null;
 
   return (
     <div className="cl-stack">
@@ -60,8 +63,20 @@ export function CatalogPanel() {
       {error && <div className="cl-error">{error}</div>}
       {seedInfo && <div className="cl-banner-info cl-mono">{seedInfo}</div>}
 
-      <RoomBlocksSection roomBlocks={roomBlocks} onChanged={loadCatalog} onError={setError} />
-      <AddonsSection addons={addons} onChanged={loadCatalog} onError={setError} />
+      <RoomBlocksSection
+        roomBlocks={roomBlocks}
+        selectedBlockId={activeBlock?.id ?? ''}
+        onSelectBlockId={setSelectedBlockId}
+        onChanged={loadCatalog}
+        onError={setError}
+      />
+      <AddonsSection
+        addons={addons}
+        roomBlocks={roomBlocks}
+        activeRoomBlockId={activeBlock?.id ?? null}
+        onChanged={loadCatalog}
+        onError={setError}
+      />
     </div>
   );
 }

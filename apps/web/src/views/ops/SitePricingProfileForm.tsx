@@ -1,15 +1,23 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { SiteDto } from '@checklist/shared';
+import type { CustomerType, SiteDto } from '@checklist/shared';
 import { api } from '../../api/endpoints.js';
 import { useLocale } from '../../context/LocaleContext.js';
 
 export interface SitePricingProfileFormProps {
   site: SiteDto;
+  customerType?: CustomerType | null;
+  customerIsRutEligible?: boolean | null;
   onSaved: () => Promise<void>;
   onError: (msg: string) => void;
 }
 
-export function SitePricingProfileForm({ site, onSaved, onError }: SitePricingProfileFormProps) {
+export function SitePricingProfileForm({
+  site,
+  customerType,
+  customerIsRutEligible,
+  onSaved,
+  onError,
+}: SitePricingProfileFormProps) {
   const { t } = useLocale();
   const [areaSqm, setAreaSqm] = useState(site.areaSqm ? String(site.areaSqm) : '');
   const [isRut, setIsRut] = useState<string>(
@@ -21,6 +29,10 @@ export function SitePricingProfileForm({ site, onSaved, onError }: SitePricingPr
   const [travelSek, setTravelSek] = useState(String((site.travelFeeOre ?? 0) / 100));
   const [materialSek, setMaterialSek] = useState(String((site.materialFeeOre ?? 0) / 100));
   const [firstExtra, setFirstExtra] = useState(String(site.firstVisitExtraMinutes ?? 0));
+  const [occupantCount, setOccupantCount] = useState(
+    site.occupantCount !== null && site.occupantCount !== undefined ? String(site.occupantCount) : '',
+  );
+  const [petCount, setPetCount] = useState(String(site.petCount ?? 0));
 
   useEffect(() => {
     setAreaSqm(site.areaSqm ? String(site.areaSqm) : '');
@@ -31,6 +43,10 @@ export function SitePricingProfileForm({ site, onSaved, onError }: SitePricingPr
     setTravelSek(String((site.travelFeeOre ?? 0) / 100));
     setMaterialSek(String((site.materialFeeOre ?? 0) / 100));
     setFirstExtra(String(site.firstVisitExtraMinutes ?? 0));
+    setOccupantCount(
+      site.occupantCount !== null && site.occupantCount !== undefined ? String(site.occupantCount) : '',
+    );
+    setPetCount(String(site.petCount ?? 0));
   }, [site]);
 
   const handleSave = async (e: FormEvent) => {
@@ -43,6 +59,8 @@ export function SitePricingProfileForm({ site, onSaved, onError }: SitePricingPr
         travelFeeOre: Math.round(Number(travelSek || 0) * 100),
         materialFeeOre: Math.round(Number(materialSek || 0) * 100),
         firstVisitExtraMinutes: Number(firstExtra || 0),
+        occupantCount: occupantCount.trim() ? Number(occupantCount) : null,
+        petCount: Number(petCount || 0),
       });
       await onSaved();
     } catch (err) {
@@ -50,9 +68,16 @@ export function SitePricingProfileForm({ site, onSaved, onError }: SitePricingPr
     }
   };
 
+  const isCompany = customerType === 'company' || customerIsRutEligible === false;
+
   return (
     <form className="cl-list-item cl-stack" onSubmit={(e) => void handleSave(e)}>
-      <strong>{t('opsLead.siteProfilePricing')}</strong>
+      <div className="cl-row-between">
+        <strong>{t('opsLead.siteProfilePricing')}</strong>
+        {isCompany && (
+          <span className="cl-badge">{t('opsLead.rutCompanyExcluded')}</span>
+        )}
+      </div>
       <div className="cl-grid-2">
         <label className="cl-label">
           {t('opsLead.areaSqm')}
@@ -60,11 +85,19 @@ export function SitePricingProfileForm({ site, onSaved, onError }: SitePricingPr
         </label>
         <label className="cl-label">
           {t('opsLead.rutEligible')}
-          <select className="cl-select" value={isRut} onChange={(e) => setIsRut(e.target.value)}>
+          <select className="cl-select" value={isRut} onChange={(e) => setIsRut(e.target.value)} disabled={isCompany}>
             <option value="inherit">Inherit</option>
             <option value="yes">{t('common.yes')}</option>
             <option value="no">{t('common.no')}</option>
           </select>
+        </label>
+        <label className="cl-label">
+          {t('opsLead.occupantCount')}
+          <input type="number" className="cl-input" min={0} max={500} placeholder="0" value={occupantCount} onChange={(e) => setOccupantCount(e.target.value)} />
+        </label>
+        <label className="cl-label">
+          {t('opsLead.petCount')}
+          <input type="number" className="cl-input" min={0} max={100} value={petCount} onChange={(e) => setPetCount(e.target.value)} />
         </label>
         <label className="cl-label">
           {t('opsLead.hourlyRateSek')}

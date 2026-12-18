@@ -36,6 +36,7 @@ export interface StructuredCandidate {
   sectionName: string | null;
   siteRoomId: string | null;
   roomLabel: string | null;
+  floor: number | null;
   sourceLanguage: SupportedLocale;
   sourceText: string;
   instructions: string | null;
@@ -117,16 +118,18 @@ export function expandTemplateBlocks(
     const instances =
       configuredRooms.length > 0
         ? [...configuredRooms]
-            .sort((a, b) => a.sortOrder - b.sortOrder)
+            .sort((a, b) => (a.floor ?? 0) - (b.floor ?? 0) || a.sortOrder - b.sortOrder)
             .map((r, idx) => ({
               siteRoomId: r.id,
               label: r.label,
+              floor: r.floor ?? 0,
               extraMinutes: r.extraMinutes ?? 0,
               sortBase: tplBlock.sortOrder * 1000 + idx * 100,
             }))
         : Array.from({ length: Math.max(1, tplBlock.defaultQuantity) }, (_, idx) => ({
             siteRoomId: null,
             label: tplBlock.defaultQuantity > 1 ? `${block.name} ${idx + 1}` : block.name,
+            floor: null as number | null,
             extraMinutes: 0,
             sortBase: tplBlock.sortOrder * 1000 + idx * 100,
           }));
@@ -141,6 +144,7 @@ export function expandTemplateBlocks(
           sectionName: block.name,
           siteRoomId: inst.siteRoomId,
           roomLabel: inst.label,
+          floor: inst.floor,
           sourceLanguage: bItem.sourceLanguage,
           sourceText: bItem.sourceText,
           instructions: bItem.instructions ?? block.instructions ?? null,
@@ -186,6 +190,7 @@ export function buildAddonCandidates(
           sectionName: addon.name,
           siteRoomId: null,
           roomLabel: addon.name,
+          floor: null,
           sourceLanguage: aItem.sourceLanguage,
           sourceText: qty > 1 ? `${aItem.sourceText} (×${qty})` : aItem.sourceText,
           instructions: aItem.instructions ?? addon.instructions ?? null,
@@ -209,6 +214,7 @@ export function buildAddonCandidates(
         sectionName: addon.name,
         siteRoomId: null,
         roomLabel: addon.name,
+        floor: null,
         sourceLanguage: addon.sourceLanguage,
         sourceText: qty > 1 ? `${addon.name} (×${qty})` : addon.name,
         instructions: addon.instructions ?? null,

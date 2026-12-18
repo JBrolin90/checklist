@@ -32,8 +32,12 @@ export interface RoomBlockItemDto {
   itemKey: string;
   sourceLanguage: SupportedLocale;
   sourceText: string;
+  translatedText?: string;
   instructions: string | null;
+  translatedInstructions?: string | null;
   prerequisites: string | null;
+  translatedPrerequisites?: string | null;
+  translated?: boolean;
   frequencyType: FrequencyType;
   cadenceInterval: number | null;
   cadenceOffset: number | null;
@@ -48,11 +52,16 @@ export interface RoomBlockDto {
   tenantId: string;
   code: string;
   name: string;
+  translatedName?: string;
   sourceLanguage: SupportedLocale;
   category: RoomCategory;
   description: string | null;
+  translatedDescription?: string | null;
   instructions: string | null;
+  translatedInstructions?: string | null;
   prerequisites: string | null;
+  translatedPrerequisites?: string | null;
+  translated?: boolean;
   baseMinutes: number;
   sortOrder: number;
   isActive: boolean;
@@ -76,17 +85,24 @@ export interface ChecklistAddonDto {
   tenantId: string;
   code: string;
   name: string;
+  translatedName?: string;
   sourceLanguage: SupportedLocale;
   description: string | null;
+  translatedDescription?: string | null;
   instructions: string | null;
+  translatedInstructions?: string | null;
   prerequisites: string | null;
+  translatedPrerequisites?: string | null;
+  translated?: boolean;
   estimatedMinutes: number;
   pricingMode: AddonPricingMode;
   defaultPriceOre: number;
   unitLabel: string | null;
+  translatedUnitLabel?: string | null;
   isRutEligible: boolean;
   customerBookable: boolean;
   isActive: boolean;
+  applicableRoomBlockIds?: string[];
   items?: AddonItemDto[];
 }
 
@@ -108,12 +124,14 @@ export interface SiteRoomDto {
   label: string;
   sourceLanguage: SupportedLocale;
   quantityIndex: number;
+  floor?: number;
   areaSqm: number | null;
   extraMinutes: number;
   instructions: string | null;
   sortOrder: number;
   isActive: boolean;
   roomBlockName?: string;
+  translatedRoomBlockName?: string;
 }
 
 export interface SiteAddonConfigDto {
@@ -160,8 +178,10 @@ export interface JobPriceSnapshotDto {
   currency: 'SEK';
   pricingMode: PricingMode;
   isRutEligible: boolean;
+  customerRutEligible?: boolean;
   vatRateBps: number;
   estimatedMinutes: number;
+  occupancyExtraMinutes?: number;
   subtotalExclVatOre: number;
   vatOre: number;
   grossTotalOre: number;
@@ -184,7 +204,9 @@ export interface CustomerAddonCatalogItemDto {
   estimatedMinutes: number;
   pricingMode: AddonPricingMode;
   unitLabel: string | null;
+  translatedUnitLabel?: string | null;
   effectiveGrossPriceOre: number;
   effectivePayableOre: number;
   isRutEligible: boolean;
+  applicableRoomBlockIds?: string[];
 }

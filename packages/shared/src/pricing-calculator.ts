@@ -1,3 +1,4 @@
+import type { CustomerType } from './types.js';
 import type {
   ChecklistAddonDto,
   JobPriceSnapshotDto,
@@ -5,6 +6,39 @@ import type {
   PricingMode,
   SiteAddonConfigDto,
 } from './types-structured.js';
+
+export interface RutEligibilityInput {
+  customerType?: CustomerType | null;
+  customerIsRutEligible?: boolean | null;
+  siteIsRutEligible?: boolean | null;
+  itemIsRutEligible: boolean;
+}
+
+/**
+ * Enforces two-factor Swedish RUT eligibility:
+ * 1. The **customer** must be eligible (never a `company`, never `customerIsRutEligible === false`,
+ *    and never opted out via `siteIsRutEligible === false`).
+ * 2. The **job type / add-on item** must also be RUT-eligible (`itemIsRutEligible === true`).
+ *
+ * A site-level `true` override can NEVER grant RUT to a company customer or to a non-RUT item.
+ */
+export function resolveEffectiveRutEligibility(input: RutEligibilityInput): {
+  customerRutEligible: boolean;
+  isRutEligible: boolean;
+} {
+  if (
+    input.customerType === 'company' ||
+    input.customerIsRutEligible === false ||
+    input.siteIsRutEligible === false
+  ) {
+    return { customerRutEligible: false, isRutEligible: false };
+  }
+  const customerRutEligible = true;
+  return {
+    customerRutEligible,
+    isRutEligible: customerRutEligible && input.itemIsRutEligible,
+  };
+}
 
 export interface PriceCalculationInput {
   jobTypeCode: string;
@@ -14,6 +48,7 @@ export interface PriceCalculationInput {
   defaultPerSqmRateOre: number | null | undefined;
   defaultIsRutEligible: boolean;
   vatRateBps?: number;
+  customerType?: CustomerType | null;
   customerIsRutEligible?: boolean | null;
   customerHourlyRateOverrideOre?: number | null;
   customerPerSqmRateOverrideOre?: number | null;
@@ -26,6 +61,7 @@ export interface PriceCalculationInput {
   fixedBaseOre?: number;
   baseMinutes: number;
   addonMinutes: number;
+  occupancyExtraMinutes?: number;
   totalEstimatedMinutes: number;
   addons?: ReadonlyArray<{
     addon: ChecklistAddonDto;
@@ -44,8 +80,12 @@ export interface PriceCalculationInput {
  *   and applies `rutDiscountOre = 0`.
  */
 export function calculateJobPriceEstimate(input: PriceCalculationInput): JobPriceSnapshotDto {
-  const isRutEligible =
-    input.siteIsRutEligible ?? input.customerIsRutEligible ?? input.defaultIsRutEligible;
+  const { customerRutEligible, isRutEligible } = resolveEffectiveRutEligibility({
+    customerType: input.customerType,
+    customerIsRutEligible: input.customerIsRutEligible,
+    siteIsRutEligible: input.siteIsRutEligible,
+    itemIsRutEligible: input.defaultIsRutEligible,
+  });
   const vatRateBps = input.vatRateBps ?? 2500;
 
   const hourlyRateOre =
@@ -109,7 +149,7 @@ export function calculateJobPriceEstimate(input: PriceCalculationInput): JobPric
       grossAddonOre = unitPriceOre * qty;
     }
 
-    const addonRutEligible = isRutEligible && addon.isRutEligible;
+    const addonRutEligible = customerRutEligible && addon.isRutEligible;
     const rutDiscountOre = addonRutEligible ? Math.round(grossAddonOre * 0.5) : 0;
     lineItems.push({
       kind: 'addon',
@@ -172,8 +212,10 @@ export function calculateJobPriceEstimate(input: PriceCalculationInput): JobPric
     currency: 'SEK',
     pricingMode: input.pricingMode,
     isRutEligible,
+    customerRutEligible,
     vatRateBps,
     estimatedMinutes: Math.max(0, input.totalEstimatedMinutes),
+    occupancyExtraMinutes: Math.max(0, input.occupancyExtraMinutes ?? 0),
     subtotalExclVatOre,
     vatOre,
     grossTotalOre,

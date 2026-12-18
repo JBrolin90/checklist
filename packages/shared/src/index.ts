@@ -6,6 +6,7 @@ export * from './schemas/structured.js';
 export * from './schemas/templates.js';
 export * from './schemas/jobs.js';
 export * from './jit-resolver.js';
+export * from './floors.js';
 export * from './structured-resolver.js';
 export * from './pricing-calculator.js';
 export * from './checklist-sections.js';

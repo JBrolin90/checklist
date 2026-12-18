@@ -24,6 +24,7 @@ export interface SnapshotItemInput {
   sectionName?: string | null;
   siteRoomId?: string | null;
   roomLabel?: string | null;
+  floor?: number | null;
   sourceLanguage: string;
   sourceText: string;
   instructions?: string | null;
@@ -189,6 +190,7 @@ export function createJobRepo(db: ChecklistDb) {
                     sectionName: item.sectionName ?? null,
                     siteRoomId: item.siteRoomId ?? null,
                     roomLabel: item.roomLabel ?? null,
+                    floor: item.floor ?? null,
                     sourceLanguage: item.sourceLanguage,
                     sourceText: item.sourceText,
                     instructions: item.instructions ?? null,

@@ -9,7 +9,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import type { PricingMode } from '@checklist/shared';
+import type { CustomerType, PricingMode } from '@checklist/shared';
 
 export type UserRole = 'employee' | 'customer' | 'ops_lead' | 'sys_admin';
 export type CustomerStatus = 'active' | 'inactivity_warned' | 'inactive' | 'purged';
@@ -19,6 +19,9 @@ export const tenants = pgTable('tenants', {
   slug: text('slug').notNull().unique(),
   name: text('name').notNull(),
   defaultLanguage: text('default_language').notNull().default('en'),
+  baselineOccupants: integer('baseline_occupants').notNull().default(2),
+  extraMinutesPerOccupant: integer('extra_minutes_per_occupant').notNull().default(5),
+  extraMinutesPerPet: integer('extra_minutes_per_pet').notNull().default(10),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -65,6 +68,7 @@ export const customers = pgTable(
       onDelete: 'set null',
     }),
     baseTemplateId: uuid('base_template_id'),
+    customerType: text('customer_type').$type<CustomerType>(),
     isRutEligible: boolean('is_rut_eligible'),
     hourlyRateOverrideOre: integer('hourly_rate_override_ore'),
     perSqmRateOverrideOre: integer('per_sqm_rate_override_ore'),
@@ -111,6 +115,8 @@ export const sites = pgTable(
     travelFeeOre: integer('travel_fee_ore').notNull().default(0),
     materialFeeOre: integer('material_fee_ore').notNull().default(0),
     firstVisitExtraMinutes: integer('first_visit_extra_minutes').notNull().default(0),
+    occupantCount: integer('occupant_count'),
+    petCount: integer('pet_count').notNull().default(0),
     completedVisitCount: integer('completed_visit_count').notNull().default(0),
     isActive: boolean('is_active').notNull().default(true),
     externalSource: text('external_source'),

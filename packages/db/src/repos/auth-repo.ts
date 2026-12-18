@@ -54,6 +54,27 @@ export function createAuthRepo(db: ChecklistDb) {
       return row ?? null;
     },
 
+    async updateTenantDurationSettings(
+      tenantId: string,
+      patch: {
+        baselineOccupants: number;
+        extraMinutesPerOccupant: number;
+        extraMinutesPerPet: number;
+      },
+    ) {
+      const [row] = await db
+        .update(tenants)
+        .set({
+          baselineOccupants: patch.baselineOccupants,
+          extraMinutesPerOccupant: patch.extraMinutesPerOccupant,
+          extraMinutesPerPet: patch.extraMinutesPerPet,
+          updatedAt: new Date(),
+        })
+        .where(eq(tenants.id, tenantId))
+        .returning();
+      return row ?? null;
+    },
+
     async createUser(tenantId: string, input: CreateUserInput) {
       const mergedRoles = Array.from(new Set<UserRole>([input.role, ...(input.roles ?? [])]));
       const [row] = await db

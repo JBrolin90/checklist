@@ -117,7 +117,10 @@ export const api = {
       { query },
     );
   },
-  listJobTypes: () => apiClient.request<{ jobTypes: JobTypeDto[] }>('/api/v1/job-types'),
+  listJobTypes: (lang?: SupportedLocale) =>
+    apiClient.request<{ jobTypes: JobTypeDto[] }>('/api/v1/job-types', {
+      query: lang ? { lang } : undefined,
+    }),
   createJobType: (body: CreateJobTypeRequest) =>
     apiClient.request<{ jobType: JobTypeDto }>('/api/v1/job-types', { method: 'POST', body }),
   listUsers: (role?: string) =>
@@ -161,6 +164,11 @@ export const api = {
   addTemplateItem: (templateId: string, body: TemplateItemInput) =>
     apiClient.request<{ item: TemplateItemDto }>(`/api/v1/templates/${templateId}/items`, {
       method: 'POST',
+      body,
+    }),
+  updateTemplateItem: (templateId: string, itemId: string, body: Partial<TemplateItemInput>) =>
+    apiClient.request<{ item: TemplateItemDto }>(`/api/v1/templates/${templateId}/items/${itemId}`, {
+      method: 'PATCH',
       body,
     }),
   listSiteOverrides: (siteId: string, templateId: string) =>

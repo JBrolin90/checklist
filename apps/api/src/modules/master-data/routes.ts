@@ -76,7 +76,8 @@ export async function registerMasterDataRoutes(
         familyName: body.familyName ?? null,
         defaultJobTypeId: body.defaultJobTypeId ?? null,
         baseTemplateId: resolvedBaseTemplateId,
-        isRutEligible: body.isRutEligible ?? null,
+        customerType: body.customerType ?? null,
+        isRutEligible: body.customerType === 'company' ? false : (body.isRutEligible ?? null),
         hourlyRateOverrideOre: body.hourlyRateOverrideOre ?? null,
         perSqmRateOverrideOre: body.perSqmRateOverrideOre ?? null,
         defaultRequiresSignoff: body.defaultRequiresSignoff,
@@ -129,7 +130,9 @@ export async function registerMasterDataRoutes(
       await assertJobTypeExistsIfSet(ctx, actor.tenantId, body.defaultJobTypeId);
       await assertTemplateExistsIfSet(ctx, actor.tenantId, body.baseTemplateId);
 
-      const updated = await ctx.repos.master.updateCustomer(actor.tenantId, customerId, body);
+      const patch =
+        body.customerType === 'company' ? { ...body, isRutEligible: false } : body;
+      const updated = await ctx.repos.master.updateCustomer(actor.tenantId, customerId, patch);
       if (!updated) throw notFound('Customer not found');
       return { customer: updated };
     },
@@ -195,6 +198,8 @@ export async function registerMasterDataRoutes(
         travelFeeOre: body.travelFeeOre,
         materialFeeOre: body.materialFeeOre,
         firstVisitExtraMinutes: body.firstVisitExtraMinutes,
+        occupantCount: body.occupantCount ?? null,
+        petCount: body.petCount,
       });
       return reply.status(201).send({ site });
     },
@@ -235,6 +240,8 @@ export async function registerMasterDataRoutes(
         ...(body.firstVisitExtraMinutes !== undefined
           ? { firstVisitExtraMinutes: body.firstVisitExtraMinutes }
           : {}),
+        ...(body.occupantCount !== undefined ? { occupantCount: body.occupantCount } : {}),
+        ...(body.petCount !== undefined ? { petCount: body.petCount } : {}),
         ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
       });
       if (!updated) throw notFound('Site not found');

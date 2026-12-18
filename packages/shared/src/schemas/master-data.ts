@@ -1,9 +1,16 @@
 import { z } from 'zod';
-import { CUSTOMER_STATUSES } from '../types.js';
+import { CUSTOMER_STATUSES, CUSTOMER_TYPES } from '../types.js';
 import { supportedLocaleSchema } from './auth.js';
 import { pricingModeSchema } from './structured.js';
 
 export const customerStatusSchema = z.enum(CUSTOMER_STATUSES);
+export const customerTypeSchema = z.enum(CUSTOMER_TYPES);
+
+export const updateTenantDurationSettingsSchema = z.object({
+  baselineOccupants: z.number().int().min(0).max(50),
+  extraMinutesPerOccupant: z.number().int().min(0).max(120),
+  extraMinutesPerPet: z.number().int().min(0).max(120),
+});
 
 export const createCustomerRequestSchema = z.object({
   name: z.string().trim().min(1).max(200),
@@ -11,6 +18,7 @@ export const createCustomerRequestSchema = z.object({
   familyName: z.string().trim().min(1).max(100).nullable().optional(),
   defaultJobTypeId: z.string().uuid().nullable().optional(),
   baseTemplateId: z.string().uuid().nullable().optional(),
+  customerType: customerTypeSchema.nullable().optional(),
   isRutEligible: z.boolean().nullable().optional(),
   hourlyRateOverrideOre: z.number().int().min(0).max(10_000_000).nullable().optional(),
   perSqmRateOverrideOre: z.number().int().min(0).max(10_000_000).nullable().optional(),
@@ -25,6 +33,7 @@ export const updateCustomerRequestSchema = z.object({
   familyName: z.string().trim().min(1).max(100).nullable().optional(),
   defaultJobTypeId: z.string().uuid().nullable().optional(),
   baseTemplateId: z.string().uuid().nullable().optional(),
+  customerType: customerTypeSchema.nullable().optional(),
   isRutEligible: z.boolean().nullable().optional(),
   hourlyRateOverrideOre: z.number().int().min(0).max(10_000_000).nullable().optional(),
   perSqmRateOverrideOre: z.number().int().min(0).max(10_000_000).nullable().optional(),
@@ -47,6 +56,8 @@ export const createSiteRequestSchema = z.object({
   travelFeeOre: z.number().int().min(0).max(10_000_000).default(0),
   materialFeeOre: z.number().int().min(0).max(10_000_000).default(0),
   firstVisitExtraMinutes: z.number().int().min(0).max(1440).default(0),
+  occupantCount: z.number().int().min(0).max(500).nullable().optional(),
+  petCount: z.number().int().min(0).max(100).default(0),
 });
 
 export const updateSiteRequestSchema = z.object({
@@ -63,6 +74,8 @@ export const updateSiteRequestSchema = z.object({
   travelFeeOre: z.number().int().min(0).max(10_000_000).optional(),
   materialFeeOre: z.number().int().min(0).max(10_000_000).optional(),
   firstVisitExtraMinutes: z.number().int().min(0).max(1440).optional(),
+  occupantCount: z.number().int().min(0).max(500).nullable().optional(),
+  petCount: z.number().int().min(0).max(100).optional(),
   isActive: z.boolean().optional(),
 });
 
@@ -118,3 +131,4 @@ export type UpdateJobTypeRequest = z.infer<typeof updateJobTypeRequestSchema>;
 export type TriggerSyncRequest = z.infer<typeof triggerSyncRequestSchema>;
 export type TriggerRetentionRequest = z.infer<typeof triggerRetentionRequestSchema>;
 export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
+export type UpdateTenantDurationSettingsRequest = z.infer<typeof updateTenantDurationSettingsSchema>;

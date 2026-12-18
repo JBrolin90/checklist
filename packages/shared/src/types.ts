@@ -20,6 +20,9 @@ export const CUSTOMER_STATUSES = [
 ] as const;
 export type CustomerStatus = (typeof CUSTOMER_STATUSES)[number];
 
+export const CUSTOMER_TYPES = ['private', 'company'] as const;
+export type CustomerType = (typeof CUSTOMER_TYPES)[number];
+
 export const JOB_STATUSES = [
   'scheduled',
   'in_progress',
@@ -70,7 +73,16 @@ export interface TenantDto {
   slug: string;
   name: string;
   isActive: boolean;
+  baselineOccupants?: number;
+  extraMinutesPerOccupant?: number;
+  extraMinutesPerPet?: number;
   createdAt: string;
+}
+
+export interface TenantDurationSettingsDto {
+  baselineOccupants: number;
+  extraMinutesPerOccupant: number;
+  extraMinutesPerPet: number;
 }
 
 export interface UserDto {
@@ -99,6 +111,7 @@ export interface CustomerDto {
   familyName: string | null;
   defaultJobTypeId: string | null;
   baseTemplateId: string | null;
+  customerType?: CustomerType | null;
   isRutEligible?: boolean | null;
   hourlyRateOverrideOre?: number | null;
   perSqmRateOverrideOre?: number | null;
@@ -130,6 +143,8 @@ export interface SiteDto {
   travelFeeOre?: number;
   materialFeeOre?: number;
   firstVisitExtraMinutes?: number;
+  occupantCount?: number | null;
+  petCount?: number;
   completedVisitCount?: number;
   isActive: boolean;
   createdAt: string;
@@ -144,6 +159,7 @@ export interface JobTypeDto {
   translatedName?: string;
   translated?: boolean;
   description: string | null;
+  translatedDescription?: string | null;
   pricingMode?: PricingMode;
   defaultHourlyRateOre?: number | null;
   defaultPerSqmRateOre?: number | null;
@@ -177,6 +193,7 @@ export interface JobChecklistItemDto {
   sectionTranslated?: boolean;
   siteRoomId?: string | null;
   roomLabel?: string | null;
+  floor?: number | null;
   instructions?: string | null;
   translatedInstructions?: string | null;
   prerequisites?: string | null;

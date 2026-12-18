@@ -23,6 +23,7 @@ export interface SeedAddonDef {
   unitLabel?: string;
   isRutEligible: boolean;
   customerBookable: boolean;
+  applicableRoomBlockCodes?: string[];
 }
 
 export const SWEDISH_JOB_TYPES: SeedJobTypeDef[] = [
@@ -100,6 +101,7 @@ export const SWEDISH_ADDONS: SeedAddonDef[] = [
     defaultPriceOre: 50_000,
     isRutEligible: true,
     customerBookable: true,
+    applicableRoomBlockCodes: ['kok'],
   },
   {
     code: 'kyl_invandigt',
@@ -111,6 +113,7 @@ export const SWEDISH_ADDONS: SeedAddonDef[] = [
     defaultPriceOre: 50_000,
     isRutEligible: true,
     customerBookable: true,
+    applicableRoomBlockCodes: ['kok'],
   },
   {
     code: 'frys_invandigt',
@@ -122,6 +125,7 @@ export const SWEDISH_ADDONS: SeedAddonDef[] = [
     defaultPriceOre: 50_000,
     isRutEligible: true,
     customerBookable: true,
+    applicableRoomBlockCodes: ['kok'],
   },
   {
     code: 'baddning_lakan',
@@ -134,6 +138,7 @@ export const SWEDISH_ADDONS: SeedAddonDef[] = [
     unitLabel: 'säng',
     isRutEligible: true,
     customerBookable: true,
+    applicableRoomBlockCodes: ['sovrum'],
   },
   {
     code: 'strykning',

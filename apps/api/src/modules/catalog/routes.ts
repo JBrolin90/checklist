@@ -1,27 +1,19 @@
 import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
 import {
   addonItemInputSchema,
-  calculateJobPriceEstimate,
   createAddonRequestSchema,
   createRoomBlockRequestSchema,
   roomBlockItemInputSchema,
   updateAddonRequestSchema,
   updateRoomBlockItemRequestSchema,
   updateRoomBlockRequestSchema,
-  type CustomerAddonCatalogItemDto,
 } from '@checklist/shared';
 import type { ApiContext } from '../../types.js';
 import { assertUuid, notFound, parseOrThrow } from '../../http-errors.js';
 import { getAuthUser, requireRole } from '../auth/guard.js';
 import { resolveViewerLanguage } from '../translations/service.js';
-import { toLocale } from '../jobs/snapshot.js';
-
-const customerCatalogQuerySchema = z.object({
-  siteId: z.string().uuid().optional(),
-  lang: z.string().optional(),
-  locale: z.string().optional(),
-});
+import { hydrateAddons, hydrateRoomBlocks } from './catalog-hydration.js';
+import { catalogQuerySchema, registerCustomerCatalogRoute } from './customer-catalog-route.js';
 
 export async function registerCatalogRoutes(app: FastifyInstance, ctx: ApiContext): Promise<void> {
   app.get(
@@ -29,21 +21,20 @@ export async function registerCatalogRoutes(app: FastifyInstance, ctx: ApiContex
     { preHandler: requireRole('ops_lead', 'sys_admin') },
     async (request) => {
       const actor = getAuthUser(request);
+      const query = parseOrThrow(catalogQuerySchema, request.query ?? {});
+      const viewerLang = resolveViewerLanguage(
+        query.lang ?? query.locale,
+        actor.preferredLanguage,
+        request.headers['accept-language'],
+      );
       const blocks = await ctx.repos.catalog.listRoomBlocks(actor.tenantId, false);
       const allItems = await ctx.repos.catalog.listRoomBlockItems(
         actor.tenantId,
         blocks.map((b) => b.id),
         false,
       );
-      const itemsByBlock = new Map<string, typeof allItems>();
-      for (const item of allItems) {
-        const arr = itemsByBlock.get(item.roomBlockId) ?? [];
-        arr.push(item);
-        itemsByBlock.set(item.roomBlockId, arr);
-      }
-      return {
-        roomBlocks: blocks.map((b) => ({ ...b, items: itemsByBlock.get(b.id) ?? [] })),
-      };
+      const hydrated = await hydrateRoomBlocks(ctx, actor.tenantId, viewerLang, blocks, allItems);
+      return { viewerLanguage: viewerLang, roomBlocks: hydrated };
     },
   );
 
@@ -119,18 +110,22 @@ export async function registerCatalogRoutes(app: FastifyInstance, ctx: ApiContex
     { preHandler: requireRole('ops_lead', 'sys_admin') },
     async (request) => {
       const actor = getAuthUser(request);
-      const addons = await ctx.repos.catalog.listAddons(actor.tenantId, false);
-      const items = await ctx.repos.catalog.listAddonItems(
-        actor.tenantId,
-        addons.map((a) => a.id),
+      const query = parseOrThrow(catalogQuerySchema, request.query ?? {});
+      const viewerLang = resolveViewerLanguage(
+        query.lang ?? query.locale,
+        actor.preferredLanguage,
+        request.headers['accept-language'],
       );
-      const itemsByAddon = new Map<string, typeof items>();
-      for (const item of items) {
-        const arr = itemsByAddon.get(item.addonId) ?? [];
-        arr.push(item);
-        itemsByAddon.set(item.addonId, arr);
-      }
-      return { addons: addons.map((a) => ({ ...a, items: itemsByAddon.get(a.id) ?? [] })) };
+      const addons = await ctx.repos.catalog.listAddons(actor.tenantId, false);
+      const addonIds = addons.map((a) => a.id);
+      const [items, links] = await Promise.all([
+        ctx.repos.catalog.listAddonItems(actor.tenantId, addonIds),
+        addonIds.length > 0
+          ? ctx.repos.catalog.listAddonRoomBlocks(actor.tenantId, addonIds)
+          : Promise.resolve([]),
+      ]);
+      const hydrated = await hydrateAddons(ctx, actor.tenantId, viewerLang, addons, items, links);
+      return { viewerLanguage: viewerLang, addons: hydrated };
     },
   );
 
@@ -141,6 +136,9 @@ export async function registerCatalogRoutes(app: FastifyInstance, ctx: ApiContex
       const actor = getAuthUser(request);
       const body = parseOrThrow(createAddonRequestSchema, request.body);
       const addon = await ctx.repos.catalog.createAddon(actor.tenantId, body);
+      if (body.applicableRoomBlockIds) {
+        await ctx.repos.catalog.setAddonRoomBlocks(actor.tenantId, addon.id, body.applicableRoomBlockIds);
+      }
       const items = [];
       for (const item of body.items ?? []) {
         items.push(
@@ -150,7 +148,9 @@ export async function registerCatalogRoutes(app: FastifyInstance, ctx: ApiContex
           }),
         );
       }
-      return reply.status(201).send({ addon: { ...addon, items } });
+      return reply.status(201).send({
+        addon: { ...addon, applicableRoomBlockIds: body.applicableRoomBlockIds ?? [], items },
+      });
     },
   );
 
@@ -162,9 +162,14 @@ export async function registerCatalogRoutes(app: FastifyInstance, ctx: ApiContex
       const { addonId } = request.params as { addonId: string };
       assertUuid(addonId, 'addonId');
       const body = parseOrThrow(updateAddonRequestSchema, request.body);
-      const updated = await ctx.repos.catalog.updateAddon(actor.tenantId, addonId, body);
+      const { applicableRoomBlockIds, ...patch } = body;
+      const updated = await ctx.repos.catalog.updateAddon(actor.tenantId, addonId, patch);
       if (!updated) throw notFound('Add-on not found');
-      return { addon: updated };
+      if (applicableRoomBlockIds !== undefined) {
+        await ctx.repos.catalog.setAddonRoomBlocks(actor.tenantId, addonId, applicableRoomBlockIds);
+      }
+      const links = await ctx.repos.catalog.listAddonRoomBlocks(actor.tenantId, [addonId]);
+      return { addon: { ...updated, applicableRoomBlockIds: links.map((l) => l.roomBlockId) } };
     },
   );
 
@@ -186,102 +191,5 @@ export async function registerCatalogRoutes(app: FastifyInstance, ctx: ApiContex
     },
   );
 
-  app.get(
-    '/api/v1/catalog/addons',
-    { preHandler: requireRole('customer', 'ops_lead', 'sys_admin') },
-    async (request) => {
-      const actor = getAuthUser(request);
-      const query = parseOrThrow(customerCatalogQuerySchema, request.query ?? {});
-      const viewerLang = resolveViewerLanguage(
-        query.lang ?? query.locale,
-        actor.preferredLanguage,
-        request.headers['accept-language'],
-      );
-
-      const site = query.siteId
-        ? await ctx.repos.master.findSiteById(actor.tenantId, query.siteId)
-        : actor.customerId
-          ? (await ctx.repos.master.listSitesByCustomer(actor.tenantId, actor.customerId))[0] ?? null
-          : null;
-      const customer = site
-        ? await ctx.repos.master.findCustomerById(actor.tenantId, site.customerId)
-        : actor.customerId
-          ? await ctx.repos.master.findCustomerById(actor.tenantId, actor.customerId)
-          : null;
-
-      const addons = (await ctx.repos.catalog.listAddons(actor.tenantId, true)).filter(
-        (a) => a.customerBookable,
-      );
-      const siteConfigs = site
-        ? await ctx.repos.siteStructure.listSiteAddonConfigs(actor.tenantId, site.id, true)
-        : [];
-      const cfgByAddon = new Map(siteConfigs.map((c) => [c.addonId, c]));
-
-      const [trNames, trInstr, trPrereq] = await Promise.all([
-        ctx.translationOrchestrator.translateEntries(
-          actor.tenantId,
-          'addon_name',
-          viewerLang,
-          addons.map((a) => ({ key: a.id, sourceLanguage: a.sourceLanguage, sourceText: a.name })),
-        ),
-        ctx.translationOrchestrator.translateEntries(
-          actor.tenantId,
-          'checklist_instruction',
-          viewerLang,
-          addons
-            .filter((a) => a.instructions)
-            .map((a) => ({ key: a.id, sourceLanguage: a.sourceLanguage, sourceText: a.instructions! })),
-        ),
-        ctx.translationOrchestrator.translateEntries(
-          actor.tenantId,
-          'checklist_prerequisite',
-          viewerLang,
-          addons
-            .filter((a) => a.prerequisites)
-            .map((a) => ({ key: a.id, sourceLanguage: a.sourceLanguage, sourceText: a.prerequisites! })),
-        ),
-      ]);
-
-      const isRutEligible = site?.isRutEligible ?? customer?.isRutEligible ?? true;
-      const result: CustomerAddonCatalogItemDto[] = addons.map((addon) => {
-        const cfg = cfgByAddon.get(addon.id);
-        const priceCalc = calculateJobPriceEstimate({
-          jobTypeCode: addon.code,
-          jobTypeName: addon.name,
-          pricingMode: 'fixed',
-          defaultHourlyRateOre: site?.hourlyRateOverrideOre ?? customer?.hourlyRateOverrideOre ?? 0,
-          defaultPerSqmRateOre: null,
-          defaultIsRutEligible: isRutEligible,
-          baseMinutes: 0,
-          addonMinutes: cfg?.customMinutes ?? addon.estimatedMinutes,
-          totalEstimatedMinutes: cfg?.customMinutes ?? addon.estimatedMinutes,
-          addons: [{ addon: { ...addon, sourceLanguage: toLocale(addon.sourceLanguage) }, quantity: 1, siteConfig: cfg ?? null }],
-        });
-        return {
-          id: addon.id,
-          code: addon.code,
-          name: addon.name,
-          translatedName: trNames.get(addon.id)?.translatedText ?? addon.name,
-          sourceLanguage: toLocale(addon.sourceLanguage),
-          description: addon.description,
-          instructions: addon.instructions,
-          translatedInstructions: addon.instructions
-            ? (trInstr.get(addon.id)?.translatedText ?? addon.instructions)
-            : null,
-          prerequisites: addon.prerequisites,
-          translatedPrerequisites: addon.prerequisites
-            ? (trPrereq.get(addon.id)?.translatedText ?? addon.prerequisites)
-            : null,
-          estimatedMinutes: cfg?.customMinutes ?? addon.estimatedMinutes,
-          pricingMode: addon.pricingMode,
-          unitLabel: addon.unitLabel,
-          effectiveGrossPriceOre: priceCalc.grossTotalOre,
-          effectivePayableOre: priceCalc.customerPayableOre,
-          isRutEligible: isRutEligible && addon.isRutEligible,
-        };
-      });
-
-      return { viewerLanguage: viewerLang, addons: result };
-    },
-  );
+  await registerCustomerCatalogRoute(app, ctx);
 }

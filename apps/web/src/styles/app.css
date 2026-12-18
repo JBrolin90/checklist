@@ -97,7 +97,7 @@
 .cl-btn-primary {
   background: var(--cl-color-accent-primary);
   border-color: var(--cl-color-accent-primary);
-  color: var(--cl-color-text-on-accent);
+  color: var(--cl-color-text-inverse);
 }
 
 .cl-btn-primary:hover:not(:disabled) {

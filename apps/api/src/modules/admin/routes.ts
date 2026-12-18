@@ -1,7 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { seedSwedishCatalog } from '@checklist/db';
-import { triggerSyncRequestSchema } from '@checklist/shared';
+import {
+  triggerSyncRequestSchema,
+  updateTenantDurationSettingsSchema,
+} from '@checklist/shared';
 import type { ApiContext } from '../../types.js';
 import { parseOrThrow, serviceUnavailable } from '../../http-errors.js';
 import { getAuthUser, requireRole } from '../auth/guard.js';
@@ -74,6 +77,39 @@ export async function registerAdminRoutes(app: FastifyInstance, ctx: ApiContext)
       const body = parseOrThrow(z.object({ dryRun: z.boolean().default(false) }), request.body ?? {});
       const summary = await seedSwedishCatalog(ctx.db, actor.tenantId, { dryRun: body.dryRun });
       return { summary };
+    },
+  );
+
+  app.get(
+    '/api/v1/admin/settings/duration',
+    { preHandler: requireRole('sys_admin', 'ops_lead') },
+    async (request) => {
+      const actor = getAuthUser(request);
+      const tenant = await ctx.repos.auth.findTenantById(actor.tenantId);
+      return {
+        settings: {
+          baselineOccupants: tenant?.baselineOccupants ?? 2,
+          extraMinutesPerOccupant: tenant?.extraMinutesPerOccupant ?? 5,
+          extraMinutesPerPet: tenant?.extraMinutesPerPet ?? 10,
+        },
+      };
+    },
+  );
+
+  app.put(
+    '/api/v1/admin/settings/duration',
+    { preHandler: requireRole('sys_admin') },
+    async (request) => {
+      const actor = getAuthUser(request);
+      const body = parseOrThrow(updateTenantDurationSettingsSchema, request.body);
+      const updated = await ctx.repos.auth.updateTenantDurationSettings(actor.tenantId, body);
+      return {
+        settings: {
+          baselineOccupants: updated?.baselineOccupants ?? body.baselineOccupants,
+          extraMinutesPerOccupant: updated?.extraMinutesPerOccupant ?? body.extraMinutesPerOccupant,
+          extraMinutesPerPet: updated?.extraMinutesPerPet ?? body.extraMinutesPerPet,
+        },
+      };
     },
   );
 }

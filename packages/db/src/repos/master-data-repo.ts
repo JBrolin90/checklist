@@ -1,4 +1,5 @@
 import { and, eq } from 'drizzle-orm';
+import type { CustomerType } from '@checklist/shared';
 import type { ChecklistDb } from '../client.js';
 import { customers, sites, type CustomerStatus } from '../schema/core.js';
 import { createJobTypeRepo } from './job-type-repo.js';
@@ -11,6 +12,7 @@ export interface CreateCustomerInput {
   familyName?: string | null;
   defaultJobTypeId?: string | null;
   baseTemplateId?: string | null;
+  customerType?: CustomerType | null;
   isRutEligible?: boolean | null;
   hourlyRateOverrideOre?: number | null;
   perSqmRateOverrideOre?: number | null;
@@ -34,6 +36,8 @@ export interface CreateSiteInput {
   travelFeeOre?: number;
   materialFeeOre?: number;
   firstVisitExtraMinutes?: number;
+  occupantCount?: number | null;
+  petCount?: number;
   externalSource?: string | null;
   externalId?: string | null;
 }
@@ -50,6 +54,7 @@ export function createMasterDataRepo(db: ChecklistDb) {
           familyName: input.familyName ?? null,
           defaultJobTypeId: input.defaultJobTypeId ?? null,
           baseTemplateId: input.baseTemplateId ?? null,
+          customerType: input.customerType ?? null,
           isRutEligible: input.isRutEligible ?? null,
           hourlyRateOverrideOre: input.hourlyRateOverrideOre ?? null,
           perSqmRateOverrideOre: input.perSqmRateOverrideOre ?? null,
@@ -86,6 +91,7 @@ export function createMasterDataRepo(db: ChecklistDb) {
         familyName: string | null;
         defaultJobTypeId: string | null;
         baseTemplateId: string | null;
+        customerType: CustomerType | null;
         isRutEligible: boolean | null;
         hourlyRateOverrideOre: number | null;
         perSqmRateOverrideOre: number | null;
@@ -154,6 +160,8 @@ export function createMasterDataRepo(db: ChecklistDb) {
           travelFeeOre: input.travelFeeOre ?? 0,
           materialFeeOre: input.materialFeeOre ?? 0,
           firstVisitExtraMinutes: input.firstVisitExtraMinutes ?? 0,
+          occupantCount: input.occupantCount ?? null,
+          petCount: input.petCount ?? 0,
           externalSource: input.externalSource ?? null,
           externalId: input.externalId ?? null,
         })
@@ -199,6 +207,8 @@ export function createMasterDataRepo(db: ChecklistDb) {
         travelFeeOre: number;
         materialFeeOre: number;
         firstVisitExtraMinutes: number;
+        occupantCount: number | null;
+        petCount: number;
         isActive: boolean;
       }>,
     ) {

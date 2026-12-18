@@ -197,7 +197,38 @@ describe('Structured Checklists, Pricing & Privacy E2E Integration', () => {
     expect('priceSnapshot' in empJob).toBe(false);
     expect(empJob.addons?.[0]?.appliedPriceOre ?? null).toBeNull();
     const ovenItem = empJob.items?.find((i) => i.origin === 'addon');
-    expect(ovenItem?.translatedPrerequisites).toContain('[en]');
+    expect(ovenItem?.translatedPrerequisites).toBe('Remove loose baking pans before cleaning');
+
+    // Catalog routes return pre-seeded translations from cache + room-block scoping
+    const rbEnRes = await server.app.inject({
+      method: 'GET',
+      url: '/api/v1/room-blocks?lang=en',
+      headers: { authorization: `Bearer ${ol.accessToken}` },
+    });
+    expect(rbEnRes.statusCode).toBe(200);
+    const rbEn = (rbEnRes.json() as { roomBlocks: Array<{ code: string; translatedName: string; items: Array<{ itemKey: string; translatedText: string }> }> }).roomBlocks;
+    expect(rbEn.find((b) => b.code === 'kok')?.translatedName).toBe('Kitchen');
+    expect(
+      rbEn.find((b) => b.code === 'alla_rum')?.items.find((i) => i.itemKey === 'dammsug_golv')?.translatedText,
+    ).toBe('Vacuum floors and rugs');
+
+    // Sys Admin can update tenant occupancy/pet duration defaults; Ops Lead gets 403
+    const olDurRes = await server.app.inject({
+      method: 'PUT',
+      url: '/api/v1/admin/settings/duration',
+      headers: { authorization: `Bearer ${ol.accessToken}` },
+      payload: { baselineOccupants: 1, extraMinutesPerOccupant: 7, extraMinutesPerPet: 12 },
+    });
+    expect(olDurRes.statusCode).toBe(403);
+
+    const adminDurRes = await server.app.inject({
+      method: 'PUT',
+      url: '/api/v1/admin/settings/duration',
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: { baselineOccupants: 1, extraMinutesPerOccupant: 7, extraMinutesPerPet: 12 },
+    });
+    expect(adminDurRes.statusCode).toBe(200);
+    expect((adminDurRes.json() as { settings: { extraMinutesPerPet: number } }).settings.extraMinutesPerPet).toBe(12);
 
     // Employee is forbidden from customer add-on catalog & room-block admin routes
     const empCatalogRes = await server.app.inject({

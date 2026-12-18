@@ -7,6 +7,7 @@ import {
   ROOM_CATEGORIES,
 } from '../types-structured.js';
 import { supportedLocaleSchema } from './auth.js';
+import { MAX_FLOOR_INDEX, MIN_FLOOR_INDEX } from '../floors.js';
 
 export const frequencyTypeSchema = z.enum(FREQUENCY_TYPES);
 export const calendarUnitSchema = z.enum(CALENDAR_UNITS);
@@ -94,6 +95,7 @@ export const createAddonRequestSchema = z.object({
   unitLabel: z.string().trim().max(80).nullable().optional(),
   isRutEligible: z.boolean().default(true),
   customerBookable: z.boolean().default(true),
+  applicableRoomBlockIds: z.array(z.string().uuid()).max(100).optional(),
   items: z.array(addonItemInputSchema).max(100).optional(),
 });
 
@@ -109,6 +111,7 @@ export const updateAddonRequestSchema = z.object({
   unitLabel: z.string().trim().max(80).nullable().optional(),
   isRutEligible: z.boolean().optional(),
   customerBookable: z.boolean().optional(),
+  applicableRoomBlockIds: z.array(z.string().uuid()).max(100).optional(),
   isActive: z.boolean().optional(),
 });
 
@@ -128,6 +131,7 @@ export const createSiteRoomRequestSchema = z.object({
   label: z.string().trim().min(1).max(200),
   sourceLanguage: supportedLocaleSchema.default('sv'),
   quantityIndex: z.number().int().min(1).max(100).default(1),
+  floor: z.number().int().min(MIN_FLOOR_INDEX).max(MAX_FLOOR_INDEX).default(0),
   areaSqm: z.number().int().min(0).max(100_000).nullable().optional(),
   extraMinutes: z.number().int().min(0).max(1440).default(0),
   instructions: optionalLongTextSchema,
@@ -138,6 +142,7 @@ export const updateSiteRoomRequestSchema = z.object({
   label: z.string().trim().min(1).max(200).optional(),
   sourceLanguage: supportedLocaleSchema.optional(),
   quantityIndex: z.number().int().min(1).max(100).optional(),
+  floor: z.number().int().min(MIN_FLOOR_INDEX).max(MAX_FLOOR_INDEX).optional(),
   areaSqm: z.number().int().min(0).max(100_000).nullable().optional(),
   extraMinutes: z.number().int().min(0).max(1440).optional(),
   instructions: optionalLongTextSchema,

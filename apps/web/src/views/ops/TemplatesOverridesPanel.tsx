@@ -17,7 +17,7 @@ import { TemplateImportCard } from './TemplateImportCard.js';
 import { TemplateListEditorCard } from './TemplateListEditorCard.js';
 
 export function TemplatesOverridesPanel() {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const [jobTypes, setJobTypes] = useState<JobTypeDto[]>([]);
   const [templates, setTemplates] = useState<ChecklistTemplateDto[]>([]);
   const [roomBlocks, setRoomBlocks] = useState<RoomBlockDto[]>([]);
@@ -33,10 +33,10 @@ export function TemplatesOverridesPanel() {
     setError(null);
     try {
       const [jtRes, tplRes, rbRes, adRes, custRes, siteRes] = await Promise.all([
-        api.listJobTypes(),
+        api.listJobTypes(locale),
         api.listTemplates(),
-        catalogApi.listRoomBlocks(),
-        catalogApi.listAddons(),
+        catalogApi.listRoomBlocks(locale),
+        catalogApi.listAddons(locale),
         api.listCustomers(),
         api.listSites(),
       ]);
@@ -50,7 +50,7 @@ export function TemplatesOverridesPanel() {
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
     }
-  }, [t]);
+  }, [locale, t]);
 
   const loadTemplateDetail = useCallback(async () => {
     if (!selectedTemplateId) {

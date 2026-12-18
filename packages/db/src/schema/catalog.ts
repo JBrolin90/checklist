@@ -146,6 +146,7 @@ export const siteRooms = pgTable(
     label: text('label').notNull(),
     sourceLanguage: text('source_language').notNull().default('sv'),
     quantityIndex: integer('quantity_index').notNull().default(1),
+    floor: integer('floor').notNull().default(0),
     areaSqm: integer('area_sqm'),
     extraMinutes: integer('extra_minutes').notNull().default(0),
     instructions: text('instructions'),
@@ -192,6 +193,19 @@ export const jobAddons = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('idx_job_addons_tenant_job').on(t.tenantId, t.jobId)],
+);
+
+export const addonRoomBlocks = pgTable(
+  'addon_room_blocks',
+  {
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    addonId: uuid('addon_id').notNull().references(() => checklistAddons.id, { onDelete: 'cascade' }),
+    roomBlockId: uuid('room_block_id').notNull().references(() => roomBlocks.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.addonId, t.roomBlockId] }),
+    index('idx_addon_room_blocks_tenant_addon').on(t.tenantId, t.addonId),
+  ],
 );
 
 export const siteItemCompletions = pgTable(

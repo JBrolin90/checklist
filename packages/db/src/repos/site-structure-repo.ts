@@ -15,6 +15,7 @@ export interface CreateSiteRoomInput {
   label: string;
   sourceLanguage?: string;
   quantityIndex?: number;
+  floor?: number;
   areaSqm?: number | null;
   extraMinutes?: number;
   instructions?: string | null;
@@ -55,6 +56,7 @@ export function createSiteStructureRepo(db: ChecklistDb) {
           label: input.label,
           sourceLanguage: input.sourceLanguage ?? 'sv',
           quantityIndex: input.quantityIndex ?? 1,
+          floor: input.floor ?? 0,
           areaSqm: input.areaSqm ?? null,
           extraMinutes: input.extraMinutes ?? 0,
           instructions: input.instructions ?? null,
@@ -77,7 +79,11 @@ export function createSiteStructureRepo(db: ChecklistDb) {
       const cond = activeOnly
         ? and(eq(siteRooms.tenantId, tenantId), eq(siteRooms.siteId, siteId), eq(siteRooms.isActive, true))
         : and(eq(siteRooms.tenantId, tenantId), eq(siteRooms.siteId, siteId));
-      return db.select().from(siteRooms).where(cond).orderBy(asc(siteRooms.sortOrder), asc(siteRooms.quantityIndex));
+      return db
+        .select()
+        .from(siteRooms)
+        .where(cond)
+        .orderBy(asc(siteRooms.floor), asc(siteRooms.sortOrder), asc(siteRooms.quantityIndex));
     },
 
     async updateSiteRoom(

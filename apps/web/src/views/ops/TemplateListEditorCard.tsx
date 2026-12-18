@@ -13,6 +13,7 @@ import { api } from '../../api/endpoints.js';
 import { useLocale } from '../../context/LocaleContext.js';
 import { TemplateAddItemForm } from './TemplateAddItemForm.js';
 import { TemplateCreateForm } from './TemplateCreateForm.js';
+import { TemplateItemRow } from './TemplateItemRow.js';
 
 export interface TemplateListEditorCardProps {
   templates: ChecklistTemplateDto[];
@@ -37,10 +38,35 @@ export function TemplateListEditorCard({
 }: TemplateListEditorCardProps) {
   const { t } = useLocale();
   const [error, setError] = useState<string | null>(null);
+  const [editingHeader, setEditingHeader] = useState(false);
+  const [editTplName, setEditTplName] = useState('');
+  const [editTplDesc, setEditTplDesc] = useState('');
 
   const selected = templates.find((tpl) => tpl.id === selectedTemplateId) ?? null;
   const jtMap = new Map(jobTypes.map((jt) => [jt.id, jt]));
   const attachedBlockIds = new Set(blocks.map((b) => b.roomBlockId));
+
+  const startEditHeader = () => {
+    if (!selected) return;
+    setEditTplName(selected.name);
+    setEditTplDesc(selected.description ?? '');
+    setEditingHeader(true);
+  };
+
+  const handleSaveHeader = async () => {
+    if (!selected || !editTplName.trim()) return;
+    setError(null);
+    try {
+      await api.updateTemplate(selected.id, {
+        name: editTplName.trim(),
+        description: editTplDesc.trim() || null,
+      });
+      setEditingHeader(false);
+      await onChanged(selected.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('error.unknownError'));
+    }
+  };
 
   const updateLinks = async (nextLinks: TemplateJobTypeLinkDto[]) => {
     if (!selected) return;
@@ -134,23 +160,37 @@ export function TemplateListEditorCard({
 
       {selected && (
         <div className="cl-card cl-stack">
-          <div className="cl-row-between">
-            <h3 style={{ margin: 0 }}>{selected.name}</h3>
+          {editingHeader ? (
             <div className="cl-row">
-              {(selected.jobTypes ?? []).map((link) => {
-                const jt = jtMap.get(link.jobTypeId);
-                return (
-                  <span
-                    key={link.jobTypeId}
-                    className={`cl-badge ${link.isDefault ? 'cl-badge-accent' : ''}`}
-                  >
-                    {jt?.name ?? link.jobTypeId}
-                    {link.isDefault ? ' ★ Default' : ''}
-                  </span>
-                );
-              })}
+              <input className="cl-input" value={editTplName} onChange={(e) => setEditTplName(e.target.value)} style={{ flex: 1 }} />
+              <input className="cl-input" placeholder="Description (opt.)" value={editTplDesc} onChange={(e) => setEditTplDesc(e.target.value)} style={{ flex: 1 }} />
+              <button type="button" className="cl-btn cl-btn-sm cl-btn-primary" onClick={() => void handleSaveHeader()}>{t('common.save')}</button>
+              <button type="button" className="cl-btn cl-btn-sm" onClick={() => setEditingHeader(false)}>{t('common.cancel')}</button>
             </div>
-          </div>
+          ) : (
+            <div className="cl-row-between">
+              <div className="cl-row">
+                <h3 style={{ margin: 0 }}>{selected.name}</h3>
+                <button type="button" className="cl-btn cl-btn-sm" onClick={startEditHeader}>
+                  {t('common.edit')}
+                </button>
+              </div>
+              <div className="cl-row">
+                {(selected.jobTypes ?? []).map((link) => {
+                  const jt = jtMap.get(link.jobTypeId);
+                  return (
+                    <span
+                      key={link.jobTypeId}
+                      className={`cl-badge ${link.isDefault ? 'cl-badge-accent' : ''}`}
+                    >
+                      {jt?.translatedName ?? jt?.name ?? link.jobTypeId}
+                      {link.isDefault ? ' ★ Default' : ''}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <label className="cl-label">
             {t('opsLead.parentTemplate')}
@@ -179,7 +219,7 @@ export function TemplateListEditorCard({
                     className={`cl-role-chip ${attachedBlockIds.has(rb.id) ? 'cl-role-chip-active' : ''}`}
                     onClick={() => void toggleBlock(rb.id)}
                   >
-                    {rb.name}
+                    {rb.translatedName ?? rb.name}
                   </button>
                 ))}
               </div>
@@ -196,7 +236,7 @@ export function TemplateListEditorCard({
                     className={`cl-role-chip ${link ? 'cl-role-chip-active' : ''}`}
                     onClick={() => toggleLink(jt.id)}
                   >
-                    {jt.name}
+                    {jt.translatedName ?? jt.name}
                   </button>
                   {link && (
                     <label className="cl-muted" style={{ display: 'inline-flex', gap: 4 }}>
@@ -219,20 +259,13 @@ export function TemplateListEditorCard({
                 {grp.title && <div className="cl-section-header">{grp.title}</div>}
                 <ul className="cl-list">
                   {grp.items.map((item) => (
-                    <li key={item.id} className="cl-list-item cl-row-between">
-                      <span>
-                        <strong>[{item.sourceLanguage.toUpperCase()}]</strong> {item.sourceText}
-                      </span>
-                      <span className="cl-row">
-                        {item.frequencyType && (
-                          <span className="cl-badge">{t(`frequency.${item.frequencyType}`)}</span>
-                        )}
-                        {(item.estimatedMinutes ?? 0) > 0 && (
-                          <span className="cl-badge">{item.estimatedMinutes} min</span>
-                        )}
-                        <span className="cl-mono cl-muted">{item.itemKey}</span>
-                      </span>
-                    </li>
+                    <TemplateItemRow
+                      key={item.id}
+                      templateId={selected.id}
+                      item={item}
+                      onChanged={() => onChanged(selected.id)}
+                      onError={setError}
+                    />
                   ))}
                 </ul>
               </div>

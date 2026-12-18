@@ -185,6 +185,7 @@ export const jobChecklistItems = pgTable(
     sourceText: text('source_text').notNull(),
     siteRoomId: uuid('site_room_id'),
     roomLabel: text('room_label'),
+    floor: integer('floor'),
     instructions: text('instructions'),
     prerequisites: text('prerequisites'),
     frequencyType: text('frequency_type').$type<FrequencyType>().notNull().default('every_visit'),

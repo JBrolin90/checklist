@@ -83,6 +83,7 @@ export async function ensureJobSnapshot(repos: ApiRepos, tenantId: string, jobId
       sectionName: item.sectionName,
       siteRoomId: item.siteRoomId ?? null,
       roomLabel: item.roomLabel ?? null,
+      floor: item.floor ?? null,
       sourceLanguage: item.sourceLanguage,
       sourceText: item.sourceText,
       instructions: item.instructions ?? null,

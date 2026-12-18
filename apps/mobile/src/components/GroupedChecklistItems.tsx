@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
+  formatFloorLabel,
+  formatRoomWithFloor,
   groupChecklistItemsBySection,
+  hasMultipleFloors,
   type JobChecklistItemDto,
   type SupportedLocale,
 } from '@checklist/shared';
@@ -27,6 +30,8 @@ export function GroupedChecklistItems({
 }: GroupedChecklistItemsProps) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const groups = groupChecklistItemsBySection(items);
+  const showFloorHeaders = hasMultipleFloors(groups);
+  let lastFloor: number | null = null;
 
   const toggleGroup = (key: string) => {
     setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -36,13 +41,23 @@ export function GroupedChecklistItems({
     <View style={styles.list}>
       {groups.map((group) => {
         const isCollapsed = Boolean(collapsed[group.key]);
+        const renderFloorHeader =
+          showFloorHeaders && group.floor !== null && group.floor !== lastFloor;
+        if (group.floor !== null) lastFloor = group.floor;
+        const headerLabel =
+          group.title && !showFloorHeaders && group.floor !== null
+            ? formatRoomWithFloor(group.title, group.floor, locale)
+            : group.title;
         return (
           <View key={group.key} style={styles.group}>
-            {group.title ? (
+            {renderFloorHeader && group.floor !== null ? (
+              <Text style={styles.floorHeader}>{formatFloorLabel(group.floor, locale)}</Text>
+            ) : null}
+            {headerLabel ? (
               <Pressable onPress={() => toggleGroup(group.key)} style={styles.sectionHeaderRow}>
                 <Text style={styles.sectionHeader}>
                   {isCollapsed ? '▸ ' : '▾ '}
-                  {group.title}
+                  {headerLabel}
                 </Text>
                 <Text style={styles.sectionMeta}>
                   {group.completedCount}/{group.totalCount}
@@ -73,6 +88,13 @@ export function GroupedChecklistItems({
 const styles = StyleSheet.create({
   list: { gap: spacing[3] },
   group: { gap: spacing[2] },
+  floorHeader: {
+    fontSize: typography.scale.sm.fontSize,
+    fontWeight: typography.fontWeights.bold,
+    color: colors.text.primary,
+    paddingHorizontal: spacing[1],
+    paddingTop: spacing[2],
+  },
   sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

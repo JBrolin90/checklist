@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import {
+  formatFloorLabel,
+  formatRoomWithFloor,
   groupChecklistItemsBySection,
+  hasMultipleFloors,
   type JobChecklistItemDto,
   type SupportedLocale,
 } from '@checklist/shared';
@@ -22,6 +25,8 @@ export function ChecklistSectionList({
   const { t } = useLocale();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const groups = groupChecklistItemsBySection(items);
+  const showFloorHeaders = hasMultipleFloors(groups);
+  let lastFloor: number | null = null;
 
   const toggleGroup = (key: string) => {
     setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -31,9 +36,22 @@ export function ChecklistSectionList({
     <div className="cl-stack">
       {groups.map((group) => {
         const isCollapsed = Boolean(collapsed[group.key]);
+        const renderFloorHeader =
+          showFloorHeaders && group.floor !== null && group.floor !== lastFloor;
+        if (group.floor !== null) lastFloor = group.floor;
+        const headerLabel =
+          group.title && !showFloorHeaders && group.floor !== null
+            ? formatRoomWithFloor(group.title, group.floor, locale)
+            : group.title;
         return (
-          <div key={group.key} className="cl-section-group">
-            {group.title && (
+          <div key={group.key} className="cl-stack" style={{ gap: 'var(--cl-space-1)' }}>
+            {renderFloorHeader && group.floor !== null && (
+              <div className="cl-muted" style={{ fontWeight: 600, paddingTop: 'var(--cl-space-2)' }}>
+                {formatFloorLabel(group.floor, locale)}
+              </div>
+            )}
+            <div className="cl-section-group">
+            {headerLabel && (
               <button
                 type="button"
                 className="cl-section-header cl-row-between"
@@ -42,7 +60,7 @@ export function ChecklistSectionList({
               >
                 <span>
                   {isCollapsed ? '▸ ' : '▾ '}
-                  {group.title}
+                  {headerLabel}
                 </span>
                 <span className="cl-row">
                   <span className="cl-badge">
@@ -121,6 +139,7 @@ export function ChecklistSectionList({
                   </div>
                 );
               })}
+            </div>
           </div>
         );
       })}

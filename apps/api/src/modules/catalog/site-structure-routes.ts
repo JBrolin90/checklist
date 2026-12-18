@@ -8,6 +8,7 @@ import {
 import type { ApiContext } from '../../types.js';
 import { assertUuid, notFound, parseOrThrow } from '../../http-errors.js';
 import { getAuthUser, requireRole } from '../auth/guard.js';
+import { resolveViewerLanguage } from '../translations/service.js';
 
 export async function registerSiteStructureRoutes(
   app: FastifyInstance,
@@ -20,15 +21,33 @@ export async function registerSiteStructureRoutes(
       const actor = getAuthUser(request);
       const { siteId } = request.params as { siteId: string };
       assertUuid(siteId, 'siteId');
+      const query = (request.query ?? {}) as { lang?: string; locale?: string };
+      const viewerLang = resolveViewerLanguage(
+        query.lang ?? query.locale,
+        actor.preferredLanguage,
+        request.headers['accept-language'],
+      );
       const site = await ctx.repos.master.findSiteById(actor.tenantId, siteId);
       if (!site) throw notFound('Site not found');
       const [rooms, blocks] = await Promise.all([
         ctx.repos.siteStructure.listSiteRooms(actor.tenantId, siteId, true),
         ctx.repos.catalog.listRoomBlocks(actor.tenantId, false),
       ]);
-      const blockMap = new Map(blocks.map((b) => [b.id, b.name]));
+      const trNames = await ctx.translationOrchestrator.translateEntries(
+        actor.tenantId,
+        'checklist_section',
+        viewerLang,
+        blocks.map((b) => ({ key: b.id, sourceLanguage: b.sourceLanguage, sourceText: b.name })),
+      );
+      const blockMap = new Map(
+        blocks.map((b) => [b.id, { raw: b.name, translated: trNames.get(b.id)?.translatedText ?? b.name }]),
+      );
       return {
-        rooms: rooms.map((r) => ({ ...r, roomBlockName: blockMap.get(r.roomBlockId) })),
+        rooms: rooms.map((r) => ({
+          ...r,
+          roomBlockName: blockMap.get(r.roomBlockId)?.raw,
+          translatedRoomBlockName: blockMap.get(r.roomBlockId)?.translated,
+        })),
       };
     },
   );

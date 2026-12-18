@@ -3,6 +3,7 @@ export interface SectionGroupableItem {
   translatedSectionName?: string | null;
   siteRoomId?: string | null;
   roomLabel?: string | null;
+  floor?: number | null;
   isCompleted?: boolean;
   estimatedMinutes?: number;
 }
@@ -11,6 +12,7 @@ export interface ChecklistSectionGroup<T extends SectionGroupableItem> {
   key: string;
   title: string | null;
   siteRoomId: string | null;
+  floor: number | null;
   completedCount: number;
   totalCount: number;
   estimatedMinutes: number;
@@ -45,6 +47,7 @@ export function groupChecklistItemsBySection<T extends SectionGroupableItem>(
         key,
         title: rawTitle.length > 0 ? rawTitle : null,
         siteRoomId: item.siteRoomId ?? null,
+        floor: item.floor ?? null,
         completedCount: 0,
         totalCount: 0,
         estimatedMinutes: 0,

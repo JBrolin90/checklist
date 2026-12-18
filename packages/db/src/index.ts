@@ -54,6 +54,7 @@ export {
 
 export {
   addonItems,
+  addonRoomBlocks,
   checklistAddons,
   jobAddons,
   roomBlockItems,
@@ -138,3 +139,9 @@ export {
 } from './repos/site-structure-repo.js';
 
 export { seedSwedishCatalog, type SeedCatalogSummary } from './seed-swedish-catalog.js';
+export {
+  ALL_SWEDISH_CATALOG_TRANSLATIONS,
+  SEED_TRANSLATION_MODEL_NAME,
+  seedSwedishCatalogTranslations,
+  type SeedTranslationEntry,
+} from './swedish-catalog-translations.js';

@@ -7,6 +7,7 @@ import { checklistTemplates } from './schema/checklist.js';
 import { SWEDISH_ADDONS, SWEDISH_JOB_TYPES } from './swedish-catalog-data.js';
 import { SWEDISH_ROOM_BLOCKS } from './swedish-catalog-rooms.js';
 import { SWEDISH_TEMPLATES } from './swedish-catalog-templates.js';
+import { seedSwedishCatalogTranslations } from './swedish-catalog-translations.js';
 
 export interface SeedCatalogSummary {
   dryRun: boolean;
@@ -18,6 +19,7 @@ export interface SeedCatalogSummary {
   addonsExisting: number;
   templatesCreated: number;
   templatesExisting: number;
+  translationsSeeded: number;
 }
 
 /**
@@ -44,6 +46,7 @@ export async function seedSwedishCatalog(
     addonsExisting: 0,
     templatesCreated: 0,
     templatesExisting: 0,
+    translationsSeeded: 0,
   };
 
   const jobTypeIdByCode = new Map<string, string>();
@@ -122,12 +125,21 @@ export async function seedSwedishCatalog(
 
   for (const addon of SWEDISH_ADDONS) {
     const existing = await catalog.findAddonByCode(tenantId, addon.code);
+    const roomBlockIds = (addon.applicableRoomBlockCodes ?? [])
+      .map((code) => blockIdByCode.get(code))
+      .filter((id): id is string => Boolean(id));
     if (existing) {
       summary.addonsExisting += 1;
+      if (!dryRun && roomBlockIds.length > 0) {
+        const currentLinks = await catalog.listAddonRoomBlocks(tenantId, [existing.id]);
+        if (currentLinks.length === 0) {
+          await catalog.setAddonRoomBlocks(tenantId, existing.id, roomBlockIds);
+        }
+      }
     } else {
       summary.addonsCreated += 1;
       if (!dryRun) {
-        await catalog.createAddon(tenantId, {
+        const created = await catalog.createAddon(tenantId, {
           code: addon.code,
           name: addon.name,
           sourceLanguage: 'sv',
@@ -141,6 +153,9 @@ export async function seedSwedishCatalog(
           isRutEligible: addon.isRutEligible,
           customerBookable: addon.customerBookable,
         });
+        if (roomBlockIds.length > 0) {
+          await catalog.setAddonRoomBlocks(tenantId, created.id, roomBlockIds);
+        }
       }
     }
   }
@@ -212,6 +227,7 @@ export async function seedSwedishCatalog(
           .where(and(eq(checklistTemplates.tenantId, tenantId), eq(checklistTemplates.id, childId)));
       }
     }
+    summary.translationsSeeded = await seedSwedishCatalogTranslations(db, tenantId);
   }
 
   return summary;

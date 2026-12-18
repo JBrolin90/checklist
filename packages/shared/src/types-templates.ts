@@ -1,4 +1,4 @@
-import type { OverrideType, SupportedLocale } from './types.js';
+import type { CustomerType, OverrideType, SupportedLocale } from './types.js';
 import type {
   CalendarUnit,
   ChecklistItemOrigin,
@@ -103,6 +103,7 @@ export interface ResolvedChecklistItemDto {
   sectionName: string | null;
   siteRoomId?: string | null;
   roomLabel?: string | null;
+  floor?: number | null;
   sourceLanguage: SupportedLocale;
   sourceText: string;
   instructions?: string | null;
@@ -126,12 +127,16 @@ export interface SiteResolvedChecklistResponseDto {
     baseTemplateId: string | null;
     areaSqm?: number | null;
     isRutEligible?: boolean | null;
+    occupantCount?: number | null;
+    petCount?: number;
   };
   customer: {
     id: string;
     name: string;
     defaultJobTypeId: string | null;
     baseTemplateId: string | null;
+    customerType?: CustomerType | null;
+    isRutEligible?: boolean | null;
   };
   effectiveTemplate: ChecklistTemplateDto | null;
   templateSource: 'explicit' | 'site_base' | 'customer_base' | 'job_type_default' | 'none';
@@ -140,5 +145,6 @@ export interface SiteResolvedChecklistResponseDto {
   siteRooms?: SiteRoomDto[];
   resolvedItems: ResolvedChecklistItemDto[];
   estimatedMinutes?: number;
+  occupancyExtraMinutes?: number;
   priceEstimate?: JobPriceSnapshotDto | null;
 }
