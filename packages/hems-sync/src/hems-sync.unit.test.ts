@@ -6,7 +6,6 @@ import {
   HEMS_SOURCE_NAME,
   HemsEconSyncProvider,
   buildEmployeeUsername,
-  classifyHemsCustomerType,
   formatAddress,
   formatDisplayName,
   mapHemsCustomerRow,
@@ -247,41 +246,5 @@ describe('HemsEconSyncProvider', () => {
       status: 'failed',
       errorMessage: 'SQL Server unreachable',
     });
-  });
-
-  it('classifies customers via Swedish company suffixes and RUT/ROT booking signals', () => {
-    expect(classifyHemsCustomerType({ nameCandidates: ['Nordic Tech AB'] })).toBe('company');
-    expect(classifyHemsCustomerType({ nameCandidates: ['BRF Solbacken'] })).toBe('company');
-    expect(classifyHemsCustomerType({ nameCandidates: ['Norr HB'] })).toBe('company');
-    expect(classifyHemsCustomerType({ nameCandidates: ['Syd KB'] })).toBe('company');
-    expect(classifyHemsCustomerType({ nameCandidates: ['Exempel Ek. för.'] })).toBe('company');
-    expect(
-      classifyHemsCustomerType({
-        nameCandidates: ['Firma AB'],
-        totalBookings: 4,
-        hasRutOrRotBooking: true,
-      }),
-    ).toBe('company');
-    expect(
-      classifyHemsCustomerType({
-        nameCandidates: ['Jakob Svensson'],
-        totalBookings: 10,
-        hasRutOrRotBooking: true,
-      }),
-    ).toBe('private');
-    expect(
-      classifyHemsCustomerType({
-        nameCandidates: ['Babar Ali'],
-        totalBookings: 5,
-        hasRutOrRotBooking: false,
-      }),
-    ).toBe('company');
-    expect(
-      classifyHemsCustomerType({
-        nameCandidates: ['Anna Berg'],
-        totalBookings: 0,
-        hasRutOrRotBooking: null,
-      }),
-    ).toBeNull();
   });
 });

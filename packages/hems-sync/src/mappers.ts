@@ -122,12 +122,14 @@ const SWEDISH_COMPANY_NAME_RE =
 /**
  * Classifies a HEMS_Econ customer as `'company'`, `'private'`, or `null` (unclassified):
  * 1. Swedish company legal entity suffix in name (`AB`, `BRF`, `HB`, `KB`, etc.) → `'company'`.
- * 2. Any RUT/ROT-entitled booking/schedule history → `'private'`.
- * 3. Existing booking/schedule history with zero RUT/ROT entitlements → `'company'`.
- * 4. Otherwise `null` (left unclassified for manual editing by an Operation Lead).
+ * 2. Any RUT/ROT-entitled schedule history or `Customers.RUT = true` → `'private'`.
+ * 3. Existing schedule history with zero RUT/ROT entitlements → `'company'`.
+ * 4. Explicit `Customers.RUT = false` with no RUT/ROT schedules → `'company'`.
+ * 5. Otherwise `null` (left unclassified for manual editing by an Operation Lead).
  */
 export function classifyHemsCustomerType(input: {
   nameCandidates: Array<string | null | undefined>;
+  customerRut?: boolean | number | null;
   totalBookings?: number | null;
   hasRutOrRotBooking?: boolean | number | null;
 }): CustomerType | null {
@@ -137,10 +139,15 @@ export function classifyHemsCustomerType(input: {
     }
   }
   const hasRutOrRot = Boolean(input.hasRutOrRotBooking);
-  if (hasRutOrRot) return 'private';
-  if ((input.totalBookings ?? 0) > 0 && input.hasRutOrRotBooking !== undefined && input.hasRutOrRotBooking !== null) {
+  if (hasRutOrRot || Boolean(input.customerRut)) return 'private';
+  if (
+    (input.totalBookings ?? 0) > 0 &&
+    input.hasRutOrRotBooking !== undefined &&
+    input.hasRutOrRotBooking !== null
+  ) {
     return 'company';
   }
+  if (input.customerRut === false || input.customerRut === 0) return 'company';
   return null;
 }
 
@@ -179,6 +186,7 @@ export function mapHemsCustomerRow(
   );
   const customerType = classifyHemsCustomerType({
     nameCandidates: [displayName, row.PopularName, row.FirstName, row.LastName],
+    customerRut: row.CustomerRut,
     totalBookings: row.TotalBookings,
     hasRutOrRotBooking: row.HasRutOrRotBooking,
   });

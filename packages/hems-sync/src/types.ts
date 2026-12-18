@@ -58,6 +58,7 @@ export interface HemsCustomerRow {
   phone: string | null;
   PlanLabel: string | null;
   LatestWorkDate: Date | null;
+  CustomerRut?: boolean | number | null;
   TotalBookings?: number | null;
   HasRutOrRotBooking?: boolean | number | null;
 }
