@@ -313,6 +313,14 @@ erDiagram
   - Unique key: `(tenant_id, context_type, source_language, target_language, source_text_sha256)`.
   - Columns: `source_text`, `translated_text`, `model_name`, `source` (`llm` in V1; ready for `manual` pinning in V2), `created_at`.
 
+### 5.2.1 Target Phase 7 Domain Refactor (Agreed Design — Not Yet Implemented)
+- **Lifecycle Separation (Reference vs. Snapshot):**
+  - **Planning / Setup:** `catalog_items` (unified tasks & bookable add-ons with canonical `source_text`, translations, defaults, `pricing_mode`, `default_price_ore`, `is_rut_eligible`, `customer_bookable`) → `room_block_item_links` (`room_block_id`, `item_id`, `sort_order`, optional sparse overrides for minutes/frequency/notes) → `checklist_templates` (renamed in UI to **Premise Types**, tagged with `category` matching Room Types, shallow inheritance tree) → `site_rooms` + sparse `site_item_overrides` (`subtract` / `modify` / `add` referencing `item_id`, plus rare custom-text fallback).
+  - **Execution / History:** Dispatched jobs continue generating immutable `job_checklist_items` + `price_snapshot` documents so edits never rewrite completed work.
+- **Unified Items = Add-Ons:** Available add-ons for a site/visit are computed dynamically as `customer_bookable` items applicable to the site's rooms (or whole-property) **not already active** on that visit's checklist.
+- **Decoupled `employees` Table & Dual User Linking:** Introduce a dedicated `employees` domain table (synced from `HEMS_Econ.dbo.Employees` without forcing login accounts), and link `users` optionally to `customer_id` **and/or** `employee_id` so one login account can represent a person who is both a customer and an employee in `HEMS_Econ`.
+- **Navigation Shell:** Ops Lead Web top-level tabs become `Jobs`, `Customers` (sole home of `Site Customizer`), `Employees`, `Library` (`Items` → `Room Types` → `Premise Types` → `Job Types` using shallow 2-column master–detail + Create/Import modals), `Users`, and `Inactivity Warnings` (live count badge for customers & employees).
+
 ### 5.3 Future Unified PostgreSQL ERP Evolution
 
 ```mermaid
