@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy — Sincera-mini-backup</title>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        max-width: 720px;
+        margin: 2.5rem auto;
+        padding: 0 1.25rem;
+        line-height: 1.6;
+        color: CanvasText;
+        background: Canvas;
+      }
+      h1, h2 { line-height: 1.25; }
+      code { font-family: ui-monospace, monospace; }
+    </style>
+  </head>
+  <body>
+    <h1>Privacy Policy — Sincera-mini-backup</h1>
+    <p><strong>Effective Date:</strong> 2026-12-16</p>
+    <p>
+      <strong>Sincera-mini-backup</strong> is a private, internal server backup utility operated on
+      <code>sincera.casacam.net</code> solely for the system owner's own operational continuity.
+    </p>
+
+    <h2>1. Google User Data Accessed</h2>
+    <p>
+      The application uses the least-privilege <code>https://www.googleapis.com/auth/drive.file</code>
+      OAuth scope. It accesses only the backup folder and files that it creates inside the
+      authorized operator's Google Drive account and cannot read, modify, or delete any other files
+      in Google Drive.
+    </p>
+
+    <h2>2. Purpose &amp; Encryption</h2>
+    <p>
+      Data uploaded to Google Drive consists strictly of client-side encrypted
+      (<code>rclone crypt</code>) database snapshots, application media backups, and server
+      configuration snapshots. All filenames and file contents are encrypted locally on the
+      on-premises server prior to upload.
+    </p>
+
+    <h2>3. Data Sharing, Analytics &amp; Retention</h2>
+    <ul>
+      <li>Zero third-party sharing, advertising, profiling, or external analytics.</li>
+      <li>Database backup snapshots follow a rolling 7-day retention schedule.</li>
+      <li>
+        Access can be revoked at any time from your Google Account permissions settings, and any
+        uploaded files can be deleted directly in Google Drive.
+      </li>
+    </ul>
+
+    <h2>4. Contact</h2>
+    <p>
+      For questions or data deletion requests, contact the system operator at
+      <code>https://sincera.casacam.net</code>.
+    </p>
+  </body>
+</html>
