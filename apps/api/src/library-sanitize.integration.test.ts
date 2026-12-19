@@ -162,5 +162,35 @@ describe('Library sanitizer dedupe, single-item check, linkedRoomBlockIds & chun
       status: 'duplicate',
       existingDuplicates: [{ code: 'rengor_golvbrunn' }],
     });
+
+    // DELETE soft-deactivates item, unlinks room_block_item_links, and enforces 403 for employee
+    const delForbidden = await server.app.inject({
+      method: 'DELETE',
+      url: `/api/v1/catalog-items/${drains[0]!.id}`,
+      headers: { authorization: `Bearer ${emp.accessToken}` },
+    });
+    expect(delForbidden.statusCode).toBe(403);
+
+    const delRes = await server.app.inject({
+      method: 'DELETE',
+      url: `/api/v1/catalog-items/${drains[0]!.id}`,
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+    });
+    expect(delRes.statusCode).toBe(200);
+    expect(delRes.json()).toMatchObject({
+      deleted: true,
+      itemId: drains[0]!.id,
+      unlinkedRoomBlocksCount: 2,
+    });
+
+    const afterDel = (
+      (await server.app.inject({
+        method: 'GET',
+        url: '/api/v1/catalog-items?hydrate=cache',
+        headers: { authorization: `Bearer ${admin.accessToken}` },
+      })).json() as { items: Array<{ id: string; isActive: boolean; linkedRoomBlockIds: string[] }> }
+    ).items.find((i) => i.id === drains[0]!.id);
+    expect(afterDel?.isActive).toBe(false);
+    expect(afterDel?.linkedRoomBlockIds).toEqual([]);
   });
 });

@@ -67,6 +67,11 @@ export const libraryApi = {
       method: 'PATCH',
       body,
     }),
+  deleteCatalogItem: (itemId: string) =>
+    apiClient.request<{ deleted: boolean; itemId: string; unlinkedRoomBlocksCount: number }>(
+      `/api/v1/catalog-items/${itemId}`,
+      { method: 'DELETE' },
+    ),
   previewSanitizeItems: () =>
     apiClient.request<SanitizeCatalogPreviewResponse>('/api/v1/catalog-items/sanitize/preview', {
       method: 'POST',

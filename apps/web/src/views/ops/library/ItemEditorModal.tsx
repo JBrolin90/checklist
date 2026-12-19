@@ -11,6 +11,7 @@ import {
 import { libraryApi } from '../../../api/library-endpoints.js';
 import { useLocale } from '../../../context/LocaleContext.js';
 import { ItemSanitizeCheckBanner } from './ItemSanitizeCheckBanner.js';
+import { ItemEditorDeleteAction } from './ItemEditorDeleteAction.js';
 
 export interface ItemEditorModalProps {
   item: CatalogItemDto | null;
@@ -50,47 +51,41 @@ export function ItemEditorModal({
   const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState(false);
   const [checkResult, setCheckResult] = useState<SanitizeSingleItemResponse | null>(null);
-
   const blockNameById = new Map(roomBlocks.map((b) => [b.id, b.translatedName ?? b.name]));
-  const linkedBlockNames = (item?.linkedRoomBlockIds ?? []).map(
-    (id) => blockNameById.get(id) ?? id.slice(0, 6),
-  );
-
+  const linkedBlockNames = (item?.linkedRoomBlockIds ?? []).map((id) => blockNameById.get(id) ?? id.slice(0, 6));
+  const commonPayload = () => ({
+    unitLabel: unitLabel.trim() || null,
+    frequencyType: freq,
+    pricingMode,
+    defaultPriceOre: Math.round(priceSek * 100),
+    isRutEligible: isRut,
+  });
   const createDraftRaw = async () => {
     await libraryApi.createCatalogItem({
+      ...commonPayload(),
       code: code.trim(),
       sourceLanguage: locale,
       sourceText: text.trim(),
       instructions: instr.trim() || null,
       prerequisites: prereq.trim() || null,
-      unitLabel: unitLabel.trim() || null,
-      frequencyType: freq,
       estimatedMinutes: minutes,
-      pricingMode,
-      defaultPriceOre: Math.round(priceSek * 100),
-      isRutEligible: isRut,
     });
     await onSaved();
     onClose();
   };
-
   const applySuggested = async () => {
     if (!checkResult || checkResult.suggestedItems.length === 0) return;
     setSaving(true);
     try {
       for (const s of checkResult.suggestedItems) {
         await libraryApi.createCatalogItem({
+          ...commonPayload(),
           code: s.code,
           sourceLanguage: locale,
           sourceText: s.sourceText,
           instructions: s.instructions ?? (instr.trim() || null),
           prerequisites: s.prerequisites ?? (prereq.trim() || null),
-          unitLabel: unitLabel.trim() || null,
-          frequencyType: freq,
           estimatedMinutes: s.estimatedMinutes ?? minutes,
-          pricingMode,
-          defaultPriceOre: Math.round(priceSek * 100),
-          isRutEligible: isRut,
         });
       }
       await onSaved();
@@ -101,23 +96,18 @@ export function ItemEditorModal({
       setSaving(false);
     }
   };
-
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (isEditing) {
       setSaving(true);
       try {
         await libraryApi.updateCatalogItem(item.id, {
+          ...commonPayload(),
           editingLanguage: locale,
           sourceText: text.trim(),
           instructions: instr.trim() || null,
           prerequisites: prereq.trim() || null,
-          unitLabel: unitLabel.trim() || null,
-          frequencyType: freq,
           estimatedMinutes: minutes,
-          pricingMode,
-          defaultPriceOre: Math.round(priceSek * 100),
-          isRutEligible: isRut,
         });
         await onSaved();
         onClose();
@@ -268,13 +258,33 @@ export function ItemEditorModal({
           />
         )}
 
-        <div className="cl-row">
-          <button type="submit" className="cl-btn cl-btn-primary" disabled={busy}>
-            {t('common.save')}
-          </button>
-          <button type="button" className="cl-btn" onClick={onClose} disabled={busy}>
-            {t('common.cancel')}
-          </button>
+        <div className="cl-row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <div className="cl-row">
+            <button type="submit" className="cl-btn cl-btn-primary" disabled={busy}>
+              {t('common.save')}
+            </button>
+            <button type="button" className="cl-btn" onClick={onClose} disabled={busy}>
+              {t('common.cancel')}
+            </button>
+          </div>
+          {isEditing && (
+            <ItemEditorDeleteAction
+              linkedCount={linkedBlockNames.length}
+              disabled={busy}
+              onConfirmDelete={async () => {
+                setSaving(true);
+                try {
+                  await libraryApi.deleteCatalogItem(item.id);
+                  await onSaved();
+                  onClose();
+                } catch (err) {
+                  onError(err instanceof Error ? err.message : t('error.unknownError'));
+                } finally {
+                  setSaving(false);
+                }
+              }}
+            />
+          )}
         </div>
       </form>
     </div>
