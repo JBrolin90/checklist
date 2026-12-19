@@ -2,11 +2,75 @@ import {
   pickClosestScheduleForSite,
   type CustomerDto,
   type EmployeeRecordDto,
+  type JobDto,
   type SiteDispatchHintDto,
   type SiteDto,
   type SiteScheduleDto,
   type UserDto,
 } from '@checklist/shared';
+
+export function localIsoDate(now = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function localHmTime(now = new Date()): string {
+  const h = String(now.getHours()).padStart(2, '0');
+  const m = String(now.getMinutes()).padStart(2, '0');
+  return `${h}:${m}`;
+}
+
+export function isJobOverdue(
+  job: Pick<JobDto, 'status' | 'scheduledDate' | 'scheduledStartTime'>,
+  now = new Date(),
+): boolean {
+  if (job.status !== 'scheduled') return false;
+  const today = localIsoDate(now);
+  if (job.scheduledDate < today) return true;
+  if (job.scheduledDate > today) return false;
+  return (job.scheduledStartTime ?? '23:59') < localHmTime(now);
+}
+
+export function hasActiveDuplicateJob(
+  jobs: JobDto[],
+  siteId: string,
+  jobTypeId: string,
+  scheduledDate: string,
+  scheduledStartTime: string,
+): boolean {
+  const normalizedTime = scheduledStartTime || null;
+  if (!siteId || !jobTypeId || !scheduledDate || !normalizedTime) return false;
+  return jobs.some(
+    (j) =>
+      j.siteId === siteId &&
+      j.jobTypeId === jobTypeId &&
+      j.scheduledDate === scheduledDate &&
+      (j.scheduledStartTime ?? null) === normalizedTime &&
+      (j.status === 'scheduled' || j.status === 'in_progress' || j.status === 'awaiting_signoff'),
+  );
+}
+
+export interface CrewCandidate {
+  employee: EmployeeRecordDto;
+  linkedUser: UserDto | null;
+}
+
+export function buildCrewCandidates(
+  employeeRecords: EmployeeRecordDto[],
+  activeEmployeeUsers: UserDto[],
+): CrewCandidate[] {
+  const activeUsers = activeEmployeeUsers.filter((u) => u.isActive);
+  return employeeRecords
+    .filter((e) => e.isActive)
+    .slice()
+    .sort((a, b) => a.displayName.localeCompare(b.displayName, 'sv'))
+    .map((employee) => ({
+      employee,
+      linkedUser: activeUsers.find((u) => u.employeeId === employee.id) ?? null,
+    }));
+}
 
 export interface RankedSiteOption {
   site: SiteDto;
@@ -27,6 +91,7 @@ export function rankSitesByClosestSchedule(
   customers: CustomerDto[],
   schedules: SiteScheduleDto[],
   todayIso: string,
+  nowHm?: string,
 ): RankedSiteOption[] {
   const custById = new Map(customers.map((c) => [c.id, c]));
   const rulesBySite = new Map<string, SiteScheduleDto[]>();
@@ -41,7 +106,7 @@ export function rankSitesByClosestSchedule(
     .filter((s) => s.customerId !== null && s.isActive !== false)
     .map((site) => {
       const cust = site.customerId ? custById.get(site.customerId) : undefined;
-      const closest = pickClosestScheduleForSite(rulesBySite.get(site.id) ?? [], todayIso);
+      const closest = pickClosestScheduleForSite(rulesBySite.get(site.id) ?? [], todayIso, nowHm);
       return {
         site,
         customerName: cust?.name ?? '',
@@ -74,7 +139,12 @@ export function proposeCrewForSite(
   activeEmployeeUsers: UserDto[],
   employeeRecords: EmployeeRecordDto[],
 ): CrewProposal {
-  const activeUserIds = new Set(activeEmployeeUsers.map((u) => u.id));
+  const activeEmpRecIds = new Set(employeeRecords.filter((e) => e.isActive).map((e) => e.id));
+  const linkedActiveUserIds = new Set(
+    activeEmployeeUsers
+      .filter((u) => typeof u.employeeId === 'string' && activeEmpRecIds.has(u.employeeId))
+      .map((u) => u.id),
+  );
   const empRecordById = new Map(employeeRecords.map((e) => [e.id, e]));
 
   // Priority 1: active schedule defaultEmployeeId
@@ -92,9 +162,9 @@ export function proposeCrewForSite(
     }
   }
 
-  // Priority 2: live job assignments from last visit at this site
+  // Priority 2: live job assignments from last visit at this site (linked active employees only)
   if (hint && hint.lastEmployeeUserIds.length > 0) {
-    const valid = hint.lastEmployeeUserIds.filter((id) => activeUserIds.has(id));
+    const valid = hint.lastEmployeeUserIds.filter((id) => linkedActiveUserIds.has(id));
     if (valid.length > 0) {
       return { userIds: valid, source: 'history', uninvitedCleanerName: null };
     }

@@ -3,6 +3,7 @@ import {
   getCustomerStatusBadge,
   getJobStatusBadge,
   getRoleBadge,
+  statusColors,
   type StatusBadgeToken,
 } from '@checklist/ui-design';
 import { useLocale } from '../context/LocaleContext.js';
@@ -41,4 +42,16 @@ export function RoleBadge({ role }: { role: UserRole }) {
   const token = getRoleBadge(role);
   const key = `role.${role}` as TranslationKey;
   return <BadgePill token={token} label={t(key)} />;
+}
+
+export function OverdueBadge() {
+  const { t } = useLocale();
+  const token: StatusBadgeToken = {
+    key: 'overdue',
+    semantic: 'warning',
+    labelKey: 'jobs.overdue',
+    fallbackLabel: 'Overdue',
+    ...statusColors.warning,
+  };
+  return <BadgePill token={token} label={t('jobs.overdue')} />;
 }

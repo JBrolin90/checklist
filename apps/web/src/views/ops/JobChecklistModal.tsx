@@ -4,9 +4,10 @@ import { api } from '../../api/endpoints.js';
 import { ChecklistSectionList } from '../../components/ChecklistSectionList.js';
 import { NotesPanel } from '../../components/NotesPanel.js';
 import { PhotoGallery } from '../../components/PhotoGallery.js';
-import { JobStatusBadge } from '../../components/StatusBadge.js';
+import { JobStatusBadge, OverdueBadge } from '../../components/StatusBadge.js';
 import { TranslationProgressBanner } from '../../components/TranslationProgressBanner.js';
 import { useLocale } from '../../context/LocaleContext.js';
+import { isJobOverdue } from './jobs-dispatch-helpers.js';
 
 export interface JobChecklistModalProps {
   jobId: string;
@@ -64,6 +65,7 @@ export function JobChecklistModal({
           <div className="cl-row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <h2 style={{ margin: 0 }}>{t('jobs.checklistModalTitle')}</h2>
             {detail && <JobStatusBadge status={detail.status} />}
+            {detail && isJobOverdue(detail) && <OverdueBadge />}
             {detail && (
               <span className="cl-badge">
                 {completedCount}/{items.length}

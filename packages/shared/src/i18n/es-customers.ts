@@ -197,4 +197,11 @@ export const esCustomersMessages = {
   'profile.employeeStats': 'Resumen de trabajo',
   'invite.oneEmployeeAccountNote': 'Un empleado solo puede tener una cuenta. Use "Nuevo OTP" para restablecer acceso o elimine la cuenta primero.',
   'users.confirmDelete': '¿Eliminar usuario "{{username}}"?',
+  'jobs.overdue': 'Atrasado',
+  'jobs.noAccountBadge': 'Sin cuenta',
+  'jobs.noAccountHint': 'Invita a este empleado en la pestaña Empleados antes de asignar trabajos.',
+  'jobs.pendingActivationShort': 'Pendiente',
+  'jobs.duplicateWarning': 'Ya existe un trabajo activo para este local, tipo, fecha y hora de inicio.',
+  'jobs.confirmDelete': '¿Eliminar este trabajo programado?',
+  'jobs.noActiveEmployees': 'No se encontraron empleados activos.',
 } as const;

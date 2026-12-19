@@ -197,4 +197,11 @@ export const enCustomersMessages = {
   'profile.employeeStats': 'Work Summary',
   'invite.oneEmployeeAccountNote': 'An employee can only have one user account. Use "New OTP" to reset access or delete the account first.',
   'users.confirmDelete': 'Delete user "{{username}}"?',
+  'jobs.overdue': 'Overdue',
+  'jobs.noAccountBadge': 'No account',
+  'jobs.noAccountHint': 'Invite this employee in the Employees tab before assigning jobs.',
+  'jobs.pendingActivationShort': 'Pending',
+  'jobs.duplicateWarning': 'An active job is already scheduled for this premise, job type, date, and start time.',
+  'jobs.confirmDelete': 'Delete this scheduled job?',
+  'jobs.noActiveEmployees': 'No active employees found.',
 } as const;

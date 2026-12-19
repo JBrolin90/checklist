@@ -96,4 +96,17 @@ describe('computeNextScheduledDate', () => {
     expect(picked?.rule.id).toBe('sooner');
     expect(picked?.nextDate).toBe('2026-12-20');
   });
+
+  it('skips an already-elapsed start time today when fromTimeHm is provided', () => {
+    // 2026-12-19 is Saturday (weekday 6)
+    const morning = makeRule({ id: 'am', intervalValue: 1, weekdays: [6], defaultStartTime: '09:00' });
+    const afternoon = makeRule({ id: 'pm', intervalValue: 1, weekdays: [6], defaultStartTime: '14:00' });
+
+    const skipAmOnly = pickClosestScheduleForSite([morning], '2026-12-19', '10:00');
+    expect(skipAmOnly?.nextDate).toBe('2026-12-26');
+
+    const keepPm = pickClosestScheduleForSite([morning, afternoon], '2026-12-19', '10:00');
+    expect(keepPm?.rule.id).toBe('pm');
+    expect(keepPm?.nextDate).toBe('2026-12-19');
+  });
 });

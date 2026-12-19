@@ -235,6 +235,10 @@ export const api = {
     apiClient.request<JobDetailResponse>(`/api/v1/jobs/${jobId}`, { includeLangQuery: true }),
   createJob: (body: CreateJobRequest) =>
     apiClient.request<{ job: JobDto }>('/api/v1/jobs', { method: 'POST', body }),
+  deleteJob: (jobId: string) =>
+    apiClient.request<{ deleted: boolean; jobId: string }>(`/api/v1/jobs/${jobId}`, {
+      method: 'DELETE',
+    }),
   toggleItem: (jobId: string, itemId: string, isCompleted: boolean) =>
     apiClient.request<ToggleItemResponse>(`/api/v1/jobs/${jobId}/items/${itemId}`, {
       method: 'PATCH',

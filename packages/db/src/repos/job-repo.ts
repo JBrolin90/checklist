@@ -71,6 +71,40 @@ export function createJobRepo(db: ChecklistDb) {
       return row ?? null;
     },
 
+    async findDuplicateActiveJob(
+      tenantId: string,
+      params: {
+        siteId: string;
+        jobTypeId: string;
+        scheduledDate: string;
+        scheduledStartTime: string;
+      },
+    ) {
+      const [row] = await db
+        .select()
+        .from(jobs)
+        .where(
+          and(
+            eq(jobs.tenantId, tenantId),
+            eq(jobs.siteId, params.siteId),
+            eq(jobs.jobTypeId, params.jobTypeId),
+            eq(jobs.scheduledDate, params.scheduledDate),
+            eq(jobs.scheduledStartTime, params.scheduledStartTime),
+            inArray(jobs.status, ['scheduled', 'in_progress', 'awaiting_signoff']),
+          ),
+        )
+        .limit(1);
+      return row ?? null;
+    },
+
+    async deleteJob(tenantId: string, jobId: string): Promise<boolean> {
+      const [row] = await db
+        .delete(jobs)
+        .where(and(eq(jobs.tenantId, tenantId), eq(jobs.id, jobId)))
+        .returning({ id: jobs.id });
+      return Boolean(row);
+    },
+
     async listJobsByDate(tenantId: string, scheduledDate: string) {
       return db
         .select()

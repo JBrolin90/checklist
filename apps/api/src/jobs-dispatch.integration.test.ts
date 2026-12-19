@@ -130,5 +130,76 @@ describe('Jobs start time, dispatch hints & customer email/phone (0016)', () => 
     );
     expect(hint?.lastEmployeeUserIds).toEqual([emp.userId]);
     expect(hint?.lastJobDate).toBe('2026-12-21');
+
+    // Duplicate-dispatch guard: same site/jobType/date/startTime returns 409 Conflict
+    const dupRes = await server.app.inject({
+      method: 'POST',
+      url: '/api/v1/jobs',
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: {
+        siteId: site.id,
+        jobTypeId,
+        scheduledDate: '2026-12-21',
+        scheduledStartTime: '09:30',
+        employeeUserIds: [emp.userId],
+      },
+    });
+    expect(dupRes.statusCode).toBe(409);
+
+    // Different start time succeeds (201)
+    const laterRes = await server.app.inject({
+      method: 'POST',
+      url: '/api/v1/jobs',
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: {
+        siteId: site.id,
+        jobTypeId,
+        scheduledDate: '2026-12-21',
+        scheduledStartTime: '13:00',
+        employeeUserIds: [emp.userId],
+      },
+    });
+    expect(laterRes.statusCode).toBe(201);
+    const laterJobId = (laterRes.json() as { job: { id: string } }).job.id;
+
+    // RBAC: employee cannot delete a job
+    const empDelRes = await server.app.inject({
+      method: 'DELETE',
+      url: `/api/v1/jobs/${createdJob.id}`,
+      headers: { authorization: `Bearer ${emp.accessToken}` },
+    });
+    expect(empDelRes.statusCode).toBe(403);
+
+    // Started (in_progress) job cannot be deleted (409)
+    await pool.query(`UPDATE ${SCHEMA}.jobs SET status = 'in_progress' WHERE id = $1`, [laterJobId]);
+    const delActiveRes = await server.app.inject({
+      method: 'DELETE',
+      url: `/api/v1/jobs/${laterJobId}`,
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+    });
+    expect(delActiveRes.statusCode).toBe(409);
+
+    // Admin can delete unstarted scheduled job and re-create that slot
+    const delRes = await server.app.inject({
+      method: 'DELETE',
+      url: `/api/v1/jobs/${createdJob.id}`,
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+    });
+    expect(delRes.statusCode).toBe(200);
+    expect(delRes.json()).toEqual({ deleted: true, jobId: createdJob.id });
+
+    const recreateRes = await server.app.inject({
+      method: 'POST',
+      url: '/api/v1/jobs',
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: {
+        siteId: site.id,
+        jobTypeId,
+        scheduledDate: '2026-12-21',
+        scheduledStartTime: '09:30',
+        employeeUserIds: [emp.userId],
+      },
+    });
+    expect(recreateRes.statusCode).toBe(201);
   });
 });

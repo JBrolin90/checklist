@@ -114,6 +114,17 @@ export async function registerJobRoutes(app: FastifyInstance, ctx: ApiContext): 
     return { viewerLanguage: viewerLang, job: sanitizeJobDtoForActor(actor, job) };
   });
 
+  app.delete(
+    '/api/v1/jobs/:jobId',
+    { preHandler: requireRole('ops_lead', 'sys_admin') },
+    async (request) => {
+      const actor = getAuthUser(request);
+      const { jobId } = request.params as { jobId: string };
+      assertUuid(jobId, 'jobId');
+      return ctx.jobService.deleteJob(actor.tenantId, jobId);
+    },
+  );
+
   app.post(
     '/api/v1/jobs/:jobId/addons',
     { preHandler: requireRole('ops_lead', 'sys_admin') },

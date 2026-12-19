@@ -45,6 +45,29 @@ export async function upsertHemsEmployeeRecord(
     })
     .returning();
 
+  if (empRecord?.id) {
+    const [existingLinked] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.tenantId, tenantId), eq(users.employeeId, empRecord.id)))
+      .limit(1);
+
+    if (existingLinked) {
+      await db
+        .update(users)
+        .set({
+          displayName: input.displayName,
+          givenName: input.givenName,
+          familyName: input.familyName,
+          email: sql`COALESCE(${users.email}, ${input.email})`,
+          roles: sql`CASE WHEN 'employee' = ANY(${users.roles}) THEN ${users.roles} ELSE array_append(${users.roles}, 'employee') END`,
+          updatedAt: now,
+        })
+        .where(and(eq(users.tenantId, tenantId), eq(users.id, existingLinked.id)));
+      return;
+    }
+  }
+
   await db
     .insert(users)
     .values({

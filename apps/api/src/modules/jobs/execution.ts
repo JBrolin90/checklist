@@ -200,3 +200,17 @@ export async function signOffJobSession(
   });
   return updated;
 }
+
+export async function deleteScheduledJob(
+  deps: JobExecutionDeps,
+  tenantId: string,
+  jobId: string,
+): Promise<{ deleted: true; jobId: string }> {
+  const job = await deps.repos.job.findJobById(tenantId, jobId);
+  if (!job) throw notFound('Job not found');
+  if (job.status !== 'scheduled') {
+    throw conflict('Only unstarted scheduled jobs can be deleted');
+  }
+  await deps.repos.job.deleteJob(tenantId, jobId);
+  return { deleted: true, jobId };
+}

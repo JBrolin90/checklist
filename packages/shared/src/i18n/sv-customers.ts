@@ -197,4 +197,11 @@ export const svCustomersMessages = {
   'profile.employeeStats': 'Arbetsöversikt',
   'invite.oneEmployeeAccountNote': 'En medarbetare kan bara ha ett användarkonto. Använd "Ny engångskod" för att återställa åtkomst eller ta bort kontot först.',
   'users.confirmDelete': 'Ta bort användare "{{username}}"?',
+  'jobs.overdue': 'Försenad',
+  'jobs.noAccountBadge': 'Inget konto',
+  'jobs.noAccountHint': 'Bjud in medarbetaren under Medarbetare innan uppdrag kan tilldelas.',
+  'jobs.pendingActivationShort': 'Ej aktiverad',
+  'jobs.duplicateWarning': 'Ett aktivt uppdrag finns redan för denna lokal, uppdragstyp, datum och starttid.',
+  'jobs.confirmDelete': 'Ta bort detta schemalagda uppdrag?',
+  'jobs.noActiveEmployees': 'Inga aktiva medarbetare hittades.',
 } as const;

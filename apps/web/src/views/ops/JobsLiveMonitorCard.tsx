@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { formatSekFromOre, type JobDto, type JobTypeDto, type SiteDto } from '@checklist/shared';
 import { RefreshBar } from '../../components/RefreshBar.js';
-import { JobStatusBadge } from '../../components/StatusBadge.js';
+import { JobStatusBadge, OverdueBadge } from '../../components/StatusBadge.js';
 import { useLocale } from '../../context/LocaleContext.js';
+import { isJobOverdue } from './jobs-dispatch-helpers.js';
 
 export interface JobsLiveMonitorCardProps {
   jobs: JobDto[];
@@ -12,6 +14,7 @@ export interface JobsLiveMonitorCardProps {
   siteById: Map<string, SiteDto>;
   jtById: Map<string, JobTypeDto>;
   onSelectJob: (jobId: string) => void;
+  onDeleteJob?: (jobId: string) => Promise<void>;
   lastRefreshedAt: Date | null;
   refreshing: boolean;
   secondsUntilNext: number;
@@ -27,12 +30,15 @@ export function JobsLiveMonitorCard({
   siteById,
   jtById,
   onSelectJob,
+  onDeleteJob,
   lastRefreshedAt,
   refreshing,
   secondsUntilNext,
   onRefresh,
 }: JobsLiveMonitorCardProps) {
   const { t } = useLocale();
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const rowBtnStyle = {
     background: 'none',
     border: 'none',
@@ -40,6 +46,17 @@ export function JobsLiveMonitorCard({
     cursor: 'pointer',
     color: 'inherit',
     textAlign: 'left' as const,
+  };
+
+  const handleConfirmDelete = async (jobId: string) => {
+    if (!onDeleteJob) return;
+    setDeletingId(jobId);
+    try {
+      await onDeleteJob(jobId);
+      setConfirmDeleteId(null);
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   return (
@@ -97,6 +114,7 @@ export function JobsLiveMonitorCard({
                   <span>{sName}</span>
                   {jtName && <span className="cl-muted">· {jtName}</span>}
                   <JobStatusBadge status={job.status} />
+                  {isJobOverdue(job) && <OverdueBadge />}
                 </button>
                 <span className="cl-row" style={{ gap: 6, flexWrap: 'wrap' }}>
                   {(job.estimatedMinutes ?? 0) > 0 && (
@@ -108,6 +126,39 @@ export function JobsLiveMonitorCard({
                   <button type="button" className="cl-btn cl-btn-sm" onClick={() => onSelectJob(job.id)}>
                     {t('jobs.viewChecklist')}
                   </button>
+                  {onDeleteJob && job.status === 'scheduled' && (
+                    confirmDeleteId === job.id ? (
+                      <>
+                        <span className="cl-muted" style={{ fontSize: 'var(--cl-text-xs)' }}>
+                          {t('jobs.confirmDelete')}
+                        </span>
+                        <button
+                          type="button"
+                          className="cl-btn cl-btn-sm cl-btn-danger"
+                          disabled={deletingId === job.id}
+                          onClick={() => void handleConfirmDelete(job.id)}
+                        >
+                          {t('common.confirm')}
+                        </button>
+                        <button
+                          type="button"
+                          className="cl-btn cl-btn-sm"
+                          disabled={deletingId === job.id}
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          {t('common.cancel')}
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="cl-btn cl-btn-sm cl-btn-danger"
+                        onClick={() => setConfirmDeleteId(job.id)}
+                      >
+                        {t('common.delete')}
+                      </button>
+                    )
+                  )}
                 </span>
               </li>
             );

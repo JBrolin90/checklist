@@ -12,16 +12,17 @@ import type { CustomerDto, JobDto, JobTypeDto, SiteDto, UserDto } from '../../ap
 import { useLocale } from '../../context/LocaleContext.js';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh.js';
 import { JobChecklistModal } from './JobChecklistModal.js';
+import { JobCrewPicker } from './JobCrewPicker.js';
 import { JobsLiveMonitorCard } from './JobsLiveMonitorCard.js';
 import {
+  buildCrewCandidates,
+  hasActiveDuplicateJob,
+  localHmTime,
+  localIsoDate,
   proposeCrewForSite,
   rankSitesByClosestSchedule,
   type CrewProposal,
 } from './jobs-dispatch-helpers.js';
-
-function todayIsoDate(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 export function JobsDispatchPanel() {
   const { locale, t } = useLocale();
@@ -38,10 +39,10 @@ export function JobsDispatchPanel() {
   const [siteId, setSiteId] = useState('');
   const [jobTypeId, setJobTypeId] = useState('');
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
-  const [scheduledDate, setScheduledDate] = useState(todayIsoDate);
+  const [scheduledDate, setScheduledDate] = useState(() => localIsoDate());
   const [scheduledStartTime, setScheduledStartTime] = useState('09:00');
   const [monitorScope, setMonitorScope] = useState<'active' | 'date'>('active');
-  const [monitorDate, setMonitorDate] = useState(todayIsoDate);
+  const [monitorDate, setMonitorDate] = useState(() => localIsoDate());
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [selectedCrew, setSelectedCrew] = useState<string[]>([]);
   const [proposal, setProposal] = useState<CrewProposal>({ userIds: [], source: null, uninvitedCleanerName: null });
@@ -49,8 +50,14 @@ export function JobsDispatchPanel() {
   const [error, setError] = useState<string | null>(null);
   const initializedRef = useRef(false);
 
-  const todayIso = useMemo(() => todayIsoDate(), []);
-  const rankedSites = useMemo(() => rankSitesByClosestSchedule(sites, customers, schedules, todayIso), [customers, schedules, sites, todayIso]);
+  const todayIso = useMemo(() => localIsoDate(), []);
+  const nowHm = useMemo(() => localHmTime(), []);
+  const rankedSites = useMemo(() => rankSitesByClosestSchedule(sites, customers, schedules, todayIso, nowHm), [customers, nowHm, schedules, sites, todayIso]);
+  const crewCandidates = useMemo(() => buildCrewCandidates(employeeRecords, employees), [employeeRecords, employees]);
+  const hasDuplicateJob = useMemo(
+    () => hasActiveDuplicateJob(jobs, siteId, jobTypeId, scheduledDate, scheduledStartTime),
+    [jobTypeId, jobs, scheduledDate, scheduledStartTime, siteId],
+  );
   const hintBySite = useMemo(() => new Map(hints.map((h) => [h.siteId, h])), [hints]);
   const siteById = useMemo(() => new Map(sites.map((s) => [s.id, s])), [sites]);
   const customerById = useMemo(() => new Map(customers.map((c) => [c.id, c])), [customers]);
@@ -107,7 +114,7 @@ export function JobsDispatchPanel() {
       setHints(hintRes.hints);
 
       if (!initializedRef.current) {
-        const nextRanked = rankSitesByClosestSchedule(sRes.sites, cRes.customers, activeSchedules, todayIso);
+        const nextRanked = rankSitesByClosestSchedule(sRes.sites, cRes.customers, activeSchedules, todayIso, nowHm);
         if (nextRanked[0]) {
           initializedRef.current = true;
           const nextHintMap = new Map(hintRes.hints.map((h) => [h.siteId, h]));
@@ -117,7 +124,7 @@ export function JobsDispatchPanel() {
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
     }
-  }, [locale, t, todayIso]);
+  }, [locale, nowHm, t, todayIso]);
 
   const loadJobs = useCallback(async () => {
     setError(null);
@@ -141,7 +148,7 @@ export function JobsDispatchPanel() {
 
   const handleDispatch = async (e: FormEvent) => {
     e.preventDefault();
-    if (!siteId || !jobTypeId || selectedCrew.length === 0) return;
+    if (!siteId || !jobTypeId || selectedCrew.length === 0 || hasDuplicateJob) return;
     setError(null);
     try {
       await api.createJob({
@@ -157,6 +164,17 @@ export function JobsDispatchPanel() {
       setSelectedAddonIds([]);
       if (monitorScope === 'date' && monitorDate !== scheduledDate) setMonitorDate(scheduledDate);
       else await refreshNow();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('error.unknownError'));
+    }
+  };
+
+  const handleDeleteJob = async (jobId: string) => {
+    setError(null);
+    try {
+      await api.deleteJob(jobId);
+      if (selectedJobId === jobId) setSelectedJobId(null);
+      await refreshNow();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
     }
@@ -213,34 +231,9 @@ export function JobsDispatchPanel() {
           </label>
         </div>
 
-        <div className="cl-stack" style={{ gap: 'var(--cl-space-1)' }}>
-          <div className="cl-row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <span className="cl-muted">{t('opsLead.assignCrew')}</span>
-            {proposal.source && proposal.userIds.length > 0 && (
-              <span className="cl-badge cl-badge-accent">
-                {t(proposal.source === 'schedule' ? 'jobs.proposedFromSchedule' : 'jobs.proposedFromHistory')}
-              </span>
-            )}
-          </div>
-          {proposal.uninvitedCleanerName && (
-            <div className="cl-banner-info">
-              {t('jobs.uninvitedCleanerHint', { name: proposal.uninvitedCleanerName })}
-            </div>
-          )}
-          <div className="cl-row" style={{ flexWrap: 'wrap', gap: 6 }}>
-            {employees.map((emp) => (
-              <label key={emp.id} className="cl-btn cl-btn-sm">
-                <input type="checkbox" checked={selectedCrew.includes(emp.id)} onChange={() => toggleEmployee(emp.id)} />
-                <span>{emp.displayName}</span>
-                {proposedSet.has(emp.id) && (
-                  <span className="cl-badge cl-badge-accent">{t('jobs.proposedBadge')}</span>
-                )}
-              </label>
-            ))}
-          </div>
-        </div>
+        <JobCrewPicker candidates={crewCandidates} selectedCrew={selectedCrew} proposedSet={proposedSet} proposal={proposal} onToggle={toggleEmployee} />
 
-          {addons.length > 0 && (
+        {addons.length > 0 && (
           <div className="cl-stack" style={{ gap: 'var(--cl-space-1)' }}>
             <span className="cl-muted">{t('opsLead.addons')}</span>
             <div className="cl-row" style={{ flexWrap: 'wrap', gap: 6 }}>
@@ -254,8 +247,10 @@ export function JobsDispatchPanel() {
           </div>
         )}
 
+        {hasDuplicateJob && <div className="cl-banner-info">{t('jobs.duplicateWarning')}</div>}
+
         <div>
-          <button type="submit" className="cl-btn cl-btn-primary" disabled={selectedCrew.length === 0}>
+          <button type="submit" className="cl-btn cl-btn-primary" disabled={selectedCrew.length === 0 || hasDuplicateJob}>
             {t('opsLead.dispatchJob')}
           </button>
         </div>
@@ -270,6 +265,7 @@ export function JobsDispatchPanel() {
         siteById={siteById}
         jtById={jtById}
         onSelectJob={setSelectedJobId}
+        onDeleteJob={handleDeleteJob}
         lastRefreshedAt={lastRefreshedAt}
         refreshing={refreshing}
         secondsUntilNext={secondsUntilNext}

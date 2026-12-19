@@ -26,6 +26,12 @@ function formatIsoUtc(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+function addOneDayIso(iso: string): string | null {
+  const parsed = parseIsoUtc(iso);
+  if (!parsed) return null;
+  return formatIsoUtc(new Date(parsed.getTime() + DAY_MS));
+}
+
 function isoWeekday(d: Date): number {
   return ((d.getUTCDay() + 6) % 7) + 1;
 }
@@ -147,14 +153,23 @@ export function computeNextScheduledDate(
 export function pickClosestScheduleForSite(
   rules: SiteScheduleDto[],
   fromDateIso: string,
+  fromTimeHm?: string,
 ): { rule: SiteScheduleDto; nextDate: string | null } | null {
   const active = rules.filter((r) => r.isActive);
   if (active.length === 0) return null;
 
-  const evaluated = active.map((rule) => ({
-    rule,
-    nextDate: computeNextScheduledDate(rule, fromDateIso),
-  }));
+  const evaluated = active.map((rule) => {
+    let nextDate = computeNextScheduledDate(rule, fromDateIso);
+    if (
+      nextDate === fromDateIso &&
+      fromTimeHm &&
+      (rule.defaultStartTime ?? '23:59') < fromTimeHm
+    ) {
+      const nextDay = addOneDayIso(fromDateIso);
+      if (nextDay) nextDate = computeNextScheduledDate(rule, nextDay);
+    }
+    return { rule, nextDate };
+  });
 
   const recurring = evaluated.filter((e) => e.nextDate !== null);
   if (recurring.length === 0) {

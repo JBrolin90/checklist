@@ -10,9 +10,10 @@ import type {
 import type { ClockEventMetadata } from '@checklist/time-tracking';
 import type { AuthUser } from '../../types.js';
 import { hasRole } from '../auth/guard.js';
-import { badRequest, notFound } from '../../http-errors.js';
+import { badRequest, conflict, notFound } from '../../http-errors.js';
 import {
   addJobNote,
+  deleteScheduledJob,
   recordJobTimeAction,
   signOffJobSession,
   toggleChecklistItem,
@@ -47,6 +48,20 @@ export class JobService {
 
     const jobType = await this.deps.repos.master.findJobTypeById(tenantId, resolvedJobTypeId);
     if (!jobType) throw notFound('Job type not found');
+
+    if (input.scheduledStartTime) {
+      const duplicate = await this.deps.repos.job.findDuplicateActiveJob(tenantId, {
+        siteId: site.id,
+        jobTypeId: jobType.id,
+        scheduledDate: input.scheduledDate,
+        scheduledStartTime: input.scheduledStartTime,
+      });
+      if (duplicate) {
+        throw conflict(
+          'An active job already exists for this site, job type, date, and start time',
+        );
+      }
+    }
 
     if (input.templateId) {
       const explicitTpl = await this.deps.repos.template.findTemplateById(
@@ -275,5 +290,9 @@ export class JobService {
 
   signOffJob(tenantId: string, jobId: string, customerUserId: string) {
     return signOffJobSession(this.deps, tenantId, jobId, customerUserId);
+  }
+
+  deleteJob(tenantId: string, jobId: string) {
+    return deleteScheduledJob(this.deps, tenantId, jobId);
   }
 }
