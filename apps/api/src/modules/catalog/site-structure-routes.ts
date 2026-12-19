@@ -108,7 +108,10 @@ export async function registerSiteStructureRoutes(
       ]);
       const blockById = new Map(allBlocks.map((b) => [b.id, b]));
       const activeTplBlocks = [...tplBlocks]
-        .filter((tb) => tb.isActive && blockById.get(tb.roomBlockId)?.isActive)
+        .filter((tb) => {
+          const block = blockById.get(tb.roomBlockId);
+          return tb.isActive && block?.isActive && block.code !== 'alla_rum';
+        })
         .sort((a, b) => a.sortOrder - b.sortOrder);
 
       const created = [];

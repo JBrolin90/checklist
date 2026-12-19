@@ -18,7 +18,7 @@ import type {
   ScheduleKind,
   ScheduleSource,
 } from '@checklist/shared';
-import { customers, sites, tenants } from './core.js';
+import { customers, jobTypes, sites, tenants } from './core.js';
 import { roomBlocks } from './catalog.js';
 
 export const employees = pgTable(
@@ -137,6 +137,7 @@ export const siteSchedules = pgTable(
     id: uuid('id').defaultRandom().primaryKey(),
     tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
     siteId: uuid('site_id').notNull().references(() => sites.id, { onDelete: 'cascade' }),
+    jobTypeId: uuid('job_type_id').references(() => jobTypes.id, { onDelete: 'set null' }),
     scheduleKind: text('schedule_kind').$type<ScheduleKind>().notNull(),
     intervalValue: integer('interval_value').notNull().default(1),
     visitsPerCycle: integer('visits_per_cycle'),

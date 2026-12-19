@@ -5,6 +5,7 @@ import {
   WEEK_OF_MONTH_VALUES,
   formatScheduleRule,
   type EmployeeRecordDto,
+  type JobTypeDto,
   type ScheduleKind,
   type SiteScheduleDto,
 } from '@checklist/shared';
@@ -15,6 +16,7 @@ export interface SiteScheduleRuleFormProps {
   siteId: string;
   rule: SiteScheduleDto | null;
   employees: EmployeeRecordDto[];
+  jobTypes?: JobTypeDto[];
   onSaved: () => Promise<void>;
   onCancel: () => void;
   onError: (msg: string) => void;
@@ -50,11 +52,13 @@ export function SiteScheduleRuleForm({
   siteId,
   rule,
   employees,
+  jobTypes = [],
   onSaved,
   onCancel,
   onError,
 }: SiteScheduleRuleFormProps) {
   const { locale, t } = useLocale();
+  const [jobTypeId, setJobTypeId] = useState<string>(rule?.jobTypeId ?? '');
   const [kind, setKind] = useState<ScheduleKind>(rule?.scheduleKind ?? 'every_n_weeks');
   const [intervalValue, setIntervalValue] = useState(rule?.intervalValue ?? 2);
   const [visitsPerCycle, setVisitsPerCycle] = useState(rule?.visitsPerCycle ?? 3);
@@ -106,6 +110,7 @@ export function SiteScheduleRuleForm({
     setSaving(true);
     try {
       const payload = {
+        jobTypeId: jobTypeId || null,
         scheduleKind: kind,
         intervalValue: kind === 'on_demand' ? 1 : Math.max(1, intervalValue),
         visitsPerCycle: kind === 'x_of_y_weeks' ? visitsPerCycle : null,
@@ -143,6 +148,15 @@ export function SiteScheduleRuleForm({
       </div>
 
       <div className="cl-grid-2">
+        <label className="cl-stack" style={{ gap: 4 }}>
+          <span className="cl-label">{t('schedule.jobType')}</span>
+          <select className="cl-select" value={jobTypeId} onChange={(e) => setJobTypeId(e.target.value)}>
+            <option value="">—</option>
+            {jobTypes.filter((jt) => jt.isActive).map((jt) => (
+              <option key={jt.id} value={jt.id}>{jt.translatedName ?? jt.name}</option>
+            ))}
+          </select>
+        </label>
         <label className="cl-stack" style={{ gap: 4 }}>
           <span className="cl-label">{t('schedule.kind')}</span>
           <select className="cl-select" value={kind} onChange={(e) => setKind(e.target.value as ScheduleKind)}>

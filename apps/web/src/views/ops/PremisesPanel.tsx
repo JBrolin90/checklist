@@ -5,6 +5,7 @@ import {
   formatScheduleRule,
   type ChecklistTemplateDto,
   type CustomerDto,
+  type JobTypeDto,
   type RoomBlockDto,
   type SiteDto,
   type SiteScheduleDto,
@@ -14,7 +15,7 @@ import { api } from '../../api/endpoints.js';
 import { libraryApi } from '../../api/library-endpoints.js';
 import { TranslationProgressBanner } from '../../components/TranslationProgressBanner.js';
 import { useLocale } from '../../context/LocaleContext.js';
-import { SiteChecklistCustomizer } from './SiteChecklistCustomizer.js';
+import { PremiseEditorModal } from './PremiseEditorModal.js';
 
 export interface PremisesPanelProps {
   initialCustomizeSiteId?: string;
@@ -30,6 +31,7 @@ export function PremisesPanel({ initialCustomizeSiteId }: PremisesPanelProps) {
   const [schedules, setSchedules] = useState<SiteScheduleDto[]>([]);
   const [templates, setTemplates] = useState<ChecklistTemplateDto[]>([]);
   const [roomBlocks, setRoomBlocks] = useState<RoomBlockDto[]>([]);
+  const [jobTypes, setJobTypes] = useState<JobTypeDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,18 +57,20 @@ export function PremisesPanel({ initialCustomizeSiteId }: PremisesPanelProps) {
     setError(null);
     setLoading(true);
     try {
-      const [cRes, sRes, schRes, tplRes, rbRes] = await Promise.all([
+      const [cRes, sRes, schRes, tplRes, rbRes, jtRes] = await Promise.all([
         api.listCustomers(),
         api.listSites(),
         libraryApi.listSiteSchedules(),
         api.listTemplates(locale),
         catalogApi.listRoomBlocks(locale),
+        api.listJobTypes(locale),
       ]);
       setCustomers(cRes.customers);
       setSites(sRes.sites);
       setSchedules(schRes.schedules.filter((r) => r.isActive));
       setTemplates(tplRes.templates);
       setRoomBlocks(rbRes.roomBlocks);
+      setJobTypes(jtRes.jobTypes);
       setNewCustomerId((prev) => prev || cRes.customers[0]?.id || '');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
@@ -215,23 +219,16 @@ export function PremisesPanel({ initialCustomizeSiteId }: PremisesPanelProps) {
         </ul>
       </div>
 
-      {customizingSiteId && (
-        <div className="cl-modal-backdrop" onClick={() => setCustomizingSiteId(null)}>
-          <div className="cl-card cl-modal-card cl-stack" style={{ maxWidth: 920, width: '100%', maxHeight: '92vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
-            <div className="cl-row-between">
-              <h3 style={{ margin: 0 }}>{sites.find((s) => s.id === customizingSiteId)?.name ?? t('premise.editPremise')}</h3>
-              <button type="button" className="cl-btn cl-btn-sm" onClick={() => setCustomizingSiteId(null)}>{t('common.close')}</button>
-            </div>
-            <SiteChecklistCustomizer
-              customers={customers}
-              sites={sites}
-              templates={templates.filter((tpl) => tpl.isActive)}
-              roomBlocks={roomBlocks.filter((rb) => rb.isActive)}
-              initialSiteId={customizingSiteId}
-              onBaseChanged={load}
-            />
-          </div>
-        </div>
+      {customizingSiteId && sites.find((s) => s.id === customizingSiteId) && (
+        <PremiseEditorModal
+          site={sites.find((s) => s.id === customizingSiteId)!}
+          customers={customers}
+          templates={templates}
+          roomBlocks={roomBlocks}
+          jobTypes={jobTypes}
+          onClose={() => setCustomizingSiteId(null)}
+          onChanged={load}
+        />
       )}
 
       {showCreate && (

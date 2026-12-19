@@ -37,7 +37,24 @@ export function SiteRoomsEditor({
   const [confirmReplace, setConfirmReplace] = useState(false);
 
   const activeBlocks = roomBlocks.filter((b) => b.isActive);
+  const blockById = new Map(activeBlocks.map((b) => [b.id, b]));
   const selectedBlockId = blockId || activeBlocks[0]?.id || '';
+
+  const formatRoomDisplay = (room: SiteRoomDto): { primary: string; typeName: string } => {
+    const blk = blockById.get(room.roomBlockId);
+    const rawType = blk?.name ?? room.roomBlockName ?? '';
+    const typeName = blk?.translatedName ?? room.translatedRoomBlockName ?? rawType;
+    if (!rawType || !typeName || typeName === rawType) {
+      return { primary: room.label, typeName };
+    }
+    const trimmed = room.label.trim();
+    if (trimmed === rawType) return { primary: typeName, typeName };
+    const numbered = trimmed.match(/^(.*?)\s+(\d+)$/);
+    if (numbered && numbered[1]?.trim() === rawType) {
+      return { primary: `${typeName} ${numbered[2]}`, typeName };
+    }
+    return { primary: room.label, typeName };
+  };
 
   const handleAdd = async (e: FormEvent) => {
     e.preventDefault();
@@ -190,18 +207,23 @@ export function SiteRoomsEditor({
                   </button>
                 </div>
               ) : (
-                <span>
-                  <strong>{room.label}</strong>{' '}
-                  <span className="cl-muted">
-                    ({room.translatedRoomBlockName ?? room.roomBlockName ?? room.roomBlockId.slice(0, 6)})
-                  </span>
-                  <span className="cl-badge" style={{ marginLeft: 8 }}>
-                    {formatFloorLabel(room.floor ?? 0, locale)}
-                  </span>
-                  {room.extraMinutes > 0 && (
-                    <span className="cl-badge" style={{ marginLeft: 6 }}>+{room.extraMinutes} min</span>
-                  )}
-                </span>
+                (() => {
+                  const display = formatRoomDisplay(room);
+                  return (
+                    <span>
+                      <strong>{display.primary}</strong>{' '}
+                      <span className="cl-muted">
+                        ({display.typeName || room.roomBlockId.slice(0, 6)})
+                      </span>
+                      <span className="cl-badge" style={{ marginLeft: 8 }}>
+                        {formatFloorLabel(room.floor ?? 0, locale)}
+                      </span>
+                      {room.extraMinutes > 0 && (
+                        <span className="cl-badge" style={{ marginLeft: 6 }}>+{room.extraMinutes} min</span>
+                      )}
+                    </span>
+                  );
+                })()
               )}
               {editingRoomId !== room.id && (
                 <div className="cl-row" style={{ gap: 6 }}>

@@ -63,6 +63,7 @@ export const createSiteRequestSchema = z.object({
 });
 
 export const updateSiteRequestSchema = z.object({
+  customerId: z.string().uuid().optional(),
   name: z.string().trim().min(1).max(200).optional(),
   address: z.string().trim().max(400).nullable().optional(),
   defaultJobTypeId: z.string().uuid().nullable().optional(),

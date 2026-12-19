@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { and, asc, eq } from 'drizzle-orm';
-import { employees, siteSchedules, sites } from '@checklist/db';
+import { employees, jobTypes, siteSchedules, sites } from '@checklist/db';
 import {
   createSiteScheduleSchema,
   updateSiteScheduleSchema,
@@ -12,11 +12,14 @@ import { getAuthUser, requireRole } from '../auth/guard.js';
 function mapScheduleRow(
   row: typeof siteSchedules.$inferSelect,
   empNameById: Map<string, string>,
+  jtNameById: Map<string, string>,
 ) {
   return {
     id: row.id,
     tenantId: row.tenantId,
     siteId: row.siteId,
+    jobTypeId: row.jobTypeId ?? null,
+    jobTypeName: row.jobTypeId ? (jtNameById.get(row.jobTypeId) ?? null) : null,
     scheduleKind: row.scheduleKind,
     intervalValue: row.intervalValue,
     visitsPerCycle: row.visitsPerCycle ?? null,
@@ -37,6 +40,23 @@ function mapScheduleRow(
   };
 }
 
+async function loadLookupMaps(ctx: ApiContext, tenantId: string) {
+  const [empRows, jtRows] = await Promise.all([
+    ctx.db
+      .select({ id: employees.id, displayName: employees.displayName })
+      .from(employees)
+      .where(eq(employees.tenantId, tenantId)),
+    ctx.db
+      .select({ id: jobTypes.id, name: jobTypes.name })
+      .from(jobTypes)
+      .where(eq(jobTypes.tenantId, tenantId)),
+  ]);
+  return {
+    empNameById: new Map(empRows.map((e) => [e.id, e.displayName])),
+    jtNameById: new Map(jtRows.map((j) => [j.id, j.name])),
+  };
+}
+
 export async function registerSiteScheduleRoutes(
   app: FastifyInstance,
   ctx: ApiContext,
@@ -46,19 +66,15 @@ export async function registerSiteScheduleRoutes(
     { preHandler: requireRole('ops_lead', 'sys_admin') },
     async (request) => {
       const actor = getAuthUser(request);
-      const [rows, empRows] = await Promise.all([
+      const [rows, maps] = await Promise.all([
         ctx.db
           .select()
           .from(siteSchedules)
           .where(eq(siteSchedules.tenantId, actor.tenantId))
           .orderBy(asc(siteSchedules.siteId), asc(siteSchedules.createdAt)),
-        ctx.db
-          .select({ id: employees.id, displayName: employees.displayName })
-          .from(employees)
-          .where(eq(employees.tenantId, actor.tenantId)),
+        loadLookupMaps(ctx, actor.tenantId),
       ]);
-      const empNameById = new Map(empRows.map((e) => [e.id, e.displayName]));
-      return { schedules: rows.map((r) => mapScheduleRow(r, empNameById)) };
+      return { schedules: rows.map((r) => mapScheduleRow(r, maps.empNameById, maps.jtNameById)) };
     },
   );
 
@@ -69,21 +85,15 @@ export async function registerSiteScheduleRoutes(
       const actor = getAuthUser(request);
       const { siteId } = request.params as { siteId: string };
       assertUuid(siteId, 'siteId');
-      const [rows, empRows] = await Promise.all([
+      const [rows, maps] = await Promise.all([
         ctx.db
           .select()
           .from(siteSchedules)
-          .where(
-            and(eq(siteSchedules.tenantId, actor.tenantId), eq(siteSchedules.siteId, siteId)),
-          )
+          .where(and(eq(siteSchedules.tenantId, actor.tenantId), eq(siteSchedules.siteId, siteId)))
           .orderBy(asc(siteSchedules.createdAt)),
-        ctx.db
-          .select({ id: employees.id, displayName: employees.displayName })
-          .from(employees)
-          .where(eq(employees.tenantId, actor.tenantId)),
+        loadLookupMaps(ctx, actor.tenantId),
       ]);
-      const empNameById = new Map(empRows.map((e) => [e.id, e.displayName]));
-      return { schedules: rows.map((r) => mapScheduleRow(r, empNameById)) };
+      return { schedules: rows.map((r) => mapScheduleRow(r, maps.empNameById, maps.jtNameById)) };
     },
   );
 
@@ -107,11 +117,17 @@ export async function registerSiteScheduleRoutes(
         const [emp] = await ctx.db
           .select({ id: employees.id })
           .from(employees)
-          .where(
-            and(eq(employees.tenantId, actor.tenantId), eq(employees.id, body.defaultEmployeeId)),
-          )
+          .where(and(eq(employees.tenantId, actor.tenantId), eq(employees.id, body.defaultEmployeeId)))
           .limit(1);
         if (!emp) throw notFound('Default employee not found');
+      }
+      if (body.jobTypeId) {
+        const [jt] = await ctx.db
+          .select({ id: jobTypes.id })
+          .from(jobTypes)
+          .where(and(eq(jobTypes.tenantId, actor.tenantId), eq(jobTypes.id, body.jobTypeId)))
+          .limit(1);
+        if (!jt) throw notFound('Job type not found');
       }
 
       const [created] = await ctx.db
@@ -119,6 +135,7 @@ export async function registerSiteScheduleRoutes(
         .values({
           tenantId: actor.tenantId,
           siteId,
+          jobTypeId: body.jobTypeId ?? null,
           scheduleKind: body.scheduleKind,
           intervalValue: body.intervalValue,
           visitsPerCycle: body.visitsPerCycle ?? null,
@@ -135,13 +152,10 @@ export async function registerSiteScheduleRoutes(
         })
         .returning();
 
-      const empRows = await ctx.db
-        .select({ id: employees.id, displayName: employees.displayName })
-        .from(employees)
-        .where(eq(employees.tenantId, actor.tenantId));
+      const maps = await loadLookupMaps(ctx, actor.tenantId);
       return reply
         .status(201)
-        .send({ schedule: mapScheduleRow(created!, new Map(empRows.map((e) => [e.id, e.displayName]))) });
+        .send({ schedule: mapScheduleRow(created!, maps.empNameById, maps.jtNameById) });
     },
   );
 
@@ -158,16 +172,23 @@ export async function registerSiteScheduleRoutes(
         const [emp] = await ctx.db
           .select({ id: employees.id })
           .from(employees)
-          .where(
-            and(eq(employees.tenantId, actor.tenantId), eq(employees.id, body.defaultEmployeeId)),
-          )
+          .where(and(eq(employees.tenantId, actor.tenantId), eq(employees.id, body.defaultEmployeeId)))
           .limit(1);
         if (!emp) throw notFound('Default employee not found');
+      }
+      if (body.jobTypeId) {
+        const [jt] = await ctx.db
+          .select({ id: jobTypes.id })
+          .from(jobTypes)
+          .where(and(eq(jobTypes.tenantId, actor.tenantId), eq(jobTypes.id, body.jobTypeId)))
+          .limit(1);
+        if (!jt) throw notFound('Job type not found');
       }
 
       const [updated] = await ctx.db
         .update(siteSchedules)
         .set({
+          ...(body.jobTypeId !== undefined ? { jobTypeId: body.jobTypeId } : {}),
           ...(body.scheduleKind !== undefined ? { scheduleKind: body.scheduleKind } : {}),
           ...(body.intervalValue !== undefined ? { intervalValue: body.intervalValue } : {}),
           ...(body.visitsPerCycle !== undefined ? { visitsPerCycle: body.visitsPerCycle } : {}),
@@ -191,13 +212,8 @@ export async function registerSiteScheduleRoutes(
         .returning();
       if (!updated) throw notFound('Schedule not found');
 
-      const empRows = await ctx.db
-        .select({ id: employees.id, displayName: employees.displayName })
-        .from(employees)
-        .where(eq(employees.tenantId, actor.tenantId));
-      return {
-        schedule: mapScheduleRow(updated, new Map(empRows.map((e) => [e.id, e.displayName]))),
-      };
+      const maps = await loadLookupMaps(ctx, actor.tenantId);
+      return { schedule: mapScheduleRow(updated, maps.empNameById, maps.jtNameById) };
     },
   );
 

@@ -21,6 +21,8 @@ export interface SiteScheduleDto {
   id: string;
   tenantId: string;
   siteId: string;
+  jobTypeId?: string | null;
+  jobTypeName?: string | null;
   scheduleKind: ScheduleKind;
   intervalValue: number;
   visitsPerCycle: number | null;
@@ -39,6 +41,7 @@ export interface SiteScheduleDto {
 }
 
 export const createSiteScheduleSchema = z.object({
+  jobTypeId: z.string().uuid().nullable().optional(),
   scheduleKind: z.enum(SCHEDULE_KINDS),
   intervalValue: z.number().int().min(1).max(52).default(1),
   visitsPerCycle: z.number().int().min(1).max(7).nullable().optional(),

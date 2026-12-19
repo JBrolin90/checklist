@@ -196,6 +196,7 @@ export function createMasterDataRepo(db: ChecklistDb) {
       tenantId: string,
       siteId: string,
       patch: Partial<{
+        customerId: string;
         name: string;
         address: string;
         defaultJobTypeId: string | null;

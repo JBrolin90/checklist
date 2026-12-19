@@ -217,8 +217,13 @@ export async function registerMasterDataRoutes(
       const body = parseOrThrow(updateSiteRequestSchema, request.body);
       await assertJobTypeExistsIfSet(ctx, actor.tenantId, body.defaultJobTypeId);
       await assertTemplateExistsIfSet(ctx, actor.tenantId, body.baseTemplateId);
+      if (body.customerId !== undefined) {
+        const nextCustomer = await ctx.repos.master.findCustomerById(actor.tenantId, body.customerId);
+        if (!nextCustomer) throw notFound('Customer not found');
+      }
 
       const updated = await ctx.repos.master.updateSite(actor.tenantId, siteId, {
+        ...(body.customerId !== undefined ? { customerId: body.customerId } : {}),
         ...(body.name !== undefined ? { name: body.name } : {}),
         ...(body.address !== undefined ? { address: body.address ?? '' } : {}),
         ...(body.defaultJobTypeId !== undefined ? { defaultJobTypeId: body.defaultJobTypeId } : {}),
