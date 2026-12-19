@@ -128,3 +128,7 @@ This log records architectural milestones, builds, live deployments, and wiki up
 ## 2026-12-19 — Dedicated `Sanitize (LLM)` Button on Every Library Sub-Tab (`T7.10`)
 - **Action:** Added scoped entity sanitization endpoints (`POST /api/v1/library/sanitize/:scope/{preview,apply}` in `sanitize-entities.ts` / `sanitize-entities-route.ts`) with dedicated Swedish prompts for `room_types`, `premise_types`, and `job_types`; built shared `LibraryEntitySanitizeModal.tsx` and wired **`Sanitize (LLM)`** buttons into `RoomTypesLibraryTab`, `PremiseTypesLibraryTab`, and `JobTypesLibraryTab`; added `library-entity-sanitize.integration.test.ts`.
 - **Docs Updated:** [docs/PRD.md](../docs/PRD.md), [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md), [docs/TASKS.md](../docs/TASKS.md), and [wiki/log.md](log.md).
+
+## 2026-12-19 — Executable `split` & `inherit` Actions in Room/Premise Type Sanitizer
+- **Action:** Upgraded `room_types` and `premise_types` sanitization (`sanitize-entities.ts`, `sanitize-entities-apply.ts`, `sanitize-entities-route.ts`, `LibraryEntitySanitizeModal.tsx`) so compound room **`split`** (distributing `room_block_item_links`, remapping `template_blocks`, soft-deactivating old rows) and **`inherit`** suggestions are pre-checked, enabled, and applied transactionally instead of greyed-out advisory notes.
+- **Docs Updated:** [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [wiki/log.md](log.md).

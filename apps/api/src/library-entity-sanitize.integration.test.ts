@@ -158,5 +158,68 @@ describe('Scoped Library entity sanitize endpoints (room_types, premise_types, j
       category: 'commercial',
       defaultIsRutEligible: false,
     });
+
+    // Executable split on room_types: distributes item links, remaps template_blocks, deactivates compound room
+    const item1Id = (
+      (await server.app.inject({
+        method: 'POST',
+        url: '/api/v1/catalog-items',
+        headers: { authorization: `Bearer ${admin.accessToken}` },
+        payload: { code: 'sp_dusch', sourceLanguage: 'sv', sourceText: 'Rengör duschkabinen' },
+      })).json() as { item: { id: string } }
+    ).item.id;
+    const item2Id = (
+      (await server.app.inject({
+        method: 'POST',
+        url: '/api/v1/catalog-items',
+        headers: { authorization: `Bearer ${admin.accessToken}` },
+        payload: { code: 'sp_wc', sourceLanguage: 'sv', sourceText: 'Desinficera toalettstolen' },
+      })).json() as { item: { id: string } }
+    ).item.id;
+    const comboId = (
+      (await server.app.inject({
+        method: 'POST',
+        url: '/api/v1/room-blocks',
+        headers: { authorization: `Bearer ${admin.accessToken}` },
+        payload: { code: 'badrum_wc_combo', name: 'Badrum & WC', category: 'residential' },
+      })).json() as { roomBlock: { id: string } }
+    ).roomBlock.id;
+    await server.app.inject({
+      method: 'PUT',
+      url: `/api/v1/room-blocks/${comboId}/item-links`,
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: { links: [{ itemId: item1Id, sortOrder: 10 }, { itemId: item2Id, sortOrder: 20 }] },
+    });
+
+    const splitRes = await server.app.inject({
+      method: 'POST',
+      url: '/api/v1/library/sanitize/room_types/apply',
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: {
+        changes: [
+          {
+            action: 'split',
+            targetId: comboId,
+            suggestedSplits: [
+              { code: 'badrum_sp', name: 'Badrum', category: 'residential', itemIds: [item1Id] },
+              { code: 'wc_sp', name: 'WC', category: 'residential', itemIds: [item2Id] },
+            ],
+          },
+        ],
+      },
+    });
+    expect(splitRes.statusCode).toBe(200);
+    expect(splitRes.json()).toEqual({ updatedCount: 2, deactivatedCount: 1 });
+
+    const afterSplit = (
+      (await server.app.inject({
+        method: 'GET',
+        url: '/api/v1/room-blocks?lang=sv',
+        headers: { authorization: `Bearer ${admin.accessToken}` },
+      })).json() as { roomBlocks: Array<{ id: string; code: string; isActive: boolean; linkedItemCount: number }> }
+    ).roomBlocks;
+    expect(afterSplit.find((r) => r.id === comboId)?.isActive).toBe(false);
+    expect(afterSplit.find((r) => r.code === 'badrum_sp')?.linkedItemCount).toBe(1);
+    expect(afterSplit.find((r) => r.code === 'wc_sp')?.linkedItemCount).toBe(1);
   });
 });

@@ -9,6 +9,11 @@ import type { ApiContext } from '../../types.js';
 import { parseOrThrow } from '../../http-errors.js';
 import { getAuthUser, requireRole } from '../auth/guard.js';
 import { runEntitySanitizationPreview } from './sanitize-entities.js';
+import {
+  applyRoomBlockInherit,
+  applyRoomBlockSplit,
+  applyTemplateInherit,
+} from './sanitize-entities-apply.js';
 
 export async function registerEntitySanitizeRoutes(
   app: FastifyInstance,
@@ -23,7 +28,12 @@ export async function registerEntitySanitizeRoutes(
       const scope = parseOrThrow(sanitizeLibraryScopeSchema, rawScope);
 
       if (scope === 'room_types') {
-        const rows = await ctx.repos.catalog.listRoomBlocks(actor.tenantId, true);
+        const [rows, allItems, allLinks] = await Promise.all([
+          ctx.repos.catalog.listRoomBlocks(actor.tenantId, true),
+          ctx.repos.library.listCatalogItems(actor.tenantId, true),
+          ctx.repos.library.listRoomBlockItemLinks(actor.tenantId),
+        ]);
+        const itemById = new Map(allItems.map((i) => [i.id, i]));
         return runEntitySanitizationPreview(
           ctx.config,
           scope,
@@ -33,6 +43,11 @@ export async function registerEntitySanitizeRoutes(
             name: r.name,
             category: r.category,
             parentId: r.parentRoomBlockId,
+            linkedItems: allLinks
+              .filter((l) => l.roomBlockId === r.id && l.isActive)
+              .map((l) => itemById.get(l.itemId))
+              .filter((i): i is NonNullable<typeof i> => Boolean(i))
+              .map((i) => ({ id: i.id, code: i.code, name: i.sourceText })),
           })),
         );
       }
@@ -89,7 +104,21 @@ export async function registerEntitySanitizeRoutes(
           }
 
           if (scope === 'room_types') {
-            if (ch.action === 'deactivate') {
+            if (ch.action === 'split' && ch.suggestedSplits && ch.suggestedSplits.length >= 2) {
+              const out = await applyRoomBlockSplit(
+                tx,
+                actor.tenantId,
+                ch.targetId,
+                ch.suggestedSplits,
+                now,
+              );
+              updatedCount += out.createdOrUpdated;
+              deactivatedCount += out.deactivated;
+            } else if (ch.action === 'inherit' && ch.suggestedParentId) {
+              if (await applyRoomBlockInherit(tx, actor.tenantId, ch.targetId, ch.suggestedParentId, now)) {
+                updatedCount += 1;
+              }
+            } else if (ch.action === 'deactivate') {
               const res = await tx
                 .update(roomBlocks)
                 .set({ isActive: false, updatedAt: now })
@@ -109,7 +138,11 @@ export async function registerEntitySanitizeRoutes(
               if (res.length > 0) updatedCount += 1;
             }
           } else if (scope === 'premise_types') {
-            if (ch.action === 'deactivate') {
+            if (ch.action === 'inherit' && ch.suggestedParentId) {
+              if (await applyTemplateInherit(tx, actor.tenantId, ch.targetId, ch.suggestedParentId, now)) {
+                updatedCount += 1;
+              }
+            } else if (ch.action === 'deactivate') {
               const res = await tx
                 .update(checklistTemplates)
                 .set({ isActive: false, updatedAt: now })

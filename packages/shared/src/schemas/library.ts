@@ -140,9 +140,18 @@ export const sanitizeEntityActionTypeSchema = z.enum([
   'rename',
   'recategorize',
   'deactivate',
+  'split',
+  'inherit',
   'split_note',
   'inherit_note',
 ]);
+
+export const sanitizeSplitTargetSchema = z.object({
+  code: catalogCodeSchema,
+  name: z.string().trim().min(1).max(200),
+  category: roomCategorySchema.nullable().optional(),
+  itemIds: z.array(z.string().uuid()).max(200).optional(),
+});
 
 export const applySanitizeEntityChangeSchema = z.object({
   action: sanitizeEntityActionTypeSchema,
@@ -151,6 +160,8 @@ export const applySanitizeEntityChangeSchema = z.object({
   suggestedName: z.string().trim().min(1).max(200).nullable().optional(),
   suggestedCategory: roomCategorySchema.nullable().optional(),
   suggestedIsRutEligible: z.boolean().nullable().optional(),
+  suggestedParentId: z.string().uuid().nullable().optional(),
+  suggestedSplits: z.array(sanitizeSplitTargetSchema).min(2).max(10).optional(),
 });
 
 export const applySanitizeEntitiesSchema = z.object({

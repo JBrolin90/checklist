@@ -150,8 +150,17 @@ export type SanitizeEntityActionType =
   | 'rename'
   | 'recategorize'
   | 'deactivate'
+  | 'split'
+  | 'inherit'
   | 'split_note'
   | 'inherit_note';
+
+export interface SanitizeSplitTargetDto {
+  code: string;
+  name: string;
+  category?: RoomCategory | null;
+  itemIds?: string[];
+}
 
 export interface SanitizeEntitySuggestionDto {
   id: string;
@@ -164,6 +173,9 @@ export interface SanitizeEntitySuggestionDto {
   suggestedName?: string | null;
   suggestedCategory?: RoomCategory | null;
   suggestedIsRutEligible?: boolean | null;
+  suggestedParentId?: string | null;
+  suggestedParentName?: string | null;
+  suggestedSplits?: SanitizeSplitTargetDto[];
   reason: string;
 }
 

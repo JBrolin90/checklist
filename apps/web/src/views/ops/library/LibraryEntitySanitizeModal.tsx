@@ -93,6 +93,8 @@ export function LibraryEntitySanitizeModal({
           suggestedName: c.suggestedName ?? null,
           suggestedCategory: c.suggestedCategory ?? null,
           suggestedIsRutEligible: c.suggestedIsRutEligible ?? null,
+          suggestedParentId: c.suggestedParentId ?? null,
+          ...(c.suggestedSplits ? { suggestedSplits: c.suggestedSplits } : {}),
         })),
       });
       await onApplied(
@@ -169,12 +171,27 @@ export function LibraryEntitySanitizeModal({
                         {s.suggestedCategory && (
                           <span className="cl-badge">{t(`roomCategory.${s.suggestedCategory}`)}</span>
                         )}
+                        {s.suggestedParentName && (
+                          <span className="cl-badge">
+                            {t('library.inheritsFrom')}: {s.suggestedParentName}
+                          </span>
+                        )}
                         {typeof s.suggestedIsRutEligible === 'boolean' && (
                           <span className="cl-badge">
                             RUT: {s.suggestedIsRutEligible ? 'Yes' : 'No'}
                           </span>
                         )}
                       </label>
+                      {s.suggestedSplits && s.suggestedSplits.length > 0 && (
+                        <div className="cl-row" style={{ flexWrap: 'wrap', gap: 6, paddingLeft: 24 }}>
+                          {s.suggestedSplits.map((sp, idx) => (
+                            <span key={`${s.id}-sp-${idx}`} className="cl-badge cl-badge-accent">
+                              → <span className="cl-mono">{sp.code}</span> {sp.name}
+                              {sp.itemIds ? ` (${sp.itemIds.length})` : ''}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                       {s.reason && <span className="cl-muted">{s.reason}</span>}
                     </li>
                   );
