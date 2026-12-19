@@ -26,6 +26,7 @@ export interface CreateUserInput {
   preferredLanguage?: string | null;
   passwordHash?: string | null;
   customerId?: string | null;
+  employeeId?: string | null;
   externalSource?: string | null;
   externalId?: string | null;
 }
@@ -92,6 +93,7 @@ export function createAuthRepo(db: ChecklistDb) {
           preferredLanguage: input.preferredLanguage ?? null,
           passwordHash: input.passwordHash ?? null,
           customerId: input.customerId ?? null,
+          employeeId: input.employeeId ?? null,
           externalSource: input.externalSource ?? null,
           externalId: input.externalId ?? null,
           activatedAt: input.passwordHash ? new Date() : null,
@@ -128,7 +130,7 @@ export function createAuthRepo(db: ChecklistDb) {
     async updateUserRoles(
       tenantId: string,
       userId: string,
-      input: { role: UserRole; roles: UserRole[]; customerId?: string | null },
+      input: { role: UserRole; roles: UserRole[]; customerId?: string | null; employeeId?: string | null },
     ) {
       const mergedRoles = Array.from(new Set<UserRole>([input.role, ...input.roles]));
       const now = new Date();
@@ -138,6 +140,7 @@ export function createAuthRepo(db: ChecklistDb) {
           role: input.role,
           roles: mergedRoles,
           ...(input.customerId !== undefined ? { customerId: input.customerId } : {}),
+          ...(input.employeeId !== undefined ? { employeeId: input.employeeId } : {}),
           updatedAt: now,
         })
         .where(and(eq(users.tenantId, tenantId), eq(users.id, userId)))

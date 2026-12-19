@@ -123,15 +123,16 @@ export async function registerSiteOverrideRoutes(
 
       const site = await ctx.repos.master.findSiteById(actor.tenantId, siteId);
       if (!site) throw notFound('Site not found');
-      const customer = await ctx.repos.master.findCustomerById(actor.tenantId, site.customerId);
-      if (!customer) throw notFound('Customer not found');
+      const customer = site.customerId
+        ? await ctx.repos.master.findCustomerById(actor.tenantId, site.customerId)
+        : null;
 
       if (query.templateId) {
         const explicit = await ctx.repos.template.findTemplateById(actor.tenantId, query.templateId);
         if (!explicit) throw notFound('Template not found');
       }
 
-      const effectiveJobTypeId = site.defaultJobTypeId ?? customer.defaultJobTypeId;
+      const effectiveJobTypeId = site.defaultJobTypeId ?? customer?.defaultJobTypeId ?? null;
       const jtDefault = effectiveJobTypeId
         ? await ctx.repos.template.findDefaultTemplateByJobType(actor.tenantId, effectiveJobTypeId)
         : null;
@@ -143,7 +144,7 @@ export async function registerSiteOverrideRoutes(
       const resolution = resolveJobTemplateChoice({
         explicitJobTemplateId: query.templateId,
         siteBaseTemplateId: site.baseTemplateId,
-        customerBaseTemplateId: customer.baseTemplateId,
+        customerBaseTemplateId: customer?.baseTemplateId ?? null,
         effectiveDefaultJobTypeId: effectiveJobTypeId,
         jobTypeId: effectiveJobTypeId ?? '',
         jobTypeDefaultTemplateId: jtDefault?.id ?? null,
@@ -152,6 +153,17 @@ export async function registerSiteOverrideRoutes(
 
       const effectiveTemplate = resolution.templateId
         ? await ctx.repos.template.findTemplateById(actor.tenantId, resolution.templateId)
+        : null;
+
+      const customerSummary = customer
+        ? {
+            id: customer.id,
+            name: customer.name,
+            defaultJobTypeId: customer.defaultJobTypeId,
+            baseTemplateId: customer.baseTemplateId,
+            customerType: customer.customerType,
+            isRutEligible: customer.isRutEligible,
+          }
         : null;
 
       if (!effectiveTemplate) {
@@ -167,14 +179,7 @@ export async function registerSiteOverrideRoutes(
             occupantCount: site.occupantCount,
             petCount: site.petCount,
           },
-          customer: {
-            id: customer.id,
-            name: customer.name,
-            defaultJobTypeId: customer.defaultJobTypeId,
-            baseTemplateId: customer.baseTemplateId,
-            customerType: customer.customerType,
-            isRutEligible: customer.isRutEligible,
-          },
+          customer: customerSummary,
           effectiveTemplate: null,
           templateSource: 'none' as const,
           baseItems: [],
@@ -220,14 +225,7 @@ export async function registerSiteOverrideRoutes(
           occupantCount: site.occupantCount,
           petCount: site.petCount,
         },
-        customer: {
-          id: customer.id,
-          name: customer.name,
-          defaultJobTypeId: customer.defaultJobTypeId,
-          baseTemplateId: customer.baseTemplateId,
-          customerType: customer.customerType,
-          isRutEligible: customer.isRutEligible,
-        },
+        customer: customerSummary,
         effectiveTemplate,
         templateSource: resolution.source,
         baseItems,

@@ -25,7 +25,7 @@ export function EmployeesPanel() {
   const { t } = useLocale();
   const [employees, setEmployees] = useState<EmployeeRecordDto[]>([]);
   const [users, setUsers] = useState<UserDto[]>([]);
-  const [editing, setEditing] = useState<EmployeeRecordDto | 'new' | null>(null);
+  const [editingId, setEditingId] = useState<string | 'new' | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -169,7 +169,7 @@ export function EmployeesPanel() {
             })}
           </span>
         </div>
-        <button type="button" className="cl-btn cl-btn-primary" onClick={() => setEditing('new')}>
+        <button type="button" className="cl-btn cl-btn-primary" onClick={() => setEditingId('new')}>
           + {t('employee.newRecord')}
         </button>
       </div>
@@ -247,7 +247,7 @@ export function EmployeesPanel() {
                     <button
                       type="button"
                       style={{ ...headerBtnStyle, fontWeight: 600 }}
-                      onClick={() => setEditing(emp)}
+                      onClick={() => setEditingId(emp.id)}
                     >
                       {emp.displayName}
                     </button>
@@ -271,7 +271,7 @@ export function EmployeesPanel() {
                     {linkedNames.length > 0 ? `@${linkedNames.join(', @')}` : '—'}
                   </span>
                   <div className="cl-row" style={{ justifyContent: 'flex-end' }}>
-                    <button type="button" className="cl-btn cl-btn-sm" onClick={() => setEditing(emp)}>
+                    <button type="button" className="cl-btn cl-btn-sm" onClick={() => setEditingId(emp.id)}>
                       {t('common.edit')}
                     </button>
                   </div>
@@ -282,11 +282,11 @@ export function EmployeesPanel() {
         )}
       </div>
 
-      {editing !== null && (
+      {editingId !== null && (editingId === 'new' || employees.find((e) => e.id === editingId)) && (
         <EmployeeEditorModal
-          employee={editing === 'new' ? null : editing}
+          employee={editingId === 'new' ? null : employees.find((e) => e.id === editingId)!}
           users={users}
-          onClose={() => setEditing(null)}
+          onClose={() => setEditingId(null)}
           onSaved={load}
           onError={setError}
         />

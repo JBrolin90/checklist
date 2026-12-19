@@ -5,8 +5,10 @@ import type {
   UserDto,
 } from '@checklist/shared';
 import { libraryApi } from '../../api/library-endpoints.js';
+import { CollapsibleSection } from '../../components/CollapsibleSection.js';
 import { TranslationProgressBanner } from '../../components/TranslationProgressBanner.js';
 import { useLocale } from '../../context/LocaleContext.js';
+import { InviteAccountSection } from './InviteAccountSection.js';
 
 export interface EmployeeEditorModalProps {
   employee: EmployeeRecordDto | null;
@@ -40,10 +42,21 @@ export function EmployeeEditorModal({
   const [phone, setPhone] = useState(employee?.phone ?? '');
   const [isActive, setIsActive] = useState(employee?.isActive ?? true);
   const [saving, setSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
 
   const [customers, setCustomers] = useState<EmployeeCustomerSummaryDto[]>([]);
   const [loadingCust, setLoadingCust] = useState(false);
   const [custSearch, setCustSearch] = useState('');
+
+  useEffect(() => {
+    setDisplayName(employee?.displayName ?? '');
+    setGivenName(employee?.givenName ?? '');
+    setFamilyName(employee?.familyName ?? '');
+    setEmail(employee?.email ?? '');
+    setPhone(employee?.phone ?? '');
+    setIsActive(employee?.isActive ?? true);
+    setSavedNotice(false);
+  }, [employee?.id]);
 
   useEffect(() => {
     if (!employee) return;
@@ -63,16 +76,12 @@ export function EmployeeEditorModal({
     return () => {
       active = false;
     };
-  }, [employee, onError, t]);
+  }, [employee?.id, onError, t]);
 
-  const userById = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
-  const linkedUsers = useMemo(
-    () =>
-      (employee?.linkedUserIds ?? [])
-        .map((id) => userById.get(id))
-        .filter((u): u is UserDto => Boolean(u)),
-    [employee, userById],
-  );
+  const flashSaved = () => {
+    setSavedNotice(true);
+    window.setTimeout(() => setSavedNotice(false), 2500);
+  };
 
   const filteredCustomers = useMemo(() => {
     const q = custSearch.trim().toLowerCase();
@@ -102,24 +111,13 @@ export function EmployeeEditorModal({
       };
       if (isEditing) {
         await libraryApi.updateEmployeeRecord(employee.id, payload);
+        await onSaved();
+        flashSaved();
       } else {
         await libraryApi.createEmployeeRecord(payload);
+        await onSaved();
+        onClose();
       }
-      await onSaved();
-      onClose();
-    } catch (err) {
-      onError(err instanceof Error ? err.message : t('error.unknownError'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleLinkUser = async (userId: string) => {
-    if (!employee || !userId) return;
-    setSaving(true);
-    try {
-      await libraryApi.updateUserLinks(userId, { employeeId: employee.id });
-      await onSaved();
     } catch (err) {
       onError(err instanceof Error ? err.message : t('error.unknownError'));
     } finally {
@@ -129,102 +127,103 @@ export function EmployeeEditorModal({
 
   return (
     <div className="cl-modal-backdrop" onClick={onClose}>
-      <form
+      <div
         className="cl-card cl-modal-card cl-stack"
-        style={{ maxWidth: 680, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}
+        style={{ maxWidth: 740, width: '100%', maxHeight: '92vh', overflowY: 'auto' }}
         onClick={(e) => e.stopPropagation()}
-        onSubmit={(e) => void handleSubmit(e)}
       >
         <div className="cl-row-between">
-          <h3 style={{ margin: 0 }}>{isEditing ? employee.displayName : t('employee.newRecord')}</h3>
-          {isEditing && (
-            <div className="cl-row" style={{ gap: 6 }}>
-              <span className="cl-badge cl-badge-accent">
-                {t('employee.hoursPerMonthBadge', { hours: (employee.hoursPerMonth ?? 0).toFixed(1) })}
-              </span>
-              <span className="cl-badge">
-                {t('employee.lastBadge', { date: formatIsoDate(employee.lastJobDate) })}
-              </span>
-            </div>
-          )}
+          <div className="cl-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <h2 style={{ margin: 0 }}>
+              {isEditing ? t('employee.editorTitle') : t('employee.newRecord')}
+            </h2>
+            {isEditing && (
+              <>
+                <span className="cl-badge cl-badge-accent">
+                  {t('employee.hoursPerMonthBadge', { hours: (employee.hoursPerMonth ?? 0).toFixed(1) })}
+                </span>
+                <span className="cl-badge">
+                  {t('employee.lastBadge', { date: formatIsoDate(employee.lastJobDate) })}
+                </span>
+              </>
+            )}
+            {savedNotice && <span className="cl-badge cl-badge-accent">{t('site.savedBadge')}</span>}
+          </div>
+          <button type="button" className="cl-btn cl-btn-sm" onClick={onClose}>
+            {t('common.close')}
+          </button>
         </div>
 
-        <div className="cl-grid-2">
-          <label className="cl-stack" style={{ gap: 4 }}>
-            <span className="cl-label">{t('employee.displayName')}</span>
-            <input className="cl-input" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-          </label>
-          <label className="cl-stack" style={{ gap: 4 }}>
-            <span className="cl-label">{t('employee.email')}</span>
-            <input className="cl-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          </label>
-          <label className="cl-stack" style={{ gap: 4 }}>
-            <span className="cl-label">{t('employee.givenName')}</span>
-            <input className="cl-input" value={givenName} onChange={(e) => setGivenName(e.target.value)} />
-          </label>
-          <label className="cl-stack" style={{ gap: 4 }}>
-            <span className="cl-label">{t('employee.familyName')}</span>
-            <input className="cl-input" value={familyName} onChange={(e) => setFamilyName(e.target.value)} />
-          </label>
-          <label className="cl-stack" style={{ gap: 4 }}>
-            <span className="cl-label">{t('employee.phone')}</span>
-            <input className="cl-input" value={phone} onChange={(e) => setPhone(e.target.value)} />
-          </label>
-          <label className="cl-row" style={{ gap: 6, alignSelf: 'end', paddingBottom: 8 }}>
-            <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
-            <span>{t('status.active')}</span>
-          </label>
-        </div>
+        <form className="cl-list-item cl-stack" style={{ gap: 10 }} onSubmit={(e) => void handleSubmit(e)}>
+          <div className="cl-grid-2">
+            <label className="cl-stack" style={{ gap: 4 }}>
+              <span className="cl-label">{t('employee.displayName')}</span>
+              <input className="cl-input" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+            </label>
+            <label className="cl-stack" style={{ gap: 4 }}>
+              <span className="cl-label">{t('employee.email')}</span>
+              <input className="cl-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            </label>
+            <label className="cl-stack" style={{ gap: 4 }}>
+              <span className="cl-label">{t('employee.givenName')}</span>
+              <input className="cl-input" value={givenName} onChange={(e) => setGivenName(e.target.value)} />
+            </label>
+            <label className="cl-stack" style={{ gap: 4 }}>
+              <span className="cl-label">{t('employee.familyName')}</span>
+              <input className="cl-input" value={familyName} onChange={(e) => setFamilyName(e.target.value)} />
+            </label>
+            <label className="cl-stack" style={{ gap: 4 }}>
+              <span className="cl-label">{t('employee.phone')}</span>
+              <input className="cl-input" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            </label>
+            <label className="cl-row" style={{ gap: 6, alignSelf: 'end', paddingBottom: 8 }}>
+              <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+              <span>{t('status.active')}</span>
+            </label>
+          </div>
+          <div className="cl-row" style={{ justifyContent: 'flex-end', gap: 8 }}>
+            {!isEditing && (
+              <button type="button" className="cl-btn" disabled={saving} onClick={onClose}>
+                {t('common.cancel')}
+              </button>
+            )}
+            <button type="submit" className="cl-btn cl-btn-primary cl-btn-sm" disabled={saving}>
+              {t('common.save')}
+            </button>
+          </div>
+        </form>
 
         {isEditing && (
           <>
-            <div className="cl-row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
-              <div className="cl-row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                <span className="cl-label">{t('employee.linkedUser')}:</span>
-                {linkedUsers.length === 0 ? (
-                  <span className="cl-muted">{t('employee.none')}</span>
-                ) : (
-                  linkedUsers.map((u) => (
-                    <span key={u.id} className="cl-badge">@{u.username}</span>
-                  ))
-                )}
-              </div>
-              <select
-                className="cl-select"
-                style={{ width: 'auto' }}
-                aria-label={t('users.linkedEmployee')}
-                defaultValue=""
-                disabled={saving}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  e.target.value = '';
-                  void handleLinkUser(val);
-                }}
-              >
-                <option value="">{t('employee.linkUserPlaceholder')}</option>
-                {users.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    @{u.username} ({u.displayName})
-                  </option>
-                ))}
-              </select>
-            </div>
+            <CollapsibleSection title={t('invite.sectionTitle')} defaultOpen>
+              <InviteAccountSection
+                mode="employee"
+                entityId={employee.id}
+                defaultDisplayName={employee.displayName}
+                defaultGivenName={employee.givenName}
+                defaultFamilyName={employee.familyName}
+                defaultEmail={employee.email}
+                defaultPhone={employee.phone}
+                users={users}
+                linkedUserIds={employee.linkedUserIds}
+                onChanged={onSaved}
+                onError={onError}
+              />
+            </CollapsibleSection>
 
-            <div className="cl-stack" style={{ gap: 8, paddingTop: 8, borderTop: '1px solid var(--cl-border)' }}>
-              <div className="cl-row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
-                <span className="cl-label">
-                  {t('employee.customersWorkedFor')} ({filteredCustomers.length}
-                  {filteredCustomers.length !== customers.length ? ` / ${customers.length}` : ''})
-                </span>
+            <CollapsibleSection
+              title={`${t('employee.customersWorkedFor')} (${filteredCustomers.length}${filteredCustomers.length !== customers.length ? ` / ${customers.length}` : ''})`}
+              defaultOpen
+              headerRight={
                 <input
                   className="cl-input"
-                  style={{ width: 220 }}
+                  style={{ width: 200 }}
                   placeholder={t('employee.filterCustomers')}
                   value={custSearch}
                   onChange={(e) => setCustSearch(e.target.value)}
                 />
-              </div>
-
+              }
+            >
               <div
                 style={{
                   display: 'grid',
@@ -273,19 +272,10 @@ export function EmployeeEditorModal({
                   ))}
                 </ul>
               )}
-            </div>
+            </CollapsibleSection>
           </>
         )}
-
-        <div className="cl-row" style={{ justifyContent: 'flex-end' }}>
-          <button type="button" className="cl-btn" disabled={saving} onClick={onClose}>
-            {t('common.cancel')}
-          </button>
-          <button type="submit" className="cl-btn cl-btn-primary" disabled={saving}>
-            {t('common.save')}
-          </button>
-        </div>
-      </form>
+      </div>
     </div>
   );
 }

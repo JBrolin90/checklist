@@ -75,9 +75,11 @@ export async function registerEmployeeRecordRoutes(
       for (const row of liveRows) {
         const empId = empByUser.get(row.employeeUserId);
         if (!empId) continue;
-        const set = customersByEmp.get(empId) ?? new Set<string>();
-        set.add(row.customerId);
-        customersByEmp.set(empId, set);
+        if (row.customerId) {
+          const set = customersByEmp.get(empId) ?? new Set<string>();
+          set.add(row.customerId);
+          customersByEmp.set(empId, set);
+        }
         const dt = row.scheduledDate ? new Date(`${row.scheduledDate}T00:00:00.000Z`) : null;
         if (dt && Number.isFinite(dt.getTime())) {
           const prev = liveLastDate.get(empId);
@@ -175,7 +177,7 @@ export async function registerEmployeeRecordRoutes(
           .where(eq(jobAssignments.tenantId, actor.tenantId));
 
         for (const row of liveRows) {
-          if (!empUserIds.has(row.employeeUserId)) continue;
+          if (!empUserIds.has(row.employeeUserId) || !row.customerId) continue;
           const prev = merged.get(row.customerId);
           const iso = row.scheduledDate ? `${row.scheduledDate}T00:00:00.000Z` : null;
           if (!prev) {

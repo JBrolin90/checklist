@@ -85,7 +85,7 @@ export function JobsDispatchPanel() {
   const handleSiteChange = (nextSiteId: string) => {
     setSiteId(nextSiteId);
     const site = sites.find((s) => s.id === nextSiteId);
-    const cust = site ? customers.find((c) => c.id === site.customerId) : undefined;
+    const cust = site?.customerId ? customers.find((c) => c.id === site.customerId) : undefined;
     const defaultJt = site?.defaultJobTypeId ?? cust?.defaultJobTypeId;
     if (defaultJt) setJobTypeId(defaultJt);
   };

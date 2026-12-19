@@ -106,7 +106,7 @@ export function PremisesPanel({ initialCustomizeSiteId }: PremisesPanelProps) {
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     const filtered = sites.filter((s) => {
-      const cust = customerById.get(s.customerId);
+      const cust = s.customerId ? customerById.get(s.customerId) : undefined;
       if (activeCustomerOnly && cust && cust.status !== 'active') return false;
       if (customerFilter && s.customerId !== customerFilter) return false;
       if (typeFilter && s.baseTemplateId !== typeFilter) return false;
@@ -122,17 +122,16 @@ export function PremisesPanel({ initialCustomizeSiteId }: PremisesPanelProps) {
     return [...filtered].sort((a, b) => {
       if (sortField === 'name') return a.name.localeCompare(b.name, 'sv') * dir;
       if (sortField === 'area') return ((a.areaSqm ?? 0) - (b.areaSqm ?? 0)) * dir;
-      const ca = customerById.get(a.customerId)?.name ?? '';
-      const cb = customerById.get(b.customerId)?.name ?? '';
+      const ca = a.customerId ? (customerById.get(a.customerId)?.name ?? '') : '';
+      const cb = b.customerId ? (customerById.get(b.customerId)?.name ?? '') : '';
       return ca.localeCompare(cb, 'sv') * dir || a.name.localeCompare(b.name, 'sv');
     });
   }, [sites, customerById, activeCustomerOnly, customerFilter, typeFilter, dwellingFilter, search, sortField, sortDir]);
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
-    if (!newCustomerId) return;
     try {
-      await api.createSite({ customerId: newCustomerId, name: newName.trim(), address: newAddress.trim() || undefined });
+      await api.createSite({ customerId: newCustomerId || null, name: newName.trim(), address: newAddress.trim() || undefined });
       setNewName('');
       setNewAddress('');
       setShowCreate(false);
@@ -192,7 +191,7 @@ export function PremisesPanel({ initialCustomizeSiteId }: PremisesPanelProps) {
 
         <ul className="cl-list">
           {visible.map((s) => {
-            const cust = customerById.get(s.customerId);
+            const cust = s.customerId ? customerById.get(s.customerId) : undefined;
             const tpl = s.baseTemplateId ? tplById.get(s.baseTemplateId) : undefined;
             const sRules = schedulesBySite.get(s.id) ?? [];
             const typeForm = [tpl?.translatedName ?? tpl?.name, s.dwellingType ? formatDwellingType(s.dwellingType, locale) : null].filter(Boolean).join(' · ') || '—';
@@ -201,7 +200,7 @@ export function PremisesPanel({ initialCustomizeSiteId }: PremisesPanelProps) {
                 <div className="cl-stack" style={{ gap: 2, minWidth: 0 }}>
                   <button type="button" style={{ ...headerBtn, fontWeight: 600 }} onClick={() => setCustomizingSiteId(s.id)}>{s.name}</button>
                 </div>
-                <span className="cl-muted">{cust?.name ?? '—'}</span>
+                <span className="cl-muted">{cust?.name ?? t('premise.unassigned')}</span>
                 <span>{typeForm}</span>
                 <div className="cl-row" style={{ gap: 4, flexWrap: 'wrap' }}>
                   {sRules.length === 0 ? <span className="cl-muted">{t('customer.unscheduled')}</span> : sRules.map((r) => (
@@ -236,7 +235,8 @@ export function PremisesPanel({ initialCustomizeSiteId }: PremisesPanelProps) {
             <h3 style={{ margin: 0 }}>{t('premise.newPremise')}</h3>
             <label className="cl-stack" style={{ gap: 4 }}>
               <span className="cl-label">{t('premise.customer')}</span>
-              <select className="cl-select" required value={newCustomerId} onChange={(e) => setNewCustomerId(e.target.value)}>
+              <select className="cl-select" value={newCustomerId} onChange={(e) => setNewCustomerId(e.target.value)}>
+                <option value="">{t('premise.unassigned')}</option>
                 {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </label>

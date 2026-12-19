@@ -31,6 +31,9 @@ export class JobService {
   async createJob(tenantId: string, input: CreateJobRequest) {
     const site = await this.deps.repos.master.findSiteById(tenantId, input.siteId);
     if (!site) throw notFound('Site not found');
+    if (!site.customerId) {
+      throw badRequest('Premise must be connected to a customer before creating a job');
+    }
     const customer = await this.deps.repos.master.findCustomerById(tenantId, site.customerId);
     if (!customer) throw notFound('Customer not found');
 
@@ -152,7 +155,7 @@ export class JobService {
       id: job.id,
       tenantId: job.tenantId,
       siteId: job.siteId,
-      customerId: site.customerId,
+      customerId: site.customerId ?? '',
       jobTypeId: job.jobTypeId,
       templateId: job.templateId,
       scheduledDate: job.scheduledDate,

@@ -37,7 +37,7 @@ export function PremiseEditorModal({
   const { locale, t } = useLocale();
   const [premiseName, setPremiseName] = useState(site.name);
   const [address, setAddress] = useState(site.address ?? '');
-  const [customerId, setCustomerId] = useState(site.customerId);
+  const [customerId, setCustomerId] = useState(site.customerId ?? '');
   const [headerSaved, setHeaderSaved] = useState(false);
   const [rooms, setRooms] = useState<SiteRoomDto[]>([]);
   const [scheduleCount, setScheduleCount] = useState<number>(0);
@@ -46,7 +46,7 @@ export function PremiseEditorModal({
   useEffect(() => {
     setPremiseName(site.name);
     setAddress(site.address ?? '');
-    setCustomerId(site.customerId);
+    setCustomerId(site.customerId ?? '');
     setHeaderSaved(false);
   }, [site.id]);
 
@@ -93,7 +93,7 @@ export function PremiseEditorModal({
     setCustomerId(nextCustomerId);
     setError(null);
     try {
-      await api.updateSite(site.id, { customerId: nextCustomerId });
+      await api.updateSite(site.id, { customerId: nextCustomerId || null });
       await onChanged();
       flashHeaderSaved();
     } catch (err) {
@@ -158,6 +158,7 @@ export function PremiseEditorModal({
                 value={customerId}
                 onChange={(e) => void handleCustomerChange(e.target.value)}
               >
+                <option value="">{t('premise.unassigned')}</option>
                 {customers.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}

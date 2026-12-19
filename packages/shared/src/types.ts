@@ -130,7 +130,7 @@ export interface CustomerDto {
 export interface SiteDto {
   id: string;
   tenantId: string;
-  customerId: string;
+  customerId: string | null;
   name: string;
   address: string | null;
   defaultJobTypeId: string | null;

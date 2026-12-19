@@ -117,7 +117,7 @@ export function CustomerChecklistCard({
             ]}
           >
             <Text style={[styles.chipText, site.id === selectedSiteId && styles.chipTextActive]}>
-              {custMap.get(site.customerId)?.name ?? ''} · {site.name}
+              {(site.customerId ? custMap.get(site.customerId)?.name : undefined) ?? ''} · {site.name}
             </Text>
           </Pressable>
         ))}

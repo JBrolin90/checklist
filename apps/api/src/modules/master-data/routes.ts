@@ -179,13 +179,15 @@ export async function registerMasterDataRoutes(
     async (request, reply) => {
       const actor = getAuthUser(request);
       const body = parseOrThrow(createSiteRequestSchema, request.body);
-      const customer = await ctx.repos.master.findCustomerById(actor.tenantId, body.customerId);
-      if (!customer) throw notFound('Customer not found');
+      if (body.customerId) {
+        const customer = await ctx.repos.master.findCustomerById(actor.tenantId, body.customerId);
+        if (!customer) throw notFound('Customer not found');
+      }
       await assertJobTypeExistsIfSet(ctx, actor.tenantId, body.defaultJobTypeId);
       await assertTemplateExistsIfSet(ctx, actor.tenantId, body.baseTemplateId);
 
       const site = await ctx.repos.master.createSite(actor.tenantId, {
-        customerId: body.customerId,
+        customerId: body.customerId ?? null,
         name: body.name,
         address: body.address ?? '',
         defaultJobTypeId: body.defaultJobTypeId ?? null,
@@ -217,7 +219,7 @@ export async function registerMasterDataRoutes(
       const body = parseOrThrow(updateSiteRequestSchema, request.body);
       await assertJobTypeExistsIfSet(ctx, actor.tenantId, body.defaultJobTypeId);
       await assertTemplateExistsIfSet(ctx, actor.tenantId, body.baseTemplateId);
-      if (body.customerId !== undefined) {
+      if (body.customerId) {
         const nextCustomer = await ctx.repos.master.findCustomerById(actor.tenantId, body.customerId);
         if (!nextCustomer) throw notFound('Customer not found');
       }

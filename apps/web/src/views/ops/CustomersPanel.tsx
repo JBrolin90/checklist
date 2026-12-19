@@ -6,6 +6,7 @@ import {
   type JobTypeDto,
   type SiteDto,
   type SiteScheduleDto,
+  type UserDto,
 } from '@checklist/shared';
 import { api } from '../../api/endpoints.js';
 import { libraryApi } from '../../api/library-endpoints.js';
@@ -37,8 +38,9 @@ export function CustomersPanel({ onOpenPremise }: CustomersPanelProps) {
   const [schedules, setSchedules] = useState<SiteScheduleDto[]>([]);
   const [jobTypes, setJobTypes] = useState<JobTypeDto[]>([]);
   const [templates, setTemplates] = useState<ChecklistTemplateDto[]>([]);
+  const [users, setUsers] = useState<UserDto[]>([]);
   const [loading, setLoading] = useState(false);
-  const [editing, setEditing] = useState<CustomerDto | 'new' | null>(null);
+  const [editingId, setEditingId] = useState<string | 'new' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
@@ -52,18 +54,20 @@ export function CustomersPanel({ onOpenPremise }: CustomersPanelProps) {
     setError(null);
     setLoading(true);
     try {
-      const [cRes, sRes, schRes, jtRes, tplRes] = await Promise.all([
+      const [cRes, sRes, schRes, jtRes, tplRes, uRes] = await Promise.all([
         api.listCustomers(),
         api.listSites(),
         libraryApi.listSiteSchedules(),
         api.listJobTypes(locale),
         api.listTemplates(locale),
+        api.listUsers(),
       ]);
       setCustomers(cRes.customers);
       setSites(sRes.sites);
       setSchedules(schRes.schedules.filter((r) => r.isActive));
       setJobTypes(jtRes.jobTypes);
       setTemplates(tplRes.templates);
+      setUsers(uRes.users);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
     } finally {
@@ -78,6 +82,7 @@ export function CustomersPanel({ onOpenPremise }: CustomersPanelProps) {
   const sitesByCustomer = useMemo(() => {
     const map = new Map<string, SiteDto[]>();
     for (const s of sites) {
+      if (!s.customerId) continue;
       const arr = map.get(s.customerId) ?? [];
       arr.push(s);
       map.set(s.customerId, arr);
@@ -151,7 +156,7 @@ export function CustomersPanel({ onOpenPremise }: CustomersPanelProps) {
             {t('customer.showingCount', { visible: visible.length, total: customers.length, active: activeCount })}
           </span>
         </div>
-        <button type="button" className="cl-btn cl-btn-primary" onClick={() => setEditing('new')}>
+        <button type="button" className="cl-btn cl-btn-primary" onClick={() => setEditingId('new')}>
           + {t('customer.newCustomer')}
         </button>
       </div>
@@ -205,7 +210,7 @@ export function CustomersPanel({ onOpenPremise }: CustomersPanelProps) {
             const typeLabel = c.customerType === 'private' ? t('opsLead.customerPrivate') : c.customerType === 'company' ? t('opsLead.customerCompany') : '—';
             return (
               <li key={c.id} className={`cl-list-item ${c.status === 'active' ? '' : 'cl-list-item-excluded'}`} style={{ display: 'grid', gridTemplateColumns: GRID_COLS, gap: 'var(--cl-space-2)', alignItems: 'center' }}>
-                <button type="button" style={{ ...headerBtn, fontWeight: 600 }} onClick={() => setEditing(c)}>{c.name}</button>
+                <button type="button" style={{ ...headerBtn, fontWeight: 600 }} onClick={() => setEditingId(c.id)}>{c.name}</button>
                 <span className="cl-muted">{typeLabel}</span>
                 <span>{rutLabel}</span>
                 <div><CustomerStatusBadge status={c.status} /></div>
@@ -227,7 +232,7 @@ export function CustomersPanel({ onOpenPremise }: CustomersPanelProps) {
                 <span className="cl-mono" style={{ textAlign: 'right' }}>{cSites.length}</span>
                 <span className="cl-mono cl-muted">{formatIsoDate(c.lastSessionAt)}</span>
                 <div className="cl-row" style={{ justifyContent: 'flex-end' }}>
-                  <button type="button" className="cl-btn cl-btn-sm" onClick={() => setEditing(c)}>{t('common.edit')}</button>
+                  <button type="button" className="cl-btn cl-btn-sm" onClick={() => setEditingId(c.id)}>{t('common.edit')}</button>
                 </div>
               </li>
             );
@@ -235,14 +240,16 @@ export function CustomersPanel({ onOpenPremise }: CustomersPanelProps) {
         </ul>
       </div>
 
-      {editing !== null && (
+      {editingId !== null && (editingId === 'new' || customers.find((c) => c.id === editingId)) && (
         <CustomerEditorModal
-          customer={editing === 'new' ? null : editing}
-          sites={editing === 'new' ? [] : (sitesByCustomer.get(editing.id) ?? [])}
+          customer={editingId === 'new' ? null : customers.find((c) => c.id === editingId)!}
+          sites={editingId === 'new' ? [] : (sitesByCustomer.get(editingId) ?? [])}
+          allSites={sites}
+          users={users}
           schedulesBySite={schedulesBySite}
           jobTypes={jobTypes}
           templates={templates}
-          onClose={() => setEditing(null)}
+          onClose={() => setEditingId(null)}
           onSaved={load}
           onOpenPremise={onOpenPremise}
           onError={setError}

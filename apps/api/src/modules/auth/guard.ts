@@ -99,7 +99,7 @@ export function requireRole(...roles: UserRole[]) {
 
 export interface JobAccessCheckDeps {
   findJobById(tenantId: string, jobId: string): Promise<{ id: string; tenantId: string; siteId: string } | null>;
-  findSiteById(tenantId: string, siteId: string): Promise<{ id: string; customerId: string } | null>;
+  findSiteById(tenantId: string, siteId: string): Promise<{ id: string; customerId: string | null } | null>;
   isEmployeeAssigned(tenantId: string, jobId: string, employeeUserId: string): Promise<boolean>;
 }
 
@@ -121,18 +121,20 @@ export async function assertJobAccess(
     throw notFound('Job site not found');
   }
 
+  const resolvedCustomerId = site.customerId ?? '';
+
   if (hasRole(user, 'ops_lead', 'sys_admin')) {
-    return { jobId: job.id, siteId: site.id, customerId: site.customerId };
+    return { jobId: job.id, siteId: site.id, customerId: resolvedCustomerId };
   }
 
   if (hasRole(user, 'employee')) {
     const assigned = await deps.isEmployeeAssigned(user.tenantId, job.id, user.userId);
     if (assigned) {
-      return { jobId: job.id, siteId: site.id, customerId: site.customerId };
+      return { jobId: job.id, siteId: site.id, customerId: resolvedCustomerId };
     }
   }
 
-  if (hasRole(user, 'customer') && user.customerId && user.customerId === site.customerId) {
+  if (hasRole(user, 'customer') && user.customerId && site.customerId && user.customerId === site.customerId) {
     return { jobId: job.id, siteId: site.id, customerId: site.customerId };
   }
 

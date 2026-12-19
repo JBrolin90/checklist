@@ -110,6 +110,11 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: ApiContext):
         if (!customer) throw notFound('Customer not found');
       }
 
+      if (body.employeeId) {
+        const employee = await ctx.repos.library.findEmployeeRecordById(actor.tenantId, body.employeeId);
+        if (!employee) throw notFound('Employee record not found');
+      }
+
       let user = await ctx.repos.auth.findUserByUsername(actor.tenantId, body.username);
       if (!user) {
         user = await ctx.repos.auth.createUser(actor.tenantId, {
@@ -120,6 +125,7 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: ApiContext):
           role,
           roles,
           customerId: body.customerId ?? null,
+          employeeId: body.employeeId ?? null,
           preferredLanguage: body.preferredLanguage ?? null,
           email: body.email ?? null,
           phone: body.phone ?? null,
@@ -128,10 +134,13 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: ApiContext):
         if (user.roles.includes('sys_admin') && !hasRole(actor, 'sys_admin')) {
           throw forbidden('Only sys_admin may modify a sys_admin user');
         }
+        const existingRoles = user.roles.length > 0 ? user.roles : [user.role];
+        const merged = normalizeUserRoles(undefined, [...existingRoles, ...roles]);
         const updated = await ctx.repos.auth.updateUserRoles(actor.tenantId, user.id, {
-          role,
-          roles,
+          role: merged.role,
+          roles: merged.roles,
           ...(body.customerId !== undefined ? { customerId: body.customerId } : {}),
+          ...(body.employeeId !== undefined ? { employeeId: body.employeeId } : {}),
         });
         if (updated) user = updated;
       }

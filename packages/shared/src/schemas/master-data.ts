@@ -43,7 +43,7 @@ export const updateCustomerRequestSchema = z.object({
 });
 
 export const createSiteRequestSchema = z.object({
-  customerId: z.string().uuid(),
+  customerId: z.string().uuid().nullable().optional(),
   name: z.string().trim().min(1).max(200),
   address: z.string().trim().max(400).nullable().optional(),
   defaultJobTypeId: z.string().uuid().nullable().optional(),
@@ -63,7 +63,7 @@ export const createSiteRequestSchema = z.object({
 });
 
 export const updateSiteRequestSchema = z.object({
-  customerId: z.string().uuid().optional(),
+  customerId: z.string().uuid().nullable().optional(),
   name: z.string().trim().min(1).max(200).optional(),
   address: z.string().trim().max(400).nullable().optional(),
   defaultJobTypeId: z.string().uuid().nullable().optional(),

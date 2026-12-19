@@ -116,7 +116,7 @@ export function SiteChecklistCustomizer({
 
   const custMap = new Map(customers.map((c) => [c.id, c]));
   const activeSite = sites.find((s) => s.id === selectedSiteId) ?? null;
-  const activeCustomer = activeSite ? custMap.get(activeSite.customerId) ?? null : null;
+  const activeCustomer = activeSite?.customerId ? custMap.get(activeSite.customerId) ?? null : null;
   const siteRoomBlockIds = new Set((resolved?.siteRooms ?? []).map((r) => r.roomBlockId));
   const applicableAddons =
     siteRoomBlockIds.size === 0
@@ -146,7 +146,7 @@ export function SiteChecklistCustomizer({
           >
             {sites.map((s) => (
               <option key={s.id} value={s.id}>
-                {custMap.get(s.customerId)?.name ?? ''} — {s.name}
+                {(s.customerId ? custMap.get(s.customerId)?.name : undefined) ?? '—'} — {s.name}
               </option>
             ))}
           </select>

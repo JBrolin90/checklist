@@ -22,7 +22,7 @@ export interface CreateCustomerInput {
 }
 
 export interface CreateSiteInput {
-  customerId: string;
+  customerId?: string | null;
   name: string;
   address?: string;
   defaultJobTypeId?: string | null;
@@ -147,7 +147,7 @@ export function createMasterDataRepo(db: ChecklistDb) {
         .insert(sites)
         .values({
           tenantId,
-          customerId: input.customerId,
+          customerId: input.customerId ?? null,
           name: input.name,
           address: input.address ?? '',
           defaultJobTypeId: input.defaultJobTypeId ?? null,
@@ -196,7 +196,7 @@ export function createMasterDataRepo(db: ChecklistDb) {
       tenantId: string,
       siteId: string,
       patch: Partial<{
-        customerId: string;
+        customerId: string | null;
         name: string;
         address: string;
         defaultJobTypeId: string | null;
@@ -232,7 +232,7 @@ export function createMasterDataRepo(db: ChecklistDb) {
         .insert(sites)
         .values({
           tenantId,
-          customerId: input.customerId,
+          customerId: input.customerId ?? null,
           name: input.name,
           address: input.address,
           externalSource: input.externalSource,

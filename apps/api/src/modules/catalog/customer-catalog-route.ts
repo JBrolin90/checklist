@@ -38,7 +38,7 @@ export async function registerCustomerCatalogRoute(
         : actor.customerId
           ? ((await ctx.repos.master.listSitesByCustomer(actor.tenantId, actor.customerId))[0] ?? null)
           : null;
-      const customer = site
+      const customer = site?.customerId
         ? await ctx.repos.master.findCustomerById(actor.tenantId, site.customerId)
         : actor.customerId
           ? await ctx.repos.master.findCustomerById(actor.tenantId, actor.customerId)

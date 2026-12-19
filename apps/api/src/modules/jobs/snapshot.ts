@@ -33,7 +33,7 @@ export async function ensureJobSnapshot(repos: ApiRepos, tenantId: string, jobId
   }
 
   const site = await repos.master.findSiteById(tenantId, job.siteId);
-  const customer = site ? await repos.master.findCustomerById(tenantId, site.customerId) : null;
+  const customer = site?.customerId ? await repos.master.findCustomerById(tenantId, site.customerId) : null;
   const effectiveDefaultJobTypeId = site?.defaultJobTypeId ?? customer?.defaultJobTypeId ?? null;
 
   const jtDefault = await repos.template.findDefaultTemplateByJobType(tenantId, job.jobTypeId);

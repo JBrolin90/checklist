@@ -97,7 +97,7 @@ export async function resolveSiteStructuredEstimate(params: ResolveSiteContextPa
       repos.siteStructure.listSiteItemCompletions(tenantId, siteId),
     ]);
 
-  const customer = site ? await repos.master.findCustomerById(tenantId, site.customerId) : null;
+  const customer = site?.customerId ? await repos.master.findCustomerById(tenantId, site.customerId) : null;
   const effectiveJobTypeId = params.jobTypeId ?? site?.defaultJobTypeId ?? customer?.defaultJobTypeId;
   const jobType = effectiveJobTypeId
     ? await repos.master.findJobTypeById(tenantId, effectiveJobTypeId)

@@ -34,6 +34,7 @@ export const inviteUserRequestSchema = z
     role: userRoleSchema.optional(),
     roles: z.array(userRoleSchema).min(1).optional(),
     customerId: z.string().uuid().nullable().optional(),
+    employeeId: z.string().uuid().nullable().optional(),
     preferredLanguage: supportedLocaleSchema.nullable().optional(),
     email: z.string().trim().email().max(255).nullable().optional(),
     phone: z.string().trim().min(4).max(32).nullable().optional(),
