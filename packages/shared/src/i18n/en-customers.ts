@@ -125,4 +125,10 @@ export const enCustomersMessages = {
   'schedule.patternMonthlyNth': 'Monthly (nth weekday)',
   'schedule.pattern3of4': '3 of 4 weeks',
   'schedule.patternOnDemand': 'On demand / One-time',
+  'schedule.colJobType': 'Job Type',
+  'schedule.colSchedule': 'Schedule',
+  'schedule.colDuration': 'Duration',
+  'schedule.colEmployee': 'Employee',
+  'schedule.colActions': 'Actions',
+  'site.savedBadge': 'Saved ✓',
 } as const;

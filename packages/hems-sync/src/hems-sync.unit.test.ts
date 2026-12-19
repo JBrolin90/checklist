@@ -247,4 +247,47 @@ describe('HemsEconSyncProvider', () => {
       errorMessage: 'SQL Server unreachable',
     });
   });
+
+  it('formats default premise name as Street StreetNumber, City with display name fallback', () => {
+    const cutoff = Date.parse('2026-01-01T00:00:00.000Z');
+    const withAddr = mapHemsCustomerRow(
+      {
+        ID: 1145,
+        FirstName: 'Adrian',
+        LastName: 'Raduti',
+        PopularName: null,
+        Street: 'Johannes väg',
+        StreetNumber: '3',
+        AptNr: null,
+        Zip: '43267',
+        City: 'Veddige',
+        email: null,
+        phone: null,
+        PlanLabel: 'en gång',
+        LatestWorkDate: new Date('2026-09-01T00:00:00.000Z'),
+      },
+      cutoff,
+    );
+    expect(withAddr.defaultSite.name).toBe('Johannes väg 3, Veddige');
+
+    const noAddr = mapHemsCustomerRow(
+      {
+        ID: 1146,
+        FirstName: 'No',
+        LastName: 'Address',
+        PopularName: null,
+        Street: null,
+        StreetNumber: null,
+        AptNr: null,
+        Zip: null,
+        City: null,
+        email: null,
+        phone: null,
+        PlanLabel: null,
+        LatestWorkDate: null,
+      },
+      cutoff,
+    );
+    expect(noAddr.defaultSite.name).toBe('No Address');
+  });
 });

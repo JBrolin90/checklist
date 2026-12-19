@@ -171,6 +171,16 @@ export interface MappedCustomerAndSite {
   };
 }
 
+export function formatPremiseName(
+  row: Pick<HemsCustomerRow, 'Street' | 'StreetNumber' | 'City'>,
+  fallback: string,
+): string {
+  const streetLine = [row.Street?.trim(), row.StreetNumber?.trim()].filter(Boolean).join(' ');
+  const city = row.City?.trim() || '';
+  const combined = [streetLine, city].filter(Boolean).join(', ');
+  return combined || fallback;
+}
+
 export function mapHemsCustomerRow(
   row: HemsCustomerRow,
   cutoffMs: number,
@@ -191,7 +201,7 @@ export function mapHemsCustomerRow(
     hasRutOrRotBooking: row.HasRutOrRotBooking,
   });
   const address = formatAddress(row);
-  const planSuffix = row.PlanLabel?.trim() ? ` (${row.PlanLabel.trim()})` : '';
+  const defaultSiteName = formatPremiseName(row, displayName);
 
   return {
     isActive,
@@ -208,7 +218,7 @@ export function mapHemsCustomerRow(
     defaultSite: {
       externalSource: HEMS_SOURCE_NAME,
       externalId: `customer-${row.ID}-default`,
-      name: `${displayName} — Primary Site${planSuffix}`,
+      name: defaultSiteName,
       address,
     },
   };

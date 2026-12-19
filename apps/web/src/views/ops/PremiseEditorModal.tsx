@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type {
   ChecklistTemplateDto,
   CustomerDto,
@@ -34,13 +34,22 @@ export function PremiseEditorModal({
   onChanged,
 }: PremiseEditorModalProps) {
   const { locale, t } = useLocale();
+  const [premiseName, setPremiseName] = useState(site.name);
   const [customerId, setCustomerId] = useState(site.customerId);
+  const [headerSaved, setHeaderSaved] = useState(false);
   const [rooms, setRooms] = useState<SiteRoomDto[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    setPremiseName(site.name);
     setCustomerId(site.customerId);
-  }, [site.id, site.customerId]);
+    setHeaderSaved(false);
+  }, [site.id]);
+
+  const flashHeaderSaved = () => {
+    setHeaderSaved(true);
+    window.setTimeout(() => setHeaderSaved(false), 2500);
+  };
 
   const loadRooms = useCallback(async () => {
     try {
@@ -59,16 +68,33 @@ export function PremiseEditorModal({
   const activeTemplates = templates.filter((tpl) => tpl.isActive);
   const activeRoomBlocks = roomBlocks.filter((rb) => rb.isActive);
 
+  const handleSaveName = async (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = premiseName.trim();
+    if (!trimmed) return;
+    setError(null);
+    try {
+      await api.updateSite(site.id, { name: trimmed });
+      await onChanged();
+      flashHeaderSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('error.unknownError'));
+    }
+  };
+
   const handleCustomerChange = async (nextCustomerId: string) => {
     setCustomerId(nextCustomerId);
     setError(null);
     try {
       await api.updateSite(site.id, { customerId: nextCustomerId });
       await onChanged();
+      flashHeaderSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
     }
   };
+
+  const nameDirty = premiseName.trim() !== site.name && premiseName.trim().length > 0;
 
   return (
     <div className="cl-modal-backdrop" onClick={onClose}>
@@ -78,19 +104,35 @@ export function PremiseEditorModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="cl-row-between">
-          <h2 style={{ margin: 0 }}>{t('premise.editorTitle')}</h2>
+          <div className="cl-row" style={{ gap: 8 }}>
+            <h2 style={{ margin: 0 }}>{t('premise.editorTitle')}</h2>
+            {headerSaved && <span className="cl-badge cl-badge-accent">{t('site.savedBadge')}</span>}
+          </div>
           <button type="button" className="cl-btn cl-btn-sm" onClick={onClose}>
             {t('common.close')}
           </button>
         </div>
 
-        <div className="cl-list-item cl-stack" style={{ gap: 8 }}>
-          <div>
-            <span className="cl-muted">{t('premise.namePrefix')}: </span>
-            <strong>{site.name}</strong>
+        <form className="cl-list-item cl-stack" style={{ gap: 8 }} onSubmit={(e) => void handleSaveName(e)}>
+          <div className="cl-row" style={{ gap: 8, alignItems: 'center' }}>
+            <span className="cl-label" style={{ minWidth: 110 }}>{t('premise.namePrefix')}</span>
+            <input
+              className="cl-input"
+              style={{ flex: 1 }}
+              required
+              value={premiseName}
+              onChange={(e) => setPremiseName(e.target.value)}
+            />
+            <button
+              type="submit"
+              className={`cl-btn cl-btn-sm ${nameDirty ? 'cl-btn-primary' : ''}`}
+              disabled={!nameDirty}
+            >
+              {t('common.save')}
+            </button>
           </div>
           <label className="cl-row" style={{ gap: 8, alignItems: 'center' }}>
-            <span className="cl-label" style={{ minWidth: 90 }}>{t('premise.customer')}</span>
+            <span className="cl-label" style={{ minWidth: 110 }}>{t('premise.customer')}</span>
             <select
               className="cl-select"
               style={{ flex: 1 }}
@@ -102,7 +144,7 @@ export function PremiseEditorModal({
               ))}
             </select>
           </label>
-        </div>
+        </form>
 
         {error && <div className="cl-error">{error}</div>}
 
@@ -130,6 +172,7 @@ export function PremiseEditorModal({
 
         <SiteSchedulesEditor
           siteId={site.id}
+          customerType={activeCustomer?.customerType}
           jobTypes={jobTypes}
           onChanged={onChanged}
           onError={setError}

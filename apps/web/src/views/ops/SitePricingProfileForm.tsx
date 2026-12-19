@@ -48,6 +48,12 @@ export function SitePricingProfileForm({
     site.occupantCount !== null && site.occupantCount !== undefined ? String(site.occupantCount) : '',
   );
   const [petCount, setPetCount] = useState(String(site.petCount ?? 0));
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  const flashSaved = () => {
+    setSavedNotice(true);
+    window.setTimeout(() => setSavedNotice(false), 2500);
+  };
 
   // Only reset form state when switching to a DIFFERENT site (never wipe unsaved edits on save/refresh)
   useEffect(() => {
@@ -90,6 +96,7 @@ export function SitePricingProfileForm({
       } else {
         await onSaved();
       }
+      flashSaved();
     } catch (err) {
       onError(err instanceof Error ? err.message : t('error.unknownError'));
     }
@@ -111,6 +118,7 @@ export function SitePricingProfileForm({
         dwellingType: (dwellingType || null) as DwellingType | null,
       });
       await onSaved();
+      flashSaved();
     } catch (err) {
       onError(err instanceof Error ? err.message : t('error.unknownError'));
     }
@@ -122,7 +130,10 @@ export function SitePricingProfileForm({
   return (
     <form className="cl-list-item cl-stack" onSubmit={(e) => void handleSave(e)}>
       <div className="cl-row-between">
-        <strong>{t('opsLead.siteProfilePricing')}</strong>
+        <div className="cl-row" style={{ gap: 8 }}>
+          <strong>{t('opsLead.siteProfilePricing')}</strong>
+          {savedNotice && <span className="cl-badge cl-badge-accent">{t('site.savedBadge')}</span>}
+        </div>
         {isCompany && (
           <span className="cl-badge">{t('opsLead.rutCompanyExcluded')}</span>
         )}

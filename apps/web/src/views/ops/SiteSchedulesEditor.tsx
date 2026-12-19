@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  formatScheduleDuration,
   formatScheduleRule,
+  type CustomerType,
   type EmployeeRecordDto,
   type JobTypeDto,
   type ScheduleKind,
@@ -13,12 +15,23 @@ import { SiteScheduleRuleForm } from './SiteScheduleRuleForm.js';
 
 export interface SiteSchedulesEditorProps {
   siteId: string;
+  customerType?: CustomerType | null;
   jobTypes?: JobTypeDto[];
   onChanged?: () => Promise<void>;
   onError: (msg: string) => void;
 }
 
 type QuickPattern = 'weekly' | 'biweekly' | 'every3w' | 'every4w' | 'monthly_nth' | '3_of_4' | 'on_demand';
+
+const ONE_TIME_JOB_TYPE_CODES = new Set([
+  'engangsstadning',
+  'flyttstadning',
+  'visningsstadning',
+  'provstadning',
+  'flytthjalp',
+]);
+
+const GRID_COLS = 'minmax(140px, 1fr) minmax(180px, 1.4fr) 76px minmax(120px, 0.9fr) 120px';
 
 function quickPatternPayload(pattern: QuickPattern): {
   scheduleKind: ScheduleKind;
@@ -47,6 +60,7 @@ function quickPatternPayload(pattern: QuickPattern): {
 
 export function SiteSchedulesEditor({
   siteId,
+  customerType,
   jobTypes: propJobTypes,
   onChanged,
   onError,
@@ -70,12 +84,17 @@ export function SiteSchedulesEditor({
       setSchedules(sRes.schedules);
       setEmployees(eRes.employees);
       setJobTypes(jtRes.jobTypes);
-      const firstActiveJt = jtRes.jobTypes.find((jt) => jt.isActive);
-      setQuickJobTypeId((prev) => prev || firstActiveJt?.id || '');
+      const activeJts = jtRes.jobTypes.filter((jt) => jt.isActive);
+      const preferredCode = customerType === 'company' ? 'kontorsstadning' : 'hemstadning';
+      const defaultJt =
+        activeJts.find((jt) => jt.code === preferredCode) ??
+        activeJts.find((jt) => !ONE_TIME_JOB_TYPE_CODES.has(jt.code)) ??
+        activeJts[0];
+      setQuickJobTypeId((prev) => prev || defaultJt?.id || '');
     } catch (err) {
       onError(err instanceof Error ? err.message : t('error.unknownError'));
     }
-  }, [locale, onError, propJobTypes, siteId, t]);
+  }, [customerType, locale, onError, propJobTypes, siteId, t]);
 
   useEffect(() => {
     setEditing(null);
@@ -83,13 +102,26 @@ export function SiteSchedulesEditor({
   }, [load]);
 
   const jtById = useMemo(() => new Map(jobTypes.map((jt) => [jt.id, jt])), [jobTypes]);
+  const selectedJt = quickJobTypeId ? jtById.get(quickJobTypeId) : undefined;
+  const isOneTimeJobType = Boolean(selectedJt && ONE_TIME_JOB_TYPE_CODES.has(selectedJt.code));
+
+  const handleJobTypeSelect = (nextId: string) => {
+    setQuickJobTypeId(nextId);
+    const nextJt = jtById.get(nextId);
+    if (nextJt && ONE_TIME_JOB_TYPE_CODES.has(nextJt.code)) {
+      setQuickPattern('on_demand');
+    } else if (quickPattern === 'on_demand') {
+      setQuickPattern('biweekly');
+    }
+  };
 
   const handleQuickAdd = async () => {
     setBusy(true);
     try {
+      const effectivePattern: QuickPattern = isOneTimeJobType ? 'on_demand' : quickPattern;
       await libraryApi.createSiteSchedule(siteId, {
         jobTypeId: quickJobTypeId || null,
-        ...quickPatternPayload(quickPattern),
+        ...quickPatternPayload(effectivePattern),
         isActive: true,
       });
       await load();
@@ -111,6 +143,17 @@ export function SiteSchedulesEditor({
     }
   };
 
+  const visibleJobTypes = useMemo(() => {
+    const active = jobTypes.filter((jt) => jt.isActive);
+    if (customerType === 'private') {
+      return active.filter((jt) => (jt.category ?? 'residential') === 'residential');
+    }
+    if (customerType === 'company') {
+      return active.filter((jt) => jt.category === 'commercial' || jt.category === 'property');
+    }
+    return active;
+  }, [customerType, jobTypes]);
+
   return (
     <div className="cl-list-item cl-stack" style={{ gap: 10 }}>
       <strong>
@@ -124,10 +167,10 @@ export function SiteSchedulesEditor({
           style={{ flex: 1, minWidth: 180 }}
           aria-label={t('schedule.jobType')}
           value={quickJobTypeId}
-          onChange={(e) => setQuickJobTypeId(e.target.value)}
+          onChange={(e) => handleJobTypeSelect(e.target.value)}
         >
           <option value="">{t('schedule.jobType')}: —</option>
-          {jobTypes.filter((jt) => jt.isActive).map((jt) => (
+          {visibleJobTypes.map((jt) => (
             <option key={jt.id} value={jt.id}>{jt.translatedName ?? jt.name}</option>
           ))}
         </select>
@@ -135,15 +178,20 @@ export function SiteSchedulesEditor({
           className="cl-select"
           style={{ flex: 1, minWidth: 180 }}
           aria-label={t('schedule.quickPattern')}
-          value={quickPattern}
+          value={isOneTimeJobType ? 'on_demand' : quickPattern}
+          disabled={isOneTimeJobType}
           onChange={(e) => setQuickPattern(e.target.value as QuickPattern)}
         >
-          <option value="weekly">{t('schedule.patternWeekly')}</option>
-          <option value="biweekly">{t('schedule.patternBiweekly')}</option>
-          <option value="every3w">{t('schedule.patternEvery3w')}</option>
-          <option value="every4w">{t('schedule.patternEvery4w')}</option>
-          <option value="monthly_nth">{t('schedule.patternMonthlyNth')}</option>
-          <option value="3_of_4">{t('schedule.pattern3of4')}</option>
+          {!isOneTimeJobType && (
+            <>
+              <option value="weekly">{t('schedule.patternWeekly')}</option>
+              <option value="biweekly">{t('schedule.patternBiweekly')}</option>
+              <option value="every3w">{t('schedule.patternEvery3w')}</option>
+              <option value="every4w">{t('schedule.patternEvery4w')}</option>
+              <option value="monthly_nth">{t('schedule.patternMonthlyNth')}</option>
+              <option value="3_of_4">{t('schedule.pattern3of4')}</option>
+            </>
+          )}
           <option value="on_demand">{t('schedule.patternOnDemand')}</option>
         </select>
         <button
@@ -159,44 +207,59 @@ export function SiteSchedulesEditor({
       {schedules.length === 0 ? (
         <div className="cl-muted">{t('schedule.emptySingle')}</div>
       ) : (
-        <ul className="cl-list">
-          {schedules.map((rule) => {
-            const jt = rule.jobTypeId ? jtById.get(rule.jobTypeId) : undefined;
-            const jtLabel = jt ? (jt.translatedName ?? jt.name) : rule.jobTypeName;
-            const isRecurring = rule.scheduleKind !== 'on_demand';
-            return (
-              <li key={rule.id} className="cl-list-item cl-row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
-                <div className="cl-stack" style={{ gap: 3 }}>
-                  <div className="cl-row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                    {jtLabel && <span className="cl-badge cl-badge-accent">{jtLabel}</span>}
-                    <strong>{formatScheduleRule(rule, locale)}</strong>
-                    <span className={`cl-badge ${isRecurring && rule.source === 'manual' ? 'cl-badge-accent' : ''}`}>
-                      {rule.source === 'manual' ? t('schedule.sourceManual') : t('schedule.sourceInferred')}
-                    </span>
+        <div className="cl-stack" style={{ gap: 6, overflowX: 'auto' }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: GRID_COLS,
+              gap: 'var(--cl-space-2)',
+              padding: '0 var(--cl-space-3)',
+              alignItems: 'center',
+            }}
+          >
+            <span className="cl-label">{t('schedule.colJobType')}</span>
+            <span className="cl-label">{t('schedule.colSchedule')}</span>
+            <span className="cl-label">{t('schedule.colDuration')}</span>
+            <span className="cl-label">{t('schedule.colEmployee')}</span>
+            <span className="cl-label" style={{ textAlign: 'right' }}>{t('schedule.colActions')}</span>
+          </div>
+          <ul className="cl-list">
+            {schedules.map((rule) => {
+              const jt = rule.jobTypeId ? jtById.get(rule.jobTypeId) : undefined;
+              const jtLabel = jt ? (jt.translatedName ?? jt.name) : (rule.jobTypeName ?? '—');
+              const scheduleOnly = formatScheduleRule(
+                { ...rule, defaultDurationMinutes: null },
+                locale,
+              );
+              const dur = formatScheduleDuration(rule.defaultDurationMinutes, locale) || '—';
+              return (
+                <li
+                  key={rule.id}
+                  className="cl-list-item"
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: GRID_COLS,
+                    gap: 'var(--cl-space-2)',
+                    alignItems: 'center',
+                  }}
+                >
+                  <span>{jtLabel}</span>
+                  <strong>{scheduleOnly}</strong>
+                  <span className="cl-mono cl-muted">{dur}</span>
+                  <span className="cl-muted">{rule.defaultEmployeeName ?? '—'}</span>
+                  <div className="cl-row" style={{ justifyContent: 'flex-end', gap: 6 }}>
+                    <button type="button" className="cl-btn cl-btn-sm" onClick={() => setEditing(rule)}>
+                      {t('common.edit')}
+                    </button>
+                    <button type="button" className="cl-btn cl-btn-sm cl-btn-danger" onClick={() => void handleDelete(rule.id)}>
+                      {t('common.delete')}
+                    </button>
                   </div>
-                  <span className="cl-muted">
-                    {[
-                      rule.defaultEmployeeName,
-                      rule.anchorDate ? `${t('schedule.anchorDate')}: ${rule.anchorDate}` : null,
-                      rule.defaultStartTime,
-                      rule.label,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ') || '—'}
-                  </span>
-                </div>
-                <div className="cl-row" style={{ gap: 6 }}>
-                  <button type="button" className="cl-btn cl-btn-sm" onClick={() => setEditing(rule)}>
-                    {t('common.edit')}
-                  </button>
-                  <button type="button" className="cl-btn cl-btn-sm cl-btn-danger" onClick={() => void handleDelete(rule.id)}>
-                    {t('common.delete')}
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
 
       {editing && (
@@ -204,7 +267,7 @@ export function SiteSchedulesEditor({
           siteId={siteId}
           rule={editing}
           employees={employees}
-          jobTypes={jobTypes}
+          jobTypes={visibleJobTypes}
           onSaved={async () => {
             await load();
             await onChanged?.();

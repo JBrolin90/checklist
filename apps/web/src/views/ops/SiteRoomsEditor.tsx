@@ -35,6 +35,12 @@ export function SiteRoomsEditor({
   const [editLabel, setEditLabel] = useState('');
   const [editExtraMin, setEditExtraMin] = useState(0);
   const [confirmReplace, setConfirmReplace] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  const flashSaved = () => {
+    setSavedNotice(true);
+    window.setTimeout(() => setSavedNotice(false), 2500);
+  };
 
   const activeBlocks = roomBlocks.filter((b) => b.isActive);
   const blockById = new Map(activeBlocks.map((b) => [b.id, b]));
@@ -74,6 +80,7 @@ export function SiteRoomsEditor({
       setLabel('');
       setExtraMin(0);
       await onChanged();
+      flashSaved();
     } catch (err) {
       onError(err instanceof Error ? err.message : t('error.unknownError'));
     }
@@ -88,6 +95,7 @@ export function SiteRoomsEditor({
       });
       setConfirmReplace(false);
       await onChanged();
+      flashSaved();
     } catch (err) {
       onError(err instanceof Error ? err.message : t('error.unknownError'));
     }
@@ -107,6 +115,7 @@ export function SiteRoomsEditor({
       });
       setEditingRoomId(null);
       await onChanged();
+      flashSaved();
     } catch (err) {
       onError(err instanceof Error ? err.message : t('error.unknownError'));
     }
@@ -116,6 +125,7 @@ export function SiteRoomsEditor({
     try {
       await catalogApi.updateSiteRoom(siteId, roomId, { floor: nextFloor });
       await onChanged();
+      flashSaved();
     } catch (err) {
       onError(err instanceof Error ? err.message : t('error.unknownError'));
     }
@@ -134,6 +144,7 @@ export function SiteRoomsEditor({
         sortOrder: (rooms.length + 1) * 10,
       });
       await onChanged();
+      flashSaved();
     } catch (err) {
       onError(err instanceof Error ? err.message : t('error.unknownError'));
     }
@@ -143,6 +154,7 @@ export function SiteRoomsEditor({
     try {
       await catalogApi.deleteSiteRoom(siteId, roomId);
       await onChanged();
+      flashSaved();
     } catch (err) {
       onError(err instanceof Error ? err.message : t('error.unknownError'));
     }
@@ -151,7 +163,10 @@ export function SiteRoomsEditor({
   return (
     <div className="cl-stack" style={{ gap: 'var(--cl-space-2)' }}>
       <div className="cl-row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <strong>{t('opsLead.siteRooms')} ({rooms.length})</strong>
+        <div className="cl-row" style={{ gap: 8 }}>
+          <strong>{t('opsLead.siteRooms')} ({rooms.length})</strong>
+          {savedNotice && <span className="cl-badge cl-badge-accent">{t('site.savedBadge')}</span>}
+        </div>
         {baseTemplateId && !confirmReplace && (
           <button
             type="button"

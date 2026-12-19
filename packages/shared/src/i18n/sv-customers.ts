@@ -125,4 +125,10 @@ export const svCustomersMessages = {
   'schedule.patternMonthlyNth': 'Månadsvis (X:e veckodagen)',
   'schedule.pattern3of4': '3 av 4 veckor',
   'schedule.patternOnDemand': 'Vid behov / Engångs',
+  'schedule.colJobType': 'Uppdragstyp',
+  'schedule.colSchedule': 'Schema',
+  'schedule.colDuration': 'Längd',
+  'schedule.colEmployee': 'Medarbetare',
+  'schedule.colActions': 'Åtgärder',
+  'site.savedBadge': 'Sparat ✓',
 } as const;
