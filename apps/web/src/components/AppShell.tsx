@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { SUPPORTED_LOCALES, type SupportedLocale, type UserRole } from '@checklist/shared';
 import { useAuth } from '../context/AuthContext.js';
 import { useLocale } from '../context/LocaleContext.js';
+import { HeaderClock } from './HeaderClock.js';
 import { RoleBadge } from './StatusBadge.js';
 
 const LOCALE_LABELS: Record<SupportedLocale, string> = {
@@ -53,6 +54,8 @@ export function AppShell({ children, activeRole, onRoleChange }: AppShellProps) 
             </>
           )}
         </div>
+
+        <HeaderClock />
 
         <div className="cl-header-group">
           <label className="cl-row" style={{ gap: 'var(--cl-space-2)' }}>

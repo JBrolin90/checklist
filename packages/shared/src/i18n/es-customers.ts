@@ -188,4 +188,5 @@ export const esCustomersMessages = {
   'jobs.assignedCrew': 'Personal asignado',
   'jobs.emptyChecklist': 'No hay puntos de lista para este trabajo.',
   'jobs.noActiveJobs': 'No hay trabajos programados, en curso ni completados hoy.',
+  'header.buildInfo': '{{release}} · Compilación {{build}}',
 } as const;

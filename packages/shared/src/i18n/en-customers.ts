@@ -188,4 +188,5 @@ export const enCustomersMessages = {
   'jobs.assignedCrew': 'Assigned Crew',
   'jobs.emptyChecklist': 'No checklist items resolved for this job.',
   'jobs.noActiveJobs': 'No scheduled, ongoing, or completed jobs for today.',
+  'header.buildInfo': '{{release}} · Build {{build}}',
 } as const;

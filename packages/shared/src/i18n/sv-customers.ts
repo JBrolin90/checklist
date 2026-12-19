@@ -188,4 +188,5 @@ export const svCustomersMessages = {
   'jobs.assignedCrew': 'Tilldelad personal',
   'jobs.emptyChecklist': 'Inga checklistpunkter hittades för detta uppdrag.',
   'jobs.noActiveJobs': 'Inga schemalagda, pågående eller avslutade uppdrag idag.',
+  'header.buildInfo': '{{release}} · Bygge {{build}}',
 } as const;
