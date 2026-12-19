@@ -12,6 +12,7 @@ import type {
   InviteUserResponse,
   LoginRequest,
   SetTemplateJobTypesRequest,
+  SiteDispatchHintDto,
   SupportedLocale,
   TemplateImportRequest,
   TemplateItemInput,
@@ -205,6 +206,8 @@ export const api = {
     }),
   listJobs: (date?: string) =>
     apiClient.request<JobListResponse>('/api/v1/jobs', { query: { date } }),
+  listSiteDispatchHints: () =>
+    apiClient.request<{ hints: SiteDispatchHintDto[] }>('/api/v1/sites/dispatch-hints'),
   getJob: (jobId: string) =>
     apiClient.request<JobDetailResponse>(`/api/v1/jobs/${jobId}`, { includeLangQuery: true }),
   createJob: (body: CreateJobRequest) =>

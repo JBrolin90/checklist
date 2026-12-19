@@ -1,17 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import {
-  CUSTOMER_TYPES,
-  type ChecklistTemplateDto,
-  type CustomerDto,
-  type CustomerType,
-  type JobTypeDto,
-  type SiteDto,
-  type SiteScheduleDto,
-  type UserDto,
+import type {
+  ChecklistTemplateDto,
+  CustomerDto,
+  CustomerType,
+  JobTypeDto,
+  SiteDto,
+  SiteScheduleDto,
+  UserDto,
 } from '@checklist/shared';
 import { api } from '../../api/endpoints.js';
 import { CollapsibleSection } from '../../components/CollapsibleSection.js';
 import { useLocale } from '../../context/LocaleContext.js';
+import { CustomerDetailsForm } from './CustomerDetailsForm.js';
 import { CustomerPremisesSection } from './CustomerPremisesSection.js';
 import { InviteAccountSection } from './InviteAccountSection.js';
 
@@ -48,6 +48,8 @@ export function CustomerEditorModal({
   const [name, setName] = useState(customer?.name ?? '');
   const [givenName, setGivenName] = useState(customer?.givenName ?? '');
   const [familyName, setFamilyName] = useState(customer?.familyName ?? '');
+  const [email, setEmail] = useState(customer?.email ?? '');
+  const [phone, setPhone] = useState(customer?.phone ?? '');
   const [customerType, setCustomerType] = useState<string>(customer?.customerType ?? '');
   const [isRut, setIsRut] = useState<string>(
     customer?.isRutEligible === null || customer?.isRutEligible === undefined
@@ -76,6 +78,8 @@ export function CustomerEditorModal({
     setName(customer?.name ?? '');
     setGivenName(customer?.givenName ?? '');
     setFamilyName(customer?.familyName ?? '');
+    setEmail(customer?.email ?? '');
+    setPhone(customer?.phone ?? '');
     setCustomerType(customer?.customerType ?? '');
     setIsRut(
       customer?.isRutEligible === null || customer?.isRutEligible === undefined
@@ -113,6 +117,8 @@ export function CustomerEditorModal({
         name: name.trim(),
         givenName: givenName.trim() || null,
         familyName: familyName.trim() || null,
+        email: email.trim() || null,
+        phone: phone.trim() || null,
         customerType: cType,
         isRutEligible: rutVal,
         hourlyRateOverrideOre: toOre(hourlySek),
@@ -126,10 +132,7 @@ export function CustomerEditorModal({
         await onSaved();
         flashSaved();
       } else {
-        await api.createCustomer({
-          ...common,
-          defaultSiteName: defaultSiteName.trim() || undefined,
-        });
+        await api.createCustomer({ ...common, defaultSiteName: defaultSiteName.trim() || undefined });
         await onSaved();
         onClose();
       }
@@ -166,91 +169,42 @@ export function CustomerEditorModal({
           </button>
         </div>
 
-        <form className="cl-list-item cl-stack" style={{ gap: 10 }} onSubmit={(e) => void handleSubmit(e)}>
-          <div className="cl-grid-2">
-            <label className="cl-stack" style={{ gap: 4 }}>
-              <span className="cl-label">{t('customer.colName')}</span>
-              <input className="cl-input" required value={name} onChange={(e) => setName(e.target.value)} />
-            </label>
-            <label className="cl-stack" style={{ gap: 4 }}>
-              <span className="cl-label">{t('customer.colType')}</span>
-              <select className="cl-select" value={customerType} onChange={(e) => setCustomerType(e.target.value)}>
-                <option value="">{t('opsLead.customerUnclassified')}</option>
-                {CUSTOMER_TYPES.map((ct) => (
-                  <option key={ct} value={ct}>
-                    {ct === 'private' ? t('opsLead.customerPrivate') : t('opsLead.customerCompany')}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="cl-stack" style={{ gap: 4 }}>
-              <span className="cl-label">{t('customer.givenName')}</span>
-              <input className="cl-input" value={givenName} onChange={(e) => setGivenName(e.target.value)} />
-            </label>
-            <label className="cl-stack" style={{ gap: 4 }}>
-              <span className="cl-label">{t('customer.familyName')}</span>
-              <input className="cl-input" value={familyName} onChange={(e) => setFamilyName(e.target.value)} />
-            </label>
-            <label className="cl-stack" style={{ gap: 4 }}>
-              <span className="cl-label">{t('customer.defaultJobType')}</span>
-              <select className="cl-select" value={defaultJobTypeId} onChange={(e) => setDefaultJobTypeId(e.target.value)}>
-                <option value="">—</option>
-                {jobTypes.filter((j) => j.isActive).map((jt) => (
-                  <option key={jt.id} value={jt.id}>{jt.translatedName ?? jt.name}</option>
-                ))}
-              </select>
-            </label>
-            <label className="cl-stack" style={{ gap: 4 }}>
-              <span className="cl-label">{t('customer.defaultPremiseType')}</span>
-              <select className="cl-select" value={baseTemplateId} onChange={(e) => setBaseTemplateId(e.target.value)}>
-                <option value="">—</option>
-                {templates.filter((tpl) => tpl.isActive).map((tpl) => (
-                  <option key={tpl.id} value={tpl.id}>{tpl.translatedName ?? tpl.name}</option>
-                ))}
-              </select>
-            </label>
-            <label className="cl-stack" style={{ gap: 4 }}>
-              <span className="cl-label">{t('customer.colRut')}</span>
-              <select className="cl-select" value={customerType === 'company' ? 'no' : isRut} disabled={customerType === 'company'} onChange={(e) => setIsRut(e.target.value)}>
-                <option value="inherit">—</option>
-                <option value="yes">{t('common.yes')}</option>
-                <option value="no">{t('common.no')}</option>
-              </select>
-            </label>
-            {isEditing ? (
-              <label className="cl-stack" style={{ gap: 4 }}>
-                <span className="cl-label">{t('customer.colStatus')}</span>
-                <select className="cl-select" value={status} onChange={(e) => setStatus(e.target.value as 'active' | 'inactive')}>
-                  <option value="active">{t('status.active')}</option>
-                  <option value="inactive">{t('status.inactive')}</option>
-                </select>
-              </label>
-            ) : (
-              <label className="cl-stack" style={{ gap: 4 }}>
-                <span className="cl-label">{t('customer.defaultPremiseName')}</span>
-                <input className="cl-input" value={defaultSiteName} onChange={(e) => setDefaultSiteName(e.target.value)} />
-              </label>
-            )}
-            <label className="cl-stack" style={{ gap: 4 }}>
-              <span className="cl-label">{t('customer.hourlyRateSek')}</span>
-              <input type="number" min={0} className="cl-input" placeholder="—" value={hourlySek} onChange={(e) => setHourlySek(e.target.value)} />
-            </label>
-            <label className="cl-stack" style={{ gap: 4 }}>
-              <span className="cl-label">{t('customer.perSqmRateSek')}</span>
-              <input type="number" min={0} className="cl-input" placeholder="—" value={perSqmSek} onChange={(e) => setPerSqmSek(e.target.value)} />
-            </label>
-          </div>
-          <label className="cl-row" style={{ gap: 6 }}>
-            <input type="checkbox" checked={defaultRequiresSignoff} onChange={(e) => setDefaultRequiresSignoff(e.target.checked)} />
-            <span>{t('customer.defaultSignoff')}</span>
-          </label>
-          <div className="cl-row" style={{ justifyContent: 'flex-end', gap: 8 }}>
-            {!isEditing && (
-              <button type="button" className="cl-btn" disabled={saving} onClick={onClose}>{t('common.cancel')}</button>
-            )}
-            <button type="submit" className="cl-btn cl-btn-primary cl-btn-sm" disabled={saving}>{t('common.save')}</button>
-          </div>
-        </form>
+        <CustomerDetailsForm
+          isEditing={isEditing}
+          saving={saving}
+          name={name}
+          onNameChange={setName}
+          givenName={givenName}
+          onGivenNameChange={setGivenName}
+          familyName={familyName}
+          onFamilyNameChange={setFamilyName}
+          email={email}
+          onEmailChange={setEmail}
+          phone={phone}
+          onPhoneChange={setPhone}
+          customerType={customerType}
+          onCustomerTypeChange={setCustomerType}
+          isRut={isRut}
+          onIsRutChange={setIsRut}
+          hourlySek={hourlySek}
+          onHourlySekChange={setHourlySek}
+          perSqmSek={perSqmSek}
+          onPerSqmSekChange={setPerSqmSek}
+          defaultJobTypeId={defaultJobTypeId}
+          onDefaultJobTypeIdChange={setDefaultJobTypeId}
+          baseTemplateId={baseTemplateId}
+          onBaseTemplateIdChange={setBaseTemplateId}
+          defaultSiteName={defaultSiteName}
+          onDefaultSiteNameChange={setDefaultSiteName}
+          defaultRequiresSignoff={defaultRequiresSignoff}
+          onDefaultRequiresSignoffChange={setDefaultRequiresSignoff}
+          status={status}
+          onStatusChange={setStatus}
+          jobTypes={jobTypes}
+          templates={templates}
+          onSubmit={(e) => void handleSubmit(e)}
+          onCancel={onClose}
+        />
 
         {isEditing && (
           <>
@@ -258,9 +212,11 @@ export function CustomerEditorModal({
               <InviteAccountSection
                 mode="customer"
                 entityId={customer.id}
-                defaultDisplayName={customer.name}
-                defaultGivenName={customer.givenName}
-                defaultFamilyName={customer.familyName}
+                defaultDisplayName={name.trim() || customer.name}
+                defaultGivenName={givenName.trim() || customer.givenName}
+                defaultFamilyName={familyName.trim() || customer.familyName}
+                defaultEmail={email.trim() || customer.email}
+                defaultPhone={phone.trim() || customer.phone}
                 users={users}
                 onChanged={onSaved}
                 onError={onError}

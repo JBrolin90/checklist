@@ -26,6 +26,11 @@ export const createJobRequestSchema = z.object({
   jobTypeId: z.string().uuid().optional(),
   templateId: z.string().uuid().nullable().optional(),
   scheduledDate: isoDateSchema,
+  scheduledStartTime: z
+    .string()
+    .regex(/^\d{2}:\d{2}$/, 'Time must use HH:MM format')
+    .nullable()
+    .optional(),
   employeeUserIds: z.array(z.string().uuid()).min(1).max(50),
   requiresSignoffOverride: z.boolean().nullable().optional(),
   visitNumber: z.number().int().min(1).max(100_000).optional(),

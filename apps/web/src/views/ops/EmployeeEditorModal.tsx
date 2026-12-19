@@ -199,11 +199,11 @@ export function EmployeeEditorModal({
               <InviteAccountSection
                 mode="employee"
                 entityId={employee.id}
-                defaultDisplayName={employee.displayName}
-                defaultGivenName={employee.givenName}
-                defaultFamilyName={employee.familyName}
-                defaultEmail={employee.email}
-                defaultPhone={employee.phone}
+                defaultDisplayName={displayName.trim() || employee.displayName}
+                defaultGivenName={givenName.trim() || employee.givenName}
+                defaultFamilyName={familyName.trim() || employee.familyName}
+                defaultEmail={email.trim() || employee.email}
+                defaultPhone={phone.trim() || employee.phone}
                 users={users}
                 linkedUserIds={employee.linkedUserIds}
                 onChanged={onSaved}

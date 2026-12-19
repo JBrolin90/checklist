@@ -136,6 +136,7 @@ export const jobs = pgTable(
     jobTypeId: uuid('job_type_id').notNull().references(() => jobTypes.id, { onDelete: 'restrict' }),
     templateId: uuid('template_id').references(() => checklistTemplates.id, { onDelete: 'set null' }),
     scheduledDate: text('scheduled_date').notNull(),
+    scheduledStartTime: text('scheduled_start_time'),
     scheduledStartAt: timestamp('scheduled_start_at', { withTimezone: true }),
     status: text('status').$type<JobStatus>().notNull().default('scheduled'),
     requiresSignoff: boolean('requires_signoff').notNull().default(false),

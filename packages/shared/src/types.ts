@@ -110,6 +110,8 @@ export interface CustomerDto {
   name: string;
   givenName: string | null;
   familyName: string | null;
+  email?: string | null;
+  phone?: string | null;
   defaultJobTypeId: string | null;
   baseTemplateId: string | null;
   customerType?: CustomerType | null;
@@ -260,6 +262,7 @@ export interface JobDto {
   jobTypeId: string;
   templateId: string | null;
   scheduledDate: string;
+  scheduledStartTime?: string | null;
   status: JobStatus;
   requiresSignoff: boolean;
   signedOffByUserId: string | null;
@@ -276,6 +279,14 @@ export interface JobDto {
   photos?: JobPhotoDto[];
   timeEntries?: TimeEntryDto[];
   serverTimestamp?: string;
+}
+
+export interface SiteDispatchHintDto {
+  siteId: string;
+  lastEmployeeUserIds: string[];
+  lastEmployeeRecordId: string | null;
+  lastEmployeeName: string | null;
+  lastJobDate: string | null;
 }
 
 export type JobSseEvent =

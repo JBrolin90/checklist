@@ -72,6 +72,8 @@ export function createDrizzleSyncPersistence(db: ChecklistDb): SyncPersistence {
           name: input.customer.name,
           givenName: input.customer.givenName,
           familyName: input.customer.familyName,
+          email: input.customer.email,
+          phone: input.customer.phone,
           customerType: input.customer.customerType,
           isRutEligible: input.customer.customerType === 'company' ? false : null,
           status: input.customer.status,
@@ -85,6 +87,8 @@ export function createDrizzleSyncPersistence(db: ChecklistDb): SyncPersistence {
             name: input.customer.name,
             givenName: input.customer.givenName,
             familyName: input.customer.familyName,
+            email: sql`COALESCE(${customers.email}, ${input.customer.email})`,
+            phone: sql`COALESCE(${customers.phone}, ${input.customer.phone})`,
             // Only populate customerType/isRutEligible when unset so manual UI edits are never overwritten.
             customerType: sql`COALESCE(${customers.customerType}, ${input.customer.customerType})`,
             isRutEligible: sql`CASE WHEN ${customers.customerType} IS NULL AND ${input.customer.customerType} = 'company' THEN false ELSE ${customers.isRutEligible} END`,

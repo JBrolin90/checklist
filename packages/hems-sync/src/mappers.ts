@@ -159,6 +159,8 @@ export interface MappedCustomerAndSite {
     name: string;
     givenName: string | null;
     familyName: string | null;
+    email: string | null;
+    phone: string | null;
     customerType: CustomerType | null;
     status: CustomerStatus;
     lastSessionAt: Date | null;
@@ -188,6 +190,8 @@ export function mapHemsCustomerRow(
   const isActive = row.LatestWorkDate ? row.LatestWorkDate.getTime() >= cutoffMs : false;
   const givenName = row.FirstName?.trim() || null;
   const familyName = row.LastName?.trim() || null;
+  const email = row.email?.trim().toLowerCase() || null;
+  const phone = row.phone?.trim() || null;
   const displayName = formatDisplayName(
     row.PopularName,
     row.FirstName,
@@ -211,6 +215,8 @@ export function mapHemsCustomerRow(
       name: displayName,
       givenName,
       familyName,
+      email,
+      phone,
       customerType,
       status: isActive ? 'active' : 'inactive',
       lastSessionAt: row.LatestWorkDate ?? null,

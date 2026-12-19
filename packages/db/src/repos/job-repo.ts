@@ -14,6 +14,7 @@ export interface CreateJobInput {
   jobTypeId: string;
   templateId?: string | null;
   scheduledDate: string;
+  scheduledStartTime?: string | null;
   scheduledStartAt?: Date | null;
   requiresSignoff?: boolean;
   visitNumber?: number;
@@ -52,6 +53,7 @@ export function createJobRepo(db: ChecklistDb) {
           jobTypeId: input.jobTypeId,
           templateId: input.templateId ?? null,
           scheduledDate: input.scheduledDate,
+          scheduledStartTime: input.scheduledStartTime ?? null,
           scheduledStartAt: input.scheduledStartAt ?? null,
           requiresSignoff: input.requiresSignoff ?? false,
           visitNumber: input.visitNumber ?? 1,
@@ -74,7 +76,7 @@ export function createJobRepo(db: ChecklistDb) {
         .select()
         .from(jobs)
         .where(and(eq(jobs.tenantId, tenantId), eq(jobs.scheduledDate, scheduledDate)))
-        .orderBy(asc(jobs.createdAt));
+        .orderBy(asc(jobs.scheduledStartTime), asc(jobs.createdAt));
     },
 
     async listJobsForEmployeeOnDate(tenantId: string, employeeUserId: string, scheduledDate: string) {
@@ -90,7 +92,7 @@ export function createJobRepo(db: ChecklistDb) {
             eq(jobs.scheduledDate, scheduledDate),
           ),
         )
-        .orderBy(asc(jobs.createdAt));
+        .orderBy(asc(jobs.scheduledStartTime), asc(jobs.createdAt));
       return rows.map((r) => r.job);
     },
 

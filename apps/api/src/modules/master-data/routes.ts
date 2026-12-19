@@ -75,6 +75,8 @@ export async function registerMasterDataRoutes(
         name: body.name,
         givenName: body.givenName ?? null,
         familyName: body.familyName ?? null,
+        email: body.email ?? null,
+        phone: body.phone ?? null,
         defaultJobTypeId: body.defaultJobTypeId ?? null,
         baseTemplateId: resolvedBaseTemplateId,
         customerType: body.customerType ?? null,

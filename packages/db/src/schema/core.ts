@@ -67,6 +67,8 @@ export const customers = pgTable(
     name: text('name').notNull(),
     givenName: text('given_name'),
     familyName: text('family_name'),
+    email: text('email'),
+    phone: text('phone'),
     defaultJobTypeId: uuid('default_job_type_id').references(() => jobTypes.id, {
       onDelete: 'set null',
     }),

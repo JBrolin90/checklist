@@ -13,6 +13,7 @@ import { assertUuid, parseOrThrow } from '../../http-errors.js';
 import { assertJobAccess, getAuthUser, requireRole } from '../auth/guard.js';
 import { resolveViewerLanguage } from '../translations/service.js';
 import { sanitizeJobDtoForActor, sanitizeJobSummaryForActor } from './sanitizer.js';
+import { registerDispatchHintsRoute } from './dispatch-hints-route.js';
 
 const localClockMetaSchema = z.object({
   source: z.enum(CLOCK_EVENT_SOURCES),
@@ -230,4 +231,6 @@ export async function registerJobRoutes(app: FastifyInstance, ctx: ApiContext): 
 
     ctx.sseHub.subscribe(actor.tenantId, jobId, reply.raw);
   });
+
+  await registerDispatchHintsRoute(app, ctx);
 }

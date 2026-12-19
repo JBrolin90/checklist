@@ -1,94 +1,136 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { formatSekFromOre, type ChecklistAddonDto } from '@checklist/shared';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  type ChecklistAddonDto,
+  type EmployeeRecordDto,
+  type SiteDispatchHintDto,
+  type SiteScheduleDto,
+} from '@checklist/shared';
 import { catalogApi } from '../../api/catalog-endpoints.js';
 import { api } from '../../api/endpoints.js';
-import type {
-  ChecklistTemplateDto,
-  CustomerDto,
-  JobDto,
-  JobTypeDto,
-  SiteDto,
-  UserDto,
-} from '../../api/types.js';
-import { RefreshBar } from '../../components/RefreshBar.js';
-import { JobStatusBadge } from '../../components/StatusBadge.js';
+import { libraryApi } from '../../api/library-endpoints.js';
+import type { CustomerDto, JobDto, JobTypeDto, SiteDto, UserDto } from '../../api/types.js';
 import { useLocale } from '../../context/LocaleContext.js';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh.js';
+import { JobsLiveMonitorCard } from './JobsLiveMonitorCard.js';
+import {
+  proposeCrewForSite,
+  rankSitesByClosestSchedule,
+  type CrewProposal,
+} from './jobs-dispatch-helpers.js';
+
+function todayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
 
 export function JobsDispatchPanel() {
   const { locale, t } = useLocale();
   const [sites, setSites] = useState<SiteDto[]>([]);
   const [customers, setCustomers] = useState<CustomerDto[]>([]);
   const [jobTypes, setJobTypes] = useState<JobTypeDto[]>([]);
-  const [templates, setTemplates] = useState<ChecklistTemplateDto[]>([]);
   const [addons, setAddons] = useState<ChecklistAddonDto[]>([]);
   const [employees, setEmployees] = useState<UserDto[]>([]);
+  const [employeeRecords, setEmployeeRecords] = useState<EmployeeRecordDto[]>([]);
+  const [schedules, setSchedules] = useState<SiteScheduleDto[]>([]);
+  const [hints, setHints] = useState<SiteDispatchHintDto[]>([]);
   const [jobs, setJobs] = useState<JobDto[]>([]);
+
   const [siteId, setSiteId] = useState('');
   const [jobTypeId, setJobTypeId] = useState('');
-  const [templateId, setTemplateId] = useState('');
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
-  const [scheduledDate, setScheduledDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [scheduledDate, setScheduledDate] = useState(todayIsoDate);
+  const [scheduledStartTime, setScheduledStartTime] = useState('09:00');
+  const [monitorDate, setMonitorDate] = useState(todayIsoDate);
   const [selectedCrew, setSelectedCrew] = useState<string[]>([]);
+  const [proposal, setProposal] = useState<CrewProposal>({ userIds: [], source: null, uninvitedCleanerName: null });
   const [signoffOverride, setSignoffOverride] = useState<'default' | 'yes' | 'no'>('default');
   const [error, setError] = useState<string | null>(null);
+  const initializedRef = useRef(false);
+
+  const todayIso = useMemo(() => todayIsoDate(), []);
+  const rankedSites = useMemo(() => rankSitesByClosestSchedule(sites, customers, schedules, todayIso), [customers, schedules, sites, todayIso]);
+  const hintBySite = useMemo(() => new Map(hints.map((h) => [h.siteId, h])), [hints]);
+  const siteById = useMemo(() => new Map(sites.map((s) => [s.id, s])), [sites]);
+  const jtById = useMemo(() => new Map(jobTypes.map((jt) => [jt.id, jt])), [jobTypes]);
+
+  const applyProposalForSite = (
+    nextSiteId: string,
+    rankedList = rankedSites,
+    custList = customers,
+    jtList = jobTypes,
+    empList = employees,
+    empRecList = employeeRecords,
+    hintMap = hintBySite,
+  ) => {
+    const entry = rankedList.find((r) => r.site.id === nextSiteId);
+    if (!entry) return;
+    setSiteId(nextSiteId);
+    const cust = entry.site.customerId ? custList.find((c) => c.id === entry.site.customerId) : undefined;
+    const firstActiveJt = jtList.find((jt) => jt.isActive)?.id ?? '';
+    const resolvedJt = entry.nextSchedule?.jobTypeId ?? entry.site.defaultJobTypeId ?? cust?.defaultJobTypeId ?? firstActiveJt;
+    if (resolvedJt) setJobTypeId(resolvedJt);
+    setScheduledDate(entry.nextDate ?? todayIso);
+    setScheduledStartTime(entry.defaultStartTime ?? '09:00');
+    const nextProposal = proposeCrewForSite(entry.nextSchedule, hintMap.get(nextSiteId), empList, empRecList);
+    setProposal(nextProposal);
+    setSelectedCrew(nextProposal.userIds);
+  };
+
+  const applyProposalRef = useRef(applyProposalForSite);
+  applyProposalRef.current = applyProposalForSite;
 
   const loadMaster = useCallback(async () => {
     try {
-      const [sRes, cRes, jtRes, tplRes, adRes, uRes] = await Promise.all([
+      const [sRes, cRes, jtRes, adRes, uRes, schRes, empRecRes, hintRes] = await Promise.all([
         api.listSites(),
         api.listCustomers(),
         api.listJobTypes(locale),
-        api.listTemplates(),
         catalogApi.listAddons(locale),
         api.listUsers('employee'),
+        libraryApi.listSiteSchedules(),
+        libraryApi.listEmployeeRecords(),
+        api.listSiteDispatchHints(),
       ]);
+      const activeEmpUsers = uRes.users.filter((u) => u.isActive);
+      const activeSchedules = schRes.schedules.filter((r) => r.isActive);
       setSites(sRes.sites);
       setCustomers(cRes.customers);
       setJobTypes(jtRes.jobTypes);
-      setTemplates(tplRes.templates);
       setAddons(adRes.addons);
-      setEmployees(uRes.users.filter((u) => u.isActive));
-      setSiteId((p) => p || sRes.sites[0]?.id || '');
-      setJobTypeId((p) => p || jtRes.jobTypes[0]?.id || '');
+      setEmployees(activeEmpUsers);
+      setEmployeeRecords(empRecRes.employees);
+      setSchedules(activeSchedules);
+      setHints(hintRes.hints);
+
+      if (!initializedRef.current) {
+        const nextRanked = rankSitesByClosestSchedule(sRes.sites, cRes.customers, activeSchedules, todayIso);
+        if (nextRanked[0]) {
+          initializedRef.current = true;
+          const nextHintMap = new Map(hintRes.hints.map((h) => [h.siteId, h]));
+          applyProposalRef.current(nextRanked[0].site.id, nextRanked, cRes.customers, jtRes.jobTypes, activeEmpUsers, empRecRes.employees, nextHintMap);
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
     }
-  }, [locale, t]);
+  }, [locale, t, todayIso]);
 
   const loadJobs = useCallback(async () => {
     setError(null);
     try {
-      const res = await api.listJobs();
+      const res = await api.listJobs(monitorDate);
       setJobs(res.jobs);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
     }
-  }, [locale, t]);
+  }, [monitorDate, t]);
 
   useEffect(() => {
     void loadMaster();
   }, [loadMaster]);
 
-  const { lastRefreshedAt, refreshing, secondsUntilNext, refreshNow } = useAutoRefresh(
-    loadJobs,
-    20_000,
-    true,
-  );
-
-  const toggleEmployee = (userId: string) => {
-    setSelectedCrew((prev) =>
-      prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId],
-    );
-  };
-
-  const handleSiteChange = (nextSiteId: string) => {
-    setSiteId(nextSiteId);
-    const site = sites.find((s) => s.id === nextSiteId);
-    const cust = site?.customerId ? customers.find((c) => c.id === site.customerId) : undefined;
-    const defaultJt = site?.defaultJobTypeId ?? cust?.defaultJobTypeId;
-    if (defaultJt) setJobTypeId(defaultJt);
-  };
+  const { lastRefreshedAt, refreshing, secondsUntilNext, refreshNow } = useAutoRefresh(loadJobs, 20_000, true);
+  const toggleEmployee = (userId: string) =>
+    setSelectedCrew((prev) => (prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]));
 
   const handleDispatch = async (e: FormEvent) => {
     e.preventDefault();
@@ -98,21 +140,22 @@ export function JobsDispatchPanel() {
       await api.createJob({
         siteId,
         jobTypeId,
-        templateId: templateId || null,
         scheduledDate,
+        scheduledStartTime: scheduledStartTime || null,
         employeeUserIds: selectedCrew,
         addons: selectedAddonIds.map((addonId) => ({ addonId, quantity: 1 })),
         requiresSignoffOverride:
           signoffOverride === 'default' ? null : signoffOverride === 'yes',
       });
-      setSelectedCrew([]);
       setSelectedAddonIds([]);
-      setTemplateId('');
-      await refreshNow();
+      if (monitorDate !== scheduledDate) setMonitorDate(scheduledDate);
+      else await refreshNow();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
     }
   };
+
+  const proposedSet = useMemo(() => new Set(proposal.userIds), [proposal.userIds]);
 
   return (
     <div className="cl-stack">
@@ -122,32 +165,41 @@ export function JobsDispatchPanel() {
         <h3 style={{ margin: 0 }}>{t('opsLead.dispatchJob')}</h3>
         <div className="cl-grid-2">
           <label className="cl-label">
-            Site
-            <select className="cl-select" value={siteId} onChange={(e) => handleSiteChange(e.target.value)}>
-              {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {t('jobs.site')}
+            <select className="cl-select" value={siteId} onChange={(e) => applyProposalForSite(e.target.value)}>
+              {rankedSites.map((entry) => {
+                const when = entry.nextDate
+                  ? `${entry.nextDate}${entry.defaultStartTime ? ` ${entry.defaultStartTime}` : ''} · `
+                  : '';
+                const cust = entry.customerName ? ` (${entry.customerName})` : '';
+                return (
+                  <option key={entry.site.id} value={entry.site.id}>
+                    {when}{entry.site.name}{cust}
+                  </option>
+                );
+              })}
             </select>
           </label>
           <label className="cl-label">
-            Job Type
+            {t('jobs.jobType')}
             <select className="cl-select" value={jobTypeId} onChange={(e) => setJobTypeId(e.target.value)}>
-              {jobTypes.filter((jt) => jt.isActive).map((jt) => <option key={jt.id} value={jt.id}>{jt.translatedName ?? jt.name}</option>)}
+              {jobTypes.filter((jt) => jt.isActive).map((jt) => (
+                <option key={jt.id} value={jt.id}>{jt.translatedName ?? jt.name}</option>
+              ))}
             </select>
           </label>
           <label className="cl-label">
-            {t('opsLead.baseChecklist')}
-            <select className="cl-select" value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
-              <option value="">Auto (Site / Customer / Job-Type Default)</option>
-              {templates.map((tpl) => <option key={tpl.id} value={tpl.id}>{tpl.name}</option>)}
-            </select>
-          </label>
-          <label className="cl-label">
-            Date
+            {t('jobs.date')}
             <input type="date" className="cl-input" value={scheduledDate} onChange={(e) => setScheduledDate(e.target.value)} required />
+          </label>
+          <label className="cl-label">
+            {t('jobs.startTime')}
+            <input type="time" className="cl-input" value={scheduledStartTime} onChange={(e) => setScheduledStartTime(e.target.value)} />
           </label>
           <label className="cl-label">
             {t('customer.signOffTitle')}
             <select className="cl-select" value={signoffOverride} onChange={(e) => setSignoffOverride(e.target.value as 'default' | 'yes' | 'no')}>
-              <option value="default">Inherit site/customer default</option>
+              <option value="default">{t('jobs.inheritSignoff')}</option>
               <option value="yes">{t('common.yes')}</option>
               <option value="no">{t('common.no')}</option>
             </select>
@@ -155,36 +207,39 @@ export function JobsDispatchPanel() {
         </div>
 
         <div className="cl-stack" style={{ gap: 'var(--cl-space-1)' }}>
-          <span className="cl-muted">{t('opsLead.assignCrew')}</span>
-          <div className="cl-row">
+          <div className="cl-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <span className="cl-muted">{t('opsLead.assignCrew')}</span>
+            {proposal.source && proposal.userIds.length > 0 && (
+              <span className="cl-badge cl-badge-accent">
+                {t(proposal.source === 'schedule' ? 'jobs.proposedFromSchedule' : 'jobs.proposedFromHistory')}
+              </span>
+            )}
+          </div>
+          {proposal.uninvitedCleanerName && (
+            <div className="cl-banner-info">
+              {t('jobs.uninvitedCleanerHint', { name: proposal.uninvitedCleanerName })}
+            </div>
+          )}
+          <div className="cl-row" style={{ flexWrap: 'wrap', gap: 6 }}>
             {employees.map((emp) => (
               <label key={emp.id} className="cl-btn cl-btn-sm">
-                <input
-                  type="checkbox"
-                  checked={selectedCrew.includes(emp.id)}
-                  onChange={() => toggleEmployee(emp.id)}
-                />
+                <input type="checkbox" checked={selectedCrew.includes(emp.id)} onChange={() => toggleEmployee(emp.id)} />
                 <span>{emp.displayName}</span>
+                {proposedSet.has(emp.id) && (
+                  <span className="cl-badge cl-badge-accent">{t('jobs.proposedBadge')}</span>
+                )}
               </label>
             ))}
           </div>
         </div>
 
-        {addons.length > 0 && (
+          {addons.length > 0 && (
           <div className="cl-stack" style={{ gap: 'var(--cl-space-1)' }}>
             <span className="cl-muted">{t('opsLead.addons')}</span>
-            <div className="cl-row">
+            <div className="cl-row" style={{ flexWrap: 'wrap', gap: 6 }}>
               {addons.map((a) => (
                 <label key={a.id} className="cl-btn cl-btn-sm">
-                  <input
-                    type="checkbox"
-                    checked={selectedAddonIds.includes(a.id)}
-                    onChange={() =>
-                      setSelectedAddonIds((prev) =>
-                        prev.includes(a.id) ? prev.filter((id) => id !== a.id) : [...prev, a.id],
-                      )
-                    }
-                  />
+                  <input type="checkbox" checked={selectedAddonIds.includes(a.id)} onChange={() => setSelectedAddonIds((prev) => (prev.includes(a.id) ? prev.filter((id) => id !== a.id) : [...prev, a.id]))} />
                   <span>{a.translatedName ?? a.name} ({a.estimatedMinutes}m)</span>
                 </label>
               ))}
@@ -199,39 +254,17 @@ export function JobsDispatchPanel() {
         </div>
       </form>
 
-      <div className="cl-card cl-stack">
-        <h3 style={{ margin: 0 }}>{t('opsLead.liveMonitor')}</h3>
-        <RefreshBar
-          lastRefreshedAt={lastRefreshedAt}
-          refreshing={refreshing}
-          secondsUntilNext={secondsUntilNext}
-          onRefresh={refreshNow}
-        />
-        <ul className="cl-list">
-          {jobs.map((job) => (
-            <li key={job.id} className="cl-list-item cl-row-between">
-              <div className="cl-row">
-                <strong>{job.scheduledDate}</strong>
-                <span className="cl-mono cl-muted">{job.id.slice(0, 8)}</span>
-                <JobStatusBadge status={job.status} />
-              </div>
-              <span className="cl-row">
-                {(job.estimatedMinutes ?? 0) > 0 && (
-                  <span className="cl-badge">{t('opsLead.estimatedTime')}: {job.estimatedMinutes} min</span>
-                )}
-                {job.priceSnapshot && (
-                  <span className="cl-badge cl-badge-accent">
-                    {formatSekFromOre(job.priceSnapshot.customerPayableOre)}
-                  </span>
-                )}
-                <span className="cl-muted">
-                  {job.requiresSignoff ? t('customer.signOffTitle') : ''}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <JobsLiveMonitorCard
+        jobs={jobs}
+        monitorDate={monitorDate}
+        onMonitorDateChange={setMonitorDate}
+        siteById={siteById}
+        jtById={jtById}
+        lastRefreshedAt={lastRefreshedAt}
+        refreshing={refreshing}
+        secondsUntilNext={secondsUntilNext}
+        onRefresh={refreshNow}
+      />
     </div>
   );
 }

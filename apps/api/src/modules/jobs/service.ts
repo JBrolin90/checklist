@@ -71,6 +71,7 @@ export class JobService {
       jobTypeId: jobType.id,
       templateId: input.templateId ?? null,
       scheduledDate: input.scheduledDate,
+      scheduledStartTime: input.scheduledStartTime ?? null,
       requiresSignoff,
       visitNumber: input.visitNumber ?? site.completedVisitCount + 1,
     });
@@ -159,6 +160,7 @@ export class JobService {
       jobTypeId: job.jobTypeId,
       templateId: job.templateId,
       scheduledDate: job.scheduledDate,
+      scheduledStartTime: job.scheduledStartTime ?? null,
       status: job.status,
       requiresSignoff: job.requiresSignoff,
       signedOffByUserId: job.signedOffByUserId,

@@ -10,6 +10,8 @@ export interface CreateCustomerInput {
   name: string;
   givenName?: string | null;
   familyName?: string | null;
+  email?: string | null;
+  phone?: string | null;
   defaultJobTypeId?: string | null;
   baseTemplateId?: string | null;
   customerType?: CustomerType | null;
@@ -53,6 +55,8 @@ export function createMasterDataRepo(db: ChecklistDb) {
           name: input.name,
           givenName: input.givenName ?? null,
           familyName: input.familyName ?? null,
+          email: input.email ?? null,
+          phone: input.phone ?? null,
           defaultJobTypeId: input.defaultJobTypeId ?? null,
           baseTemplateId: input.baseTemplateId ?? null,
           customerType: input.customerType ?? null,
@@ -90,6 +94,8 @@ export function createMasterDataRepo(db: ChecklistDb) {
         name: string;
         givenName: string | null;
         familyName: string | null;
+        email: string | null;
+        phone: string | null;
         defaultJobTypeId: string | null;
         baseTemplateId: string | null;
         customerType: CustomerType | null;
