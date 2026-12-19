@@ -11,6 +11,7 @@ const FLOOR_CHOICES = [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
 export interface SiteRoomsEditorProps {
   siteId: string;
+  baseTemplateId?: string | null;
   rooms: SiteRoomDto[];
   roomBlocks: RoomBlockDto[];
   onChanged: () => Promise<void>;
@@ -19,6 +20,7 @@ export interface SiteRoomsEditorProps {
 
 export function SiteRoomsEditor({
   siteId,
+  baseTemplateId,
   rooms,
   roomBlocks,
   onChanged,
@@ -29,6 +31,10 @@ export function SiteRoomsEditor({
   const [label, setLabel] = useState('');
   const [floor, setFloor] = useState(0);
   const [extraMin, setExtraMin] = useState(0);
+  const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
+  const [editLabel, setEditLabel] = useState('');
+  const [editExtraMin, setEditExtraMin] = useState(0);
+  const [confirmReplace, setConfirmReplace] = useState(false);
 
   const activeBlocks = roomBlocks.filter((b) => b.isActive);
   const selectedBlockId = blockId || activeBlocks[0]?.id || '';
@@ -36,7 +42,7 @@ export function SiteRoomsEditor({
   const handleAdd = async (e: FormEvent) => {
     e.preventDefault();
     if (!selectedBlockId) return;
-    const block = roomBlocks.find((b) => b.id === selectedBlockId);
+    const block = activeBlocks.find((b) => b.id === selectedBlockId);
     const sameBlockCount = rooms.filter((r) => r.roomBlockId === selectedBlockId).length;
     try {
       await catalogApi.createSiteRoom(siteId, {
@@ -50,6 +56,39 @@ export function SiteRoomsEditor({
       });
       setLabel('');
       setExtraMin(0);
+      await onChanged();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : t('error.unknownError'));
+    }
+  };
+
+  const handleLoadDefaultLayout = async (replace: boolean) => {
+    if (!baseTemplateId) return;
+    try {
+      await catalogApi.populateSiteRoomsFromTemplate(siteId, {
+        templateId: baseTemplateId,
+        replace,
+      });
+      setConfirmReplace(false);
+      await onChanged();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : t('error.unknownError'));
+    }
+  };
+
+  const startEditRoom = (room: SiteRoomDto) => {
+    setEditingRoomId(room.id);
+    setEditLabel(room.label);
+    setEditExtraMin(room.extraMinutes ?? 0);
+  };
+
+  const saveEditRoom = async (roomId: string) => {
+    try {
+      await catalogApi.updateSiteRoom(siteId, roomId, {
+        label: editLabel.trim(),
+        extraMinutes: Math.max(0, editExtraMin),
+      });
+      setEditingRoomId(null);
       await onChanged();
     } catch (err) {
       onError(err instanceof Error ? err.message : t('error.unknownError'));
@@ -94,48 +133,106 @@ export function SiteRoomsEditor({
 
   return (
     <div className="cl-stack" style={{ gap: 'var(--cl-space-2)' }}>
-      <strong>{t('opsLead.siteRooms')}</strong>
+      <div className="cl-row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <strong>{t('opsLead.siteRooms')} ({rooms.length})</strong>
+        {baseTemplateId && !confirmReplace && (
+          <button
+            type="button"
+            className="cl-btn cl-btn-sm"
+            onClick={() => {
+              if (rooms.length > 0) setConfirmReplace(true);
+              else void handleLoadDefaultLayout(false);
+            }}
+          >
+            {t('site.loadDefaultLayout')}
+          </button>
+        )}
+        {confirmReplace && (
+          <div className="cl-row" style={{ gap: 6 }}>
+            <span className="cl-muted">{t('site.replaceLayoutConfirm')}</span>
+            <button type="button" className="cl-btn cl-btn-sm cl-btn-danger" onClick={() => void handleLoadDefaultLayout(true)}>
+              {t('common.confirm')}
+            </button>
+            <button type="button" className="cl-btn cl-btn-sm" onClick={() => setConfirmReplace(false)}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        )}
+      </div>
+
       {rooms.length > 0 && (
         <ul className="cl-list">
           {rooms.map((room) => (
-            <li key={room.id} className="cl-list-item cl-row-between">
-              <span>
-                <strong>{room.label}</strong>{' '}
-                <span className="cl-muted">
-                  ({room.translatedRoomBlockName ?? room.roomBlockName ?? room.roomBlockId.slice(0, 6)})
+            <li key={room.id} className="cl-list-item cl-row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+              {editingRoomId === room.id ? (
+                <div className="cl-row" style={{ flex: 1, gap: 6, flexWrap: 'wrap' }}>
+                  <input
+                    className="cl-input"
+                    style={{ flex: 1, minWidth: 160 }}
+                    value={editLabel}
+                    onChange={(e) => setEditLabel(e.target.value)}
+                  />
+                  <input
+                    type="number"
+                    className="cl-input"
+                    min={0}
+                    max={240}
+                    style={{ width: 80 }}
+                    title={t('site.extraMinutes')}
+                    value={editExtraMin}
+                    onChange={(e) => setEditExtraMin(Number(e.target.value))}
+                  />
+                  <button type="button" className="cl-btn cl-btn-sm cl-btn-primary" onClick={() => void saveEditRoom(room.id)}>
+                    {t('common.save')}
+                  </button>
+                  <button type="button" className="cl-btn cl-btn-sm" onClick={() => setEditingRoomId(null)}>
+                    {t('common.cancel')}
+                  </button>
+                </div>
+              ) : (
+                <span>
+                  <strong>{room.label}</strong>{' '}
+                  <span className="cl-muted">
+                    ({room.translatedRoomBlockName ?? room.roomBlockName ?? room.roomBlockId.slice(0, 6)})
+                  </span>
+                  <span className="cl-badge" style={{ marginLeft: 8 }}>
+                    {formatFloorLabel(room.floor ?? 0, locale)}
+                  </span>
+                  {room.extraMinutes > 0 && (
+                    <span className="cl-badge" style={{ marginLeft: 6 }}>+{room.extraMinutes} min</span>
+                  )}
                 </span>
-                <span className="cl-badge" style={{ marginLeft: 8 }}>
-                  {formatFloorLabel(room.floor ?? 0, locale)}
-                </span>
-                {room.extraMinutes > 0 && (
-                  <span className="cl-badge" style={{ marginLeft: 6 }}>+{room.extraMinutes} min</span>
-                )}
-              </span>
-              <div className="cl-row">
-                <select
-                  className="cl-select"
-                  style={{ width: 'auto' }}
-                  aria-label={t('opsLead.floor')}
-                  value={room.floor ?? 0}
-                  onChange={(e) => void handleUpdateFloor(room.id, Number(e.target.value))}
-                >
-                  {FLOOR_CHOICES.map((f) => (
-                    <option key={f} value={f}>{formatFloorLabel(f, locale)}</option>
-                  ))}
-                </select>
-                <button type="button" className="cl-btn cl-btn-sm" onClick={() => void handleDuplicate(room)}>
-                  {t('opsLead.duplicateRoom')}
-                </button>
-                <button type="button" className="cl-btn cl-btn-sm cl-btn-danger" onClick={() => void handleDelete(room.id)}>
-                  {t('common.delete')}
-                </button>
-              </div>
+              )}
+              {editingRoomId !== room.id && (
+                <div className="cl-row" style={{ gap: 6 }}>
+                  <select
+                    className="cl-select"
+                    style={{ width: 'auto' }}
+                    aria-label={t('opsLead.floor')}
+                    value={room.floor ?? 0}
+                    onChange={(e) => void handleUpdateFloor(room.id, Number(e.target.value))}
+                  >
+                    {FLOOR_CHOICES.map((f) => (
+                      <option key={f} value={f}>{formatFloorLabel(f, locale)}</option>
+                    ))}
+                  </select>
+                  <button type="button" className="cl-btn cl-btn-sm" onClick={() => startEditRoom(room)}>
+                    {t('common.edit')}
+                  </button>
+                  <button type="button" className="cl-btn cl-btn-sm" onClick={() => void handleDuplicate(room)}>
+                    {t('opsLead.duplicateRoom')}
+                  </button>
+                  <button type="button" className="cl-btn cl-btn-sm cl-btn-danger" onClick={() => void handleDelete(room.id)}>
+                    {t('common.delete')}
+                  </button>
+                </div>
+              )}
             </li>
           ))}
         </ul>
       )}
       {activeBlocks.length > 0 && (
-        <form className="cl-row" onSubmit={(e) => void handleAdd(e)}>
+        <form className="cl-row" style={{ flexWrap: 'wrap', gap: 6 }} onSubmit={(e) => void handleAdd(e)}>
           <select className="cl-select" value={selectedBlockId} onChange={(e) => setBlockId(e.target.value)} style={{ flex: 1 }}>
             {activeBlocks.map((b) => (
               <option key={b.id} value={b.id}>{b.translatedName ?? b.name}</option>

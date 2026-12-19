@@ -89,6 +89,14 @@ export const catalogApi = {
     apiClient.request<{ room: SiteRoomDto }>(`/api/v1/sites/${siteId}/rooms/${roomId}`, {
       method: 'DELETE',
     }),
+  populateSiteRoomsFromTemplate: (
+    siteId: string,
+    body: { templateId: string; replace?: boolean },
+  ) =>
+    apiClient.request<{ skipped: boolean; createdCount: number; rooms: SiteRoomDto[] }>(
+      `/api/v1/sites/${siteId}/rooms/populate-from-template`,
+      { method: 'POST', body },
+    ),
 
   listSiteAddonConfigs: (siteId: string) =>
     apiClient.request<{ configs: SiteAddonConfigDto[] }>(`/api/v1/sites/${siteId}/addons`),

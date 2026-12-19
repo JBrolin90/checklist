@@ -106,4 +106,9 @@ export const enCustomersMessages = {
   'site.inherit': 'Inherit',
   'site.inheritPremiseDefault': 'Inherit customer / job-type default',
   'site.roomLabelPlaceholder': 'Room label (e.g. Guest WC)',
+  'site.loadDefaultLayout': 'Load default layout',
+  'site.replaceLayoutConfirm': 'Replace current room layout with default rooms from selected Premise Type?',
+  'site.extraMinutes': 'Extra min',
+  'schedule.onDemandSection': 'On demand / One-time',
+  'schedule.noRecurring': 'No recurring schedule.',
 } as const;

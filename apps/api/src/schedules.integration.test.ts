@@ -128,4 +128,59 @@ describe('Site / Premise recurring schedules API', () => {
     expect(delRes.statusCode).toBe(200);
     expect(delRes.json()).toMatchObject({ deleted: true, scheduleId: r1.id });
   });
+
+  it('populates default site rooms from a premise type template (idempotent unless replace=true)', async () => {
+    const admin = await seedTenantAndLogin(server, 'pop-co', 'popadmin', 'sys_admin');
+    const cRes = await server.app.inject({
+      method: 'POST',
+      url: '/api/v1/customers',
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: { name: 'Villa Family', customerType: 'private', defaultSiteName: 'Villa' },
+    });
+    const { site } = cRes.json() as { site: { id: string } };
+
+    const rbRes = await server.app.inject({
+      method: 'POST',
+      url: '/api/v1/room-blocks',
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: { code: 'sovrum_pop', name: 'Sovrum', category: 'residential', baseMinutes: 10 },
+    });
+    const roomBlockId = (rbRes.json() as { roomBlock: { id: string } }).roomBlock.id;
+
+    const tplRes = await server.app.inject({
+      method: 'POST',
+      url: '/api/v1/templates',
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: {
+        name: '3 ROK',
+        category: 'residential',
+        defaultSourceLanguage: 'sv',
+        items: [],
+        blocks: [{ roomBlockId, defaultQuantity: 2, sortOrder: 10 }],
+      },
+    });
+    const templateId = (tplRes.json() as { template: { id: string } }).template.id;
+
+    const first = await server.app.inject({
+      method: 'POST',
+      url: `/api/v1/sites/${site.id}/rooms/populate-from-template`,
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: { templateId },
+    });
+    expect(first.statusCode).toBe(201);
+    const firstBody = first.json() as { skipped: boolean; createdCount: number; rooms: Array<{ label: string }> };
+    expect(firstBody.skipped).toBe(false);
+    expect(firstBody.createdCount).toBe(2);
+    expect(firstBody.rooms.map((r) => r.label)).toEqual(['Sovrum 1', 'Sovrum 2']);
+
+    // Second call skips without overwriting customized rooms
+    const second = await server.app.inject({
+      method: 'POST',
+      url: `/api/v1/sites/${site.id}/rooms/populate-from-template`,
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: { templateId },
+    });
+    expect(second.statusCode).toBe(200);
+    expect((second.json() as { skipped: boolean }).skipped).toBe(true);
+  });
 });

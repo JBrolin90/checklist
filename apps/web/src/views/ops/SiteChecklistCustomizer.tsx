@@ -8,6 +8,7 @@ import {
   type SiteDto,
   type SiteResolvedChecklistResponseDto,
 } from '@checklist/shared';
+import { catalogApi } from '../../api/catalog-endpoints.js';
 import { api } from '../../api/endpoints.js';
 import { useLocale } from '../../context/LocaleContext.js';
 import { SiteAddItemForm } from './SiteAddItemForm.js';
@@ -176,6 +177,16 @@ export function SiteChecklistCustomizer({
             await onBaseChanged?.();
             await loadResolved();
           }}
+          onPremiseTypeSelected={async (templateId) => {
+            if (templateId && (resolved?.siteRooms?.length ?? 0) === 0) {
+              await catalogApi.populateSiteRoomsFromTemplate(activeSite.id, {
+                templateId,
+                replace: false,
+              });
+            }
+            await onBaseChanged?.();
+            await loadResolved();
+          }}
           onError={setError}
         />
       )}
@@ -192,6 +203,7 @@ export function SiteChecklistCustomizer({
         <>
           <SiteRoomsEditor
             siteId={resolved.site.id}
+            baseTemplateId={resolved.site.baseTemplateId}
             rooms={resolved.siteRooms ?? []}
             roomBlocks={activeRoomBlocks}
             onChanged={loadResolved}

@@ -106,4 +106,9 @@ export const svCustomersMessages = {
   'site.inherit': 'Ärv',
   'site.inheritPremiseDefault': 'Ärv kund- / uppdragstypsstandard',
   'site.roomLabelPlaceholder': 'Rumsetikett (t.ex. Gäst-WC)',
+  'site.loadDefaultLayout': 'Läs in standardlayout',
+  'site.replaceLayoutConfirm': 'Ersätt nuvarande rumsplanering med standardrummen från vald lokaltyp?',
+  'site.extraMinutes': 'Extra min',
+  'schedule.onDemandSection': 'Vid behov / Engångs',
+  'schedule.noRecurring': 'Inget återkommande schema.',
 } as const;

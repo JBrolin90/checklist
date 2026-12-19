@@ -52,10 +52,44 @@ export function SiteSchedulesEditor({
     }
   };
 
+  const recurringSchedules = schedules.filter((r) => r.scheduleKind !== 'on_demand');
+  const onDemandSchedules = schedules.filter((r) => r.scheduleKind === 'on_demand');
+
+  const renderRuleRow = (rule: SiteScheduleDto) => (
+    <li key={rule.id} className="cl-list-item cl-row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+      <div className="cl-stack" style={{ gap: 3 }}>
+        <div className="cl-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <strong>{formatScheduleRule(rule, locale)}</strong>
+          <span className={`cl-badge ${rule.source === 'manual' ? 'cl-badge-accent' : ''}`}>
+            {rule.source === 'manual' ? t('schedule.sourceManual') : t('schedule.sourceInferred')}
+          </span>
+        </div>
+        <span className="cl-muted">
+          {[
+            rule.defaultEmployeeName,
+            rule.anchorDate ? `${t('schedule.anchorDate')}: ${rule.anchorDate}` : null,
+            rule.defaultStartTime,
+            rule.label,
+          ]
+            .filter(Boolean)
+            .join(' · ') || '—'}
+        </span>
+      </div>
+      <div className="cl-row" style={{ gap: 6 }}>
+        <button type="button" className="cl-btn cl-btn-sm" onClick={() => setEditing(rule)}>
+          {t('common.edit')}
+        </button>
+        <button type="button" className="cl-btn cl-btn-sm cl-btn-danger" onClick={() => void handleDelete(rule.id)}>
+          {t('common.delete')}
+        </button>
+      </div>
+    </li>
+  );
+
   return (
     <div className="cl-list-item cl-stack" style={{ gap: 8 }}>
       <div className="cl-row-between">
-        <strong>{t('schedule.title')} ({schedules.length})</strong>
+        <strong>{t('schedule.title')} ({recurringSchedules.length})</strong>
         {editing === null && (
           <button
             type="button"
@@ -67,53 +101,21 @@ export function SiteSchedulesEditor({
         )}
       </div>
 
-      {schedules.length === 0 && editing === null && (
-        <div className="cl-muted">{t('schedule.noRules')}</div>
+      {recurringSchedules.length === 0 && editing === null && (
+        <div className="cl-muted">
+          {onDemandSchedules.length > 0 ? t('schedule.noRecurring') : t('schedule.noRules')}
+        </div>
       )}
 
-      {schedules.length > 0 && (
-        <ul className="cl-list">
-          {schedules.map((rule) => (
-            <li key={rule.id} className="cl-list-item cl-row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
-              <div className="cl-stack" style={{ gap: 3 }}>
-                <div className="cl-row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                  <strong>{formatScheduleRule(rule, locale)}</strong>
-                  <span className={`cl-badge ${rule.source === 'manual' ? 'cl-badge-accent' : ''}`}>
-                    {rule.source === 'manual'
-                      ? t('schedule.sourceManual')
-                      : t('schedule.sourceInferred')}
-                  </span>
-                </div>
-                <span className="cl-muted">
-                  {[
-                    rule.defaultEmployeeName,
-                    rule.anchorDate ? `${t('schedule.anchorDate')}: ${rule.anchorDate}` : null,
-                    rule.defaultStartTime,
-                    rule.label,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ') || '—'}
-                </span>
-              </div>
-              <div className="cl-row" style={{ gap: 6 }}>
-                <button
-                  type="button"
-                  className="cl-btn cl-btn-sm"
-                  onClick={() => setEditing(rule)}
-                >
-                  {t('common.edit')}
-                </button>
-                <button
-                  type="button"
-                  className="cl-btn cl-btn-sm cl-btn-danger"
-                  onClick={() => void handleDelete(rule.id)}
-                >
-                  {t('common.delete')}
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
+      {recurringSchedules.length > 0 && (
+        <ul className="cl-list">{recurringSchedules.map(renderRuleRow)}</ul>
+      )}
+
+      {onDemandSchedules.length > 0 && (
+        <div className="cl-stack" style={{ gap: 4 }}>
+          <span className="cl-label">{t('schedule.onDemandSection')}</span>
+          <ul className="cl-list">{onDemandSchedules.map(renderRuleRow)}</ul>
+        </div>
       )}
 
       {editing !== null && (

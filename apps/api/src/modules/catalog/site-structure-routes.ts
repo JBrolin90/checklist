@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import {
   createSiteRoomRequestSchema,
   setTemplateBlocksRequestSchema,
@@ -69,6 +70,69 @@ export async function registerSiteStructureRoutes(
         ...body,
       });
       return reply.status(201).send({ room });
+    },
+  );
+
+  app.post(
+    '/api/v1/sites/:siteId/rooms/populate-from-template',
+    { preHandler: requireRole('ops_lead', 'sys_admin') },
+    async (request, reply) => {
+      const actor = getAuthUser(request);
+      const { siteId } = request.params as { siteId: string };
+      assertUuid(siteId, 'siteId');
+      const body = parseOrThrow(
+        z.object({
+          templateId: z.string().uuid(),
+          replace: z.boolean().default(false),
+        }),
+        request.body,
+      );
+      const site = await ctx.repos.master.findSiteById(actor.tenantId, siteId);
+      if (!site) throw notFound('Site not found');
+      const tpl = await ctx.repos.template.findTemplateById(actor.tenantId, body.templateId);
+      if (!tpl) throw notFound('Template not found');
+
+      const existingRooms = await ctx.repos.siteStructure.listSiteRooms(actor.tenantId, siteId, true);
+      if (existingRooms.length > 0 && !body.replace) {
+        return { skipped: true, createdCount: 0, rooms: existingRooms };
+      }
+      if (body.replace) {
+        for (const r of existingRooms) {
+          await ctx.repos.siteStructure.deleteSiteRoom(actor.tenantId, r.id);
+        }
+      }
+
+      const [tplBlocks, allBlocks] = await Promise.all([
+        ctx.repos.catalog.listTemplateBlocks(actor.tenantId, body.templateId),
+        ctx.repos.catalog.listRoomBlocks(actor.tenantId, false),
+      ]);
+      const blockById = new Map(allBlocks.map((b) => [b.id, b]));
+      const activeTplBlocks = [...tplBlocks]
+        .filter((tb) => tb.isActive && blockById.get(tb.roomBlockId)?.isActive)
+        .sort((a, b) => a.sortOrder - b.sortOrder);
+
+      const created = [];
+      let sortOrder = 10;
+      for (const tb of activeTplBlocks) {
+        const block = blockById.get(tb.roomBlockId)!;
+        const qty = Math.max(1, tb.defaultQuantity || 1);
+        for (let idx = 1; idx <= qty; idx += 1) {
+          const roomLabel = qty > 1 ? `${block.name} ${idx}` : block.name;
+          const room = await ctx.repos.siteStructure.createSiteRoom(actor.tenantId, {
+            siteId,
+            roomBlockId: block.id,
+            label: roomLabel,
+            sourceLanguage: block.sourceLanguage,
+            quantityIndex: idx,
+            floor: 0,
+            extraMinutes: 0,
+            sortOrder,
+          });
+          created.push(room);
+          sortOrder += 10;
+        }
+      }
+      return reply.status(201).send({ skipped: false, createdCount: created.length, rooms: created });
     },
   );
 

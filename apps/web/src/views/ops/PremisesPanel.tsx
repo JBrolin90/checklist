@@ -202,7 +202,7 @@ export function PremisesPanel({ initialCustomizeSiteId }: PremisesPanelProps) {
                 <span>{typeForm}</span>
                 <div className="cl-row" style={{ gap: 4, flexWrap: 'wrap' }}>
                   {sRules.length === 0 ? <span className="cl-muted">{t('customer.unscheduled')}</span> : sRules.map((r) => (
-                    <span key={r.id} className="cl-badge cl-badge-accent">{formatScheduleRule(r, locale)}</span>
+                    <span key={r.id} className={`cl-badge ${r.scheduleKind === 'on_demand' ? '' : 'cl-badge-accent'}`}>{formatScheduleRule(r, locale)}</span>
                   ))}
                 </div>
                 <span className="cl-mono" style={{ textAlign: 'right' }}>{s.areaSqm ? `${s.areaSqm} m²` : '—'}</span>

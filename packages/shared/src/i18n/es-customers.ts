@@ -106,4 +106,9 @@ export const esCustomersMessages = {
   'site.inherit': 'Heredar',
   'site.inheritPremiseDefault': 'Heredar predeterminado del cliente',
   'site.roomLabelPlaceholder': 'Etiqueta (ej. Baño visitas)',
+  'site.loadDefaultLayout': 'Cargar distribución predeterminada',
+  'site.replaceLayoutConfirm': '¿Reemplazar las habitaciones actuales con la distribución del tipo de inmueble?',
+  'site.extraMinutes': 'Min extra',
+  'schedule.onDemandSection': 'Bajo demanda / Única',
+  'schedule.noRecurring': 'Sin horario recurrente.',
 } as const;

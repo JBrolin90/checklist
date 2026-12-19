@@ -18,6 +18,7 @@ export interface SitePricingProfileFormProps {
   customerType?: CustomerType | null;
   customerIsRutEligible?: boolean | null;
   onSaved: () => Promise<void>;
+  onPremiseTypeSelected?: (templateId: string) => Promise<void>;
   onError: (msg: string) => void;
 }
 
@@ -27,6 +28,7 @@ export function SitePricingProfileForm({
   customerType,
   customerIsRutEligible,
   onSaved,
+  onPremiseTypeSelected,
   onError,
 }: SitePricingProfileFormProps) {
   const { locale, t } = useLocale();
@@ -47,6 +49,7 @@ export function SitePricingProfileForm({
   );
   const [petCount, setPetCount] = useState(String(site.petCount ?? 0));
 
+  // Only reset form state when switching to a DIFFERENT site (never wipe unsaved edits on save/refresh)
   useEffect(() => {
     setBaseTemplateId(site.baseTemplateId ?? '');
     setAreaSqm(site.areaSqm ? String(site.areaSqm) : '');
@@ -62,15 +65,31 @@ export function SitePricingProfileForm({
     );
     setPetCount(String(site.petCount ?? 0));
     setDwellingType(site.dwellingType ?? '');
-  }, [site]);
+  }, [site.id]);
 
   const activeTemplates = templates.filter((tpl) => tpl.isActive);
+  const relevantCategories =
+    customerType === 'private'
+      ? (['residential'] as const)
+      : customerType === 'company'
+        ? (['commercial', 'property'] as const)
+        : ROOM_CATEGORIES;
+
+  const filteredTemplates = activeTemplates.filter(
+    (tpl) =>
+      (relevantCategories as readonly string[]).includes(tpl.category ?? 'residential') ||
+      tpl.id === baseTemplateId,
+  );
 
   const handlePremiseTypeChange = async (nextId: string) => {
     setBaseTemplateId(nextId);
     try {
       await api.updateSite(site.id, { baseTemplateId: nextId || null });
-      await onSaved();
+      if (onPremiseTypeSelected) {
+        await onPremiseTypeSelected(nextId);
+      } else {
+        await onSaved();
+      }
     } catch (err) {
       onError(err instanceof Error ? err.message : t('error.unknownError'));
     }
@@ -98,6 +117,7 @@ export function SitePricingProfileForm({
   };
 
   const isCompany = customerType === 'company' || customerIsRutEligible === false;
+  const showOptGroups = relevantCategories.length > 1;
 
   return (
     <form className="cl-list-item cl-stack" onSubmit={(e) => void handleSave(e)}>
@@ -108,29 +128,6 @@ export function SitePricingProfileForm({
         )}
       </div>
       <div className="cl-grid-2">
-        <label className="cl-label">
-          {t('premise.premiseType')}
-          <select
-            className="cl-select"
-            value={baseTemplateId}
-            onChange={(e) => void handlePremiseTypeChange(e.target.value)}
-          >
-            <option value="">{t('site.inheritPremiseDefault')}</option>
-            {ROOM_CATEGORIES.map((cat) => {
-              const group = activeTemplates.filter((tpl) => (tpl.category ?? 'residential') === cat);
-              if (group.length === 0) return null;
-              return (
-                <optgroup key={cat} label={t(`roomCategory.${cat}`)}>
-                  {group.map((tpl) => (
-                    <option key={tpl.id} value={tpl.id}>
-                      {tpl.translatedName ?? tpl.name}
-                    </option>
-                  ))}
-                </optgroup>
-              );
-            })}
-          </select>
-        </label>
         <label className="cl-label">
           {getDwellingTypeFieldLabel(locale)}
           <select
@@ -144,6 +141,35 @@ export function SitePricingProfileForm({
                 {formatDwellingType(dt, locale)}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="cl-label">
+          {t('premise.premiseType')}
+          <select
+            className="cl-select"
+            value={baseTemplateId}
+            onChange={(e) => void handlePremiseTypeChange(e.target.value)}
+          >
+            <option value="">{t('site.inheritPremiseDefault')}</option>
+            {showOptGroups
+              ? ROOM_CATEGORIES.map((cat) => {
+                  const group = filteredTemplates.filter((tpl) => (tpl.category ?? 'residential') === cat);
+                  if (group.length === 0) return null;
+                  return (
+                    <optgroup key={cat} label={t(`roomCategory.${cat}`)}>
+                      {group.map((tpl) => (
+                        <option key={tpl.id} value={tpl.id}>
+                          {tpl.translatedName ?? tpl.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  );
+                })
+              : filteredTemplates.map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>
+                    {tpl.translatedName ?? tpl.name}
+                  </option>
+                ))}
           </select>
         </label>
         <label className="cl-label">

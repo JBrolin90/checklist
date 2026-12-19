@@ -111,8 +111,9 @@ export function CustomersPanel({ onOpenPremise }: CustomersPanelProps) {
       if ((typeFilter === 'private' || typeFilter === 'company') && c.customerType !== typeFilter) return false;
       const cSites = sitesByCustomer.get(c.id) ?? [];
       const cSchedules = cSites.flatMap((s) => schedulesBySite.get(s.id) ?? []);
-      if (scheduleFilter === 'scheduled' && cSchedules.length === 0) return false;
-      if (scheduleFilter === 'unscheduled' && cSchedules.length > 0) return false;
+      const hasRecurring = cSchedules.some((r) => r.scheduleKind !== 'on_demand');
+      if (scheduleFilter === 'scheduled' && !hasRecurring) return false;
+      if (scheduleFilter === 'unscheduled' && hasRecurring) return false;
       if (q) {
         const schText = cSchedules.map((r) => formatScheduleRule(r, locale)).join(' ');
         const hay = `${c.name} ${c.customerType ?? ''} ${schText}`.toLowerCase();
@@ -213,7 +214,12 @@ export function CustomersPanel({ onOpenPremise }: CustomersPanelProps) {
                     <span className="cl-muted">{t('customer.unscheduled')}</span>
                   ) : (
                     cSchedules.slice(0, 2).map((r) => (
-                      <span key={r.id} className="cl-badge cl-badge-accent">{formatScheduleRule(r, locale)}</span>
+                      <span
+                        key={r.id}
+                        className={`cl-badge ${r.scheduleKind === 'on_demand' ? '' : 'cl-badge-accent'}`}
+                      >
+                        {formatScheduleRule(r, locale)}
+                      </span>
                     ))
                   )}
                   {cSchedules.length > 2 && <span className="cl-badge">+{cSchedules.length - 2}</span>}

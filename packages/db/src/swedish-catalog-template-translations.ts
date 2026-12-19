@@ -2,11 +2,11 @@ import type { SeedTranslationEntry } from './swedish-catalog-translations-items.
 
 export const SWEDISH_CATALOG_TEMPLATE_TRANSLATIONS: SeedTranslationEntry[] = [
   // Premise type names (checklist_section)
-  { contextType: 'checklist_section', sv: '1 ROK', en: 'Studio (1 ROK)', es: 'Estudio (1 ROK)' },
-  { contextType: 'checklist_section', sv: '2 ROK', en: '1BR Apt (2 ROK)', es: 'Apartamento 1 hab. (2 ROK)' },
-  { contextType: 'checklist_section', sv: '3 ROK', en: '2BR Apt (3 ROK)', es: 'Apartamento 2 hab. (3 ROK)' },
-  { contextType: 'checklist_section', sv: '4 ROK', en: '3BR Apt (4 ROK)', es: 'Apartamento 3 hab. (4 ROK)' },
-  { contextType: 'checklist_section', sv: '5+ ROK', en: '4BR+ Apt (5+ ROK)', es: 'Apartamento 4+ hab. (5+ ROK)' },
+  { contextType: 'checklist_section', sv: '1 ROK', en: '1K (1 ROK)', es: '1K (1 ROK)' },
+  { contextType: 'checklist_section', sv: '2 ROK', en: '1LDK (2 ROK)', es: '1LDK (2 ROK)' },
+  { contextType: 'checklist_section', sv: '3 ROK', en: '2LDK (3 ROK)', es: '2LDK (3 ROK)' },
+  { contextType: 'checklist_section', sv: '4 ROK', en: '3LDK (4 ROK)', es: '3LDK (4 ROK)' },
+  { contextType: 'checklist_section', sv: '5+ ROK', en: '4+LDK (5+ ROK)', es: '4+LDK (5+ ROK)' },
   { contextType: 'checklist_section', sv: 'Litet kontor', en: 'Small Office', es: 'Oficina pequeña' },
   { contextType: 'checklist_section', sv: 'Mellanstort kontor', en: 'Medium Office', es: 'Oficina mediana' },
   { contextType: 'checklist_section', sv: 'Stort kontor', en: 'Large Office / Floor', es: 'Oficina grande' },
