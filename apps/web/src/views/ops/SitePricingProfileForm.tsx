@@ -1,5 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { CustomerType, SiteDto } from '@checklist/shared';
+import {
+  DWELLING_TYPES,
+  formatDwellingType,
+  getDwellingTypeFieldLabel,
+  type CustomerType,
+  type DwellingType,
+  type SiteDto,
+} from '@checklist/shared';
 import { api } from '../../api/endpoints.js';
 import { useLocale } from '../../context/LocaleContext.js';
 
@@ -18,7 +25,8 @@ export function SitePricingProfileForm({
   onSaved,
   onError,
 }: SitePricingProfileFormProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const [dwellingType, setDwellingType] = useState<string>(site.dwellingType ?? '');
   const [areaSqm, setAreaSqm] = useState(site.areaSqm ? String(site.areaSqm) : '');
   const [isRut, setIsRut] = useState<string>(
     site.isRutEligible === null || site.isRutEligible === undefined ? 'inherit' : site.isRutEligible ? 'yes' : 'no',
@@ -47,6 +55,7 @@ export function SitePricingProfileForm({
       site.occupantCount !== null && site.occupantCount !== undefined ? String(site.occupantCount) : '',
     );
     setPetCount(String(site.petCount ?? 0));
+    setDwellingType(site.dwellingType ?? '');
   }, [site]);
 
   const handleSave = async (e: FormEvent) => {
@@ -61,6 +70,7 @@ export function SitePricingProfileForm({
         firstVisitExtraMinutes: Number(firstExtra || 0),
         occupantCount: occupantCount.trim() ? Number(occupantCount) : null,
         petCount: Number(petCount || 0),
+        dwellingType: (dwellingType || null) as DwellingType | null,
       });
       await onSaved();
     } catch (err) {
@@ -79,6 +89,21 @@ export function SitePricingProfileForm({
         )}
       </div>
       <div className="cl-grid-2">
+        <label className="cl-label">
+          {getDwellingTypeFieldLabel(locale)}
+          <select
+            className="cl-select"
+            value={dwellingType}
+            onChange={(e) => setDwellingType(e.target.value)}
+          >
+            <option value="">—</option>
+            {DWELLING_TYPES.map((dt) => (
+              <option key={dt} value={dt}>
+                {formatDwellingType(dt, locale)}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="cl-label">
           {t('opsLead.areaSqm')}
           <input type="number" className="cl-input" min={1} value={areaSqm} onChange={(e) => setAreaSqm(e.target.value)} />

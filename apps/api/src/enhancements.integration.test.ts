@@ -241,4 +241,34 @@ describe('@checklist/api V1 enhancements integration', () => {
     expect(replaced.items).toHaveLength(1);
     expect(replaced.items[0]!.itemKey).toBe('glass_v2');
   });
+
+  it('5. persists optional dwellingType on POST and PATCH /api/v1/sites', async () => {
+    const ol = await seedTenantAndLogin(server, 'dwell-tenant', 'dwell_ol', 'ops_lead');
+    const cRes = await authed(ol.accessToken, 'POST', '/api/v1/customers', {
+      name: 'Villa Owner',
+      defaultSiteName: 'Main Home',
+    });
+    const { customer } = cRes.json() as { customer: { id: string } };
+
+    const createSite = await authed(ol.accessToken, 'POST', '/api/v1/sites', {
+      customerId: customer.id,
+      name: 'Summer Cottage',
+      dwellingType: 'cabin',
+    });
+    expect(createSite.statusCode).toBe(201);
+    const created = (createSite.json() as { site: { id: string; dwellingType: string | null } }).site;
+    expect(created.dwellingType).toBe('cabin');
+
+    const patchSite = await authed(ol.accessToken, 'PATCH', `/api/v1/sites/${created.id}`, {
+      dwellingType: 'villa',
+    });
+    expect(patchSite.statusCode).toBe(200);
+    expect((patchSite.json() as { site: { dwellingType: string | null } }).site.dwellingType).toBe('villa');
+
+    const clearSite = await authed(ol.accessToken, 'PATCH', `/api/v1/sites/${created.id}`, {
+      dwellingType: null,
+    });
+    expect(clearSite.statusCode).toBe(200);
+    expect((clearSite.json() as { site: { dwellingType: string | null } }).site.dwellingType).toBeNull();
+  });
 });

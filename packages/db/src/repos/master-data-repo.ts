@@ -38,6 +38,7 @@ export interface CreateSiteInput {
   firstVisitExtraMinutes?: number;
   occupantCount?: number | null;
   petCount?: number;
+  dwellingType?: 'apartment' | 'townhouse' | 'villa' | 'cabin' | 'guest_house' | null;
   externalSource?: string | null;
   externalId?: string | null;
 }
@@ -162,6 +163,7 @@ export function createMasterDataRepo(db: ChecklistDb) {
           firstVisitExtraMinutes: input.firstVisitExtraMinutes ?? 0,
           occupantCount: input.occupantCount ?? null,
           petCount: input.petCount ?? 0,
+          dwellingType: input.dwellingType ?? null,
           externalSource: input.externalSource ?? null,
           externalId: input.externalId ?? null,
         })
@@ -209,6 +211,7 @@ export function createMasterDataRepo(db: ChecklistDb) {
         firstVisitExtraMinutes: number;
         occupantCount: number | null;
         petCount: number;
+        dwellingType: 'apartment' | 'townhouse' | 'villa' | 'cabin' | 'guest_house' | null;
         isActive: boolean;
       }>,
     ) {

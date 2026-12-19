@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dwellingTypeSchema } from '../dwelling-types.js';
 import { CUSTOMER_STATUSES, CUSTOMER_TYPES } from '../types.js';
 import { supportedLocaleSchema } from './auth.js';
 import { pricingModeSchema } from './structured.js';
@@ -58,6 +59,7 @@ export const createSiteRequestSchema = z.object({
   firstVisitExtraMinutes: z.number().int().min(0).max(1440).default(0),
   occupantCount: z.number().int().min(0).max(500).nullable().optional(),
   petCount: z.number().int().min(0).max(100).default(0),
+  dwellingType: dwellingTypeSchema.nullable().optional(),
 });
 
 export const updateSiteRequestSchema = z.object({
@@ -76,6 +78,7 @@ export const updateSiteRequestSchema = z.object({
   firstVisitExtraMinutes: z.number().int().min(0).max(1440).optional(),
   occupantCount: z.number().int().min(0).max(500).nullable().optional(),
   petCount: z.number().int().min(0).max(100).optional(),
+  dwellingType: dwellingTypeSchema.nullable().optional(),
   isActive: z.boolean().optional(),
 });
 

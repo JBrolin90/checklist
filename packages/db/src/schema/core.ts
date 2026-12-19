@@ -118,6 +118,7 @@ export const sites = pgTable(
     firstVisitExtraMinutes: integer('first_visit_extra_minutes').notNull().default(0),
     occupantCount: integer('occupant_count'),
     petCount: integer('pet_count').notNull().default(0),
+    dwellingType: text('dwelling_type').$type<'apartment' | 'townhouse' | 'villa' | 'cabin' | 'guest_house'>(),
     completedVisitCount: integer('completed_visit_count').notNull().default(0),
     isActive: boolean('is_active').notNull().default(true),
     externalSource: text('external_source'),

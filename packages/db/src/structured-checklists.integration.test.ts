@@ -77,12 +77,23 @@ describe('@checklist/db structured checklists integration', () => {
     // Tenant B remains completely isolated
     expect(await catalog.listRoomBlocks(tenantB.id)).toHaveLength(0);
 
-    // Verify layered template inheritance (Storstädning -> Hemstädning Standard)
+    // Verify 12 premise types across residential, commercial, and property categories
     const templates = await tplRepo.listTemplates(tenantA.id);
-    const hem = templates.find((t) => t.name === 'Hemstädning Standard');
-    const stor = templates.find((t) => t.name === 'Storstädning Standard');
-    expect(hem).toBeDefined();
-    expect(stor?.parentTemplateId).toBe(hem!.id);
+    expect(templates).toHaveLength(12);
+    const rok1 = templates.find((t) => t.name === '1 ROK');
+    const rok3 = templates.find((t) => t.name === '3 ROK');
+    const smallOffice = templates.find((t) => t.name === 'Litet kontor');
+    const stairwellElev = templates.find((t) => t.name === 'Trapphus med hiss');
+    expect(rok1?.category).toBe('residential');
+    expect(rok3?.category).toBe('residential');
+    expect(smallOffice?.category).toBe('commercial');
+    expect(stairwellElev?.category).toBe('property');
+
+    // Verify explicit room quantities on 3 ROK (2x sovrum)
+    const sovrum = await catalog.findRoomBlockByCode(tenantA.id, 'sovrum');
+    expect(sovrum).not.toBeNull();
+    const rok3Blocks = await catalog.listTemplateBlocks(tenantA.id, rok3!.id);
+    expect(rok3Blocks.find((b) => b.roomBlockId === sovrum!.id)?.defaultQuantity).toBe(2);
 
     // Create site with 2x Badrum and recurring add-on config
     const cust = await master.createCustomer(tenantA.id, {

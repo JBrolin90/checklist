@@ -146,6 +146,7 @@ export interface SiteDto {
   firstVisitExtraMinutes?: number;
   occupantCount?: number | null;
   petCount?: number;
+  dwellingType?: 'apartment' | 'townhouse' | 'villa' | 'cabin' | 'guest_house' | null;
   completedVisitCount?: number;
   isActive: boolean;
   createdAt: string;

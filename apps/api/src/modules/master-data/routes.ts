@@ -200,6 +200,7 @@ export async function registerMasterDataRoutes(
         firstVisitExtraMinutes: body.firstVisitExtraMinutes,
         occupantCount: body.occupantCount ?? null,
         petCount: body.petCount,
+        dwellingType: body.dwellingType ?? null,
       });
       return reply.status(201).send({ site });
     },
@@ -242,6 +243,7 @@ export async function registerMasterDataRoutes(
           : {}),
         ...(body.occupantCount !== undefined ? { occupantCount: body.occupantCount } : {}),
         ...(body.petCount !== undefined ? { petCount: body.petCount } : {}),
+        ...(body.dwellingType !== undefined ? { dwellingType: body.dwellingType } : {}),
         ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
       });
       if (!updated) throw notFound('Site not found');

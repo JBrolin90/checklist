@@ -183,11 +183,12 @@ export async function seedSwedishCatalog(
     summary.templatesCreated += 1;
     if (dryRun) continue;
 
-    const jobTypeId = jobTypeIdByCode.get(tpl.jobTypeCode);
+    const jobTypeId = tpl.jobTypeCode ? jobTypeIdByCode.get(tpl.jobTypeCode) : undefined;
     const parentId = tpl.parentTemplateName ? (templateIdByName.get(tpl.parentTemplateName) ?? null) : null;
     const created = await tplRepo.createTemplate(tenantId, {
       name: tpl.name,
       description: tpl.description,
+      category: tpl.category,
       parentTemplateId: parentId,
       defaultSourceLanguage: 'sv',
       jobTypeLinks: jobTypeId ? [{ jobTypeId, isDefault: tpl.isDefaultForJobType }] : [],
