@@ -1,3 +1,5 @@
+import { useLocale } from '../../context/LocaleContext.js';
+
 export type StatusFilter = 'active' | 'all' | 'inactive';
 export type LastJobFilter = 'any' | '30d' | '90d' | '180d' | 'older_or_none';
 export type EmployeeSortField = 'name' | 'lastJobDate' | 'hoursPerMonth';
@@ -36,38 +38,39 @@ export function EmployeesFilterBar({
   isFiltered,
   onReset,
 }: EmployeesFilterBarProps) {
+  const { t } = useLocale();
   return (
     <div className="cl-card cl-row" style={{ flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
       <input
         className="cl-input"
         style={{ minWidth: 220, flex: '1 1 220px' }}
-        placeholder="Search name, email, phone, @user..."
+        placeholder={t('employee.searchPlaceholder')}
         value={search}
         onChange={(e) => onSearchChange(e.target.value)}
       />
       <select
         className="cl-select"
         style={{ width: 'auto' }}
-        aria-label="Status filter"
+        aria-label={t('employee.statusFilter')}
         value={statusFilter}
         onChange={(e) => onStatusFilterChange(e.target.value as StatusFilter)}
       >
-        <option value="active">Active only</option>
-        <option value="all">All statuses</option>
-        <option value="inactive">Inactive only</option>
+        <option value="active">{t('employee.statusActiveOnly')}</option>
+        <option value="all">{t('employee.statusAll')}</option>
+        <option value="inactive">{t('employee.statusInactiveOnly')}</option>
       </select>
       <select
         className="cl-select"
         style={{ width: 'auto' }}
-        aria-label="Last job filter"
+        aria-label={t('employee.lastJobFilter')}
         value={lastJobFilter}
         onChange={(e) => onLastJobFilterChange(e.target.value as LastJobFilter)}
       >
-        <option value="any">Last job: Any</option>
-        <option value="30d">Last 30 days</option>
-        <option value="90d">Last 90 days</option>
-        <option value="180d">Last 180 days</option>
-        <option value="older_or_none">Older / No jobs</option>
+        <option value="any">{t('employee.lastJobAny')}</option>
+        <option value="30d">{t('employee.lastJob30d')}</option>
+        <option value="90d">{t('employee.lastJob90d')}</option>
+        <option value="180d">{t('employee.lastJob180d')}</option>
+        <option value="older_or_none">{t('employee.lastJobOlder')}</option>
       </select>
       <input
         type="number"
@@ -75,33 +78,33 @@ export function EmployeesFilterBar({
         step="1"
         className="cl-input"
         style={{ width: 110 }}
-        placeholder="Min h/mo"
-        aria-label="Minimum hours per month"
+        placeholder={t('employee.minHours')}
+        aria-label={t('employee.minHoursLabel')}
         value={minHours}
         onChange={(e) => onMinHoursChange(e.target.value)}
       />
       <select
         className="cl-select"
         style={{ width: 'auto' }}
-        aria-label="Sort by"
+        aria-label={t('employee.sortBy')}
         value={sortField}
         onChange={(e) => onToggleSort(e.target.value as EmployeeSortField)}
       >
-        <option value="lastJobDate">Sort: Last Job</option>
-        <option value="name">Sort: Name</option>
-        <option value="hoursPerMonth">Sort: Hours / Month</option>
+        <option value="lastJobDate">{t('employee.sortLastJob')}</option>
+        <option value="name">{t('employee.sortName')}</option>
+        <option value="hoursPerMonth">{t('employee.sortHours')}</option>
       </select>
       <button
         type="button"
         className="cl-btn cl-btn-sm"
-        title="Toggle sort direction"
+        title={t('employee.sortToggleTitle')}
         onClick={onToggleSortDir}
       >
-        {sortDir === 'asc' ? '↑ Asc' : '↓ Desc'}
+        {sortDir === 'asc' ? t('employee.sortAsc') : t('employee.sortDesc')}
       </button>
       {isFiltered && (
         <button type="button" className="cl-btn cl-btn-sm" onClick={onReset}>
-          Reset
+          {t('employee.resetFilters')}
         </button>
       )}
     </div>

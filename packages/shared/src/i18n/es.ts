@@ -1,3 +1,4 @@
+import { esExtMessages } from './es-ext.js';
 import type { TranslationBundle } from './en.js';
 
 export const esMessages: TranslationBundle = {
@@ -287,4 +288,5 @@ export const esMessages: TranslationBundle = {
   'error.unknownError': 'Ocurrió un error inesperado.',
   'error.invalidOtp': 'Código de activación inválido o expirado.',
   'error.invalidCredentials': 'Usuario o contraseña incorrectos.',
+  ...esExtMessages,
 };

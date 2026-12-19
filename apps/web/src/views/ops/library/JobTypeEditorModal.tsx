@@ -154,7 +154,7 @@ export function JobTypeEditorModal({
         onSubmit={(e) => void handleSubmit(e)}
       >
         <div className="cl-row-between">
-          <h3 style={{ margin: 0 }}>{isEditing ? `Edit Job Type` : t('library.newJobType')}</h3>
+          <h3 style={{ margin: 0 }}>{isEditing ? t('jobType.editTitle') : t('library.newJobType')}</h3>
           <span className="cl-badge">
             {t('library.editingInLanguage')}: {locale.toUpperCase()}
           </span>
@@ -162,18 +162,18 @@ export function JobTypeEditorModal({
 
         <div className="cl-grid-2">
           <label className="cl-stack" style={{ gap: 4 }}>
-            <span className="cl-label">ID / Code</span>
+            <span className="cl-label">{t('jobType.code')}</span>
             <input
               className="cl-input cl-mono"
               required
               disabled={isEditing}
-              placeholder="e.g. varstadning"
+              placeholder={t('jobType.codePlaceholder')}
               value={code}
               onChange={(e) => setCode(e.target.value)}
             />
           </label>
           <label className="cl-stack" style={{ gap: 4 }}>
-            <span className="cl-label">Name</span>
+            <span className="cl-label">{t('jobType.name')}</span>
             <input
               className="cl-input"
               required
@@ -191,9 +191,9 @@ export function JobTypeEditorModal({
 
         <div className="cl-grid-2">
           <label className="cl-stack" style={{ gap: 4 }}>
-            <span className="cl-label">Inherits from</span>
+            <span className="cl-label">{t('jobType.inheritsFrom')}</span>
             <select className="cl-select" value={parentId} onChange={(e) => setParentId(e.target.value)}>
-              <option value="">None (base job type)</option>
+              <option value="">{t('jobType.noParent')}</option>
               {parentCandidates.map((cand) => (
                 <option key={cand.id} value={cand.id}>
                   {cand.translatedName ?? cand.name} ({cand.code})
@@ -202,7 +202,7 @@ export function JobTypeEditorModal({
             </select>
           </label>
           <label className="cl-stack" style={{ gap: 4 }}>
-            <span className="cl-label">Category</span>
+            <span className="cl-label">{t('jobType.colCategory')}</span>
             <select className="cl-select" value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="">—</option>
               {ROOM_CATEGORIES.map((c) => (
@@ -213,10 +213,10 @@ export function JobTypeEditorModal({
         </div>
 
         <label className="cl-stack" style={{ gap: 4 }}>
-          <span className="cl-label">Aliases / Marketing names (comma-separated)</span>
+          <span className="cl-label">{t('jobType.aliasesLabel')}</span>
           <input
             className="cl-input"
-            placeholder="e.g. Vårstädning, Julstädning"
+            placeholder={t('jobType.aliasesPlaceholder')}
             value={aliasesText}
             onChange={(e) => setAliasesText(e.target.value)}
           />
@@ -231,32 +231,32 @@ export function JobTypeEditorModal({
 
         <div className="cl-grid-2">
           <label className="cl-stack" style={{ gap: 4 }}>
-            <span className="cl-label">Pricing Mode</span>
+            <span className="cl-label">{t('jobType.pricingMode')}</span>
             <select className="cl-select" value={pricingMode} onChange={(e) => setPricingMode(e.target.value as PricingMode)}>
               {PRICING_MODES.map((m) => <option key={m} value={m}>{m}</option>)}
             </select>
           </label>
           <label className="cl-stack" style={{ gap: 4 }}>
-            <span className="cl-label">VAT (%)</span>
+            <span className="cl-label">{t('jobType.vatPct')}</span>
             <input type="number" className="cl-input" min={0} max={100} step="0.5" value={vatPct} onChange={(e) => setVatPct(e.target.value)} />
           </label>
           <label className="cl-stack" style={{ gap: 4 }}>
-            <span className="cl-label">Default Hourly Rate (SEK/h)</span>
+            <span className="cl-label">{t('jobType.defaultHourlyRate')}</span>
             <input type="number" className="cl-input" min={0} placeholder="—" value={hourlySek} onChange={(e) => setHourlySek(e.target.value)} />
           </label>
           <label className="cl-stack" style={{ gap: 4 }}>
-            <span className="cl-label">Default Per-m² Rate (SEK/m²)</span>
+            <span className="cl-label">{t('jobType.defaultPerSqmRate')}</span>
             <input type="number" className="cl-input" min={0} placeholder="—" value={perSqmSek} onChange={(e) => setPerSqmSek(e.target.value)} />
           </label>
         </div>
 
         <label className="cl-row" style={{ gap: 6 }}>
           <input type="checkbox" checked={isRut} onChange={(e) => setIsRut(e.target.checked)} />
-          <span>RUT-eligible by default (private households)</span>
+          <span>{t('jobType.rutDefaultLabel')}</span>
         </label>
 
         <label className="cl-stack" style={{ gap: 4 }}>
-          <span className="cl-label">Description</span>
+          <span className="cl-label">{t('jobType.description')}</span>
           <textarea className="cl-input" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
         </label>
 
@@ -270,7 +270,7 @@ export function JobTypeEditorModal({
             {isEditing && confirmDelete && (
               <div className="cl-row" style={{ gap: 6 }}>
                 <button type="button" className="cl-btn cl-btn-danger" disabled={saving} onClick={() => void handleDelete()}>
-                  Confirm Delete
+                  {t('jobType.confirmDelete')}
                 </button>
                 <button type="button" className="cl-btn" disabled={saving} onClick={() => setConfirmDelete(false)}>
                   {t('common.cancel')}

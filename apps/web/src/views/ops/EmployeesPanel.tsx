@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { EmployeeRecordDto, UserDto } from '@checklist/shared';
 import { api } from '../../api/endpoints.js';
 import { libraryApi } from '../../api/library-endpoints.js';
+import { TranslationProgressBanner } from '../../components/TranslationProgressBanner.js';
 import { useLocale } from '../../context/LocaleContext.js';
 import { EmployeeEditorModal } from './EmployeeEditorModal.js';
 import {
@@ -12,7 +13,7 @@ import {
   type StatusFilter,
 } from './EmployeesFilterBar.js';
 
-const GRID_COLS = 'minmax(200px, 1.4fr) 88px 112px 112px 92px minmax(120px, 0.8fr) 90px';
+const GRID_COLS = 'minmax(200px, 1.4fr) 88px 128px 112px 92px minmax(120px, 0.8fr) 90px';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function formatIsoDate(iso: string | null | undefined): string {
@@ -25,9 +26,9 @@ export function EmployeesPanel() {
   const [employees, setEmployees] = useState<EmployeeRecordDto[]>([]);
   const [users, setUsers] = useState<UserDto[]>([]);
   const [editing, setEditing] = useState<EmployeeRecordDto | 'new' | null>(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Sensible default: Active employees only, sorted by most recent job date
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
   const [lastJobFilter, setLastJobFilter] = useState<LastJobFilter>('any');
@@ -37,6 +38,7 @@ export function EmployeesPanel() {
 
   const load = useCallback(async () => {
     setError(null);
+    setLoading(true);
     try {
       const [eRes, uRes] = await Promise.all([
         libraryApi.listEmployeeRecords(),
@@ -46,6 +48,8 @@ export function EmployeesPanel() {
       setUsers(uRes.users);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
+    } finally {
+      setLoading(false);
     }
   }, [t]);
 
@@ -95,11 +99,9 @@ export function EmployeesPanel() {
     const filtered = employees.filter((emp) => {
       if (statusFilter === 'active' && !emp.isActive) return false;
       if (statusFilter === 'inactive' && emp.isActive) return false;
-
       if (minH !== null && Number.isFinite(minH) && (emp.hoursPerMonth ?? 0) < minH) {
         return false;
       }
-
       if (lastJobFilter !== 'any') {
         const ms = emp.lastJobDate ? Date.parse(emp.lastJobDate) : NaN;
         if (lastJobFilter === 'older_or_none') {
@@ -109,7 +111,6 @@ export function EmployeesPanel() {
           if (!Number.isFinite(ms) || ms < referenceMs - days * DAY_MS) return false;
         }
       }
-
       if (q) {
         const linkedNames = (emp.linkedUserIds ?? [])
           .map((uid) => userById.get(uid)?.username ?? '')
@@ -161,7 +162,11 @@ export function EmployeesPanel() {
         <div className="cl-row" style={{ gap: 10 }}>
           <h2 style={{ margin: 0 }}>{t('employee.directory')}</h2>
           <span className="cl-muted">
-            Showing {visible.length} of {employees.length} ({activeCount} active)
+            {t('employee.showingCount', {
+              visible: visible.length,
+              total: employees.length,
+              active: activeCount,
+            })}
           </span>
         </div>
         <button type="button" className="cl-btn cl-btn-primary" onClick={() => setEditing('new')}>
@@ -169,6 +174,7 @@ export function EmployeesPanel() {
         </button>
       </div>
 
+      {loading && <TranslationProgressBanner label={t('common.loading')} />}
       {error && <div className="cl-error">{error}</div>}
 
       <EmployeesFilterBar
@@ -199,11 +205,11 @@ export function EmployeesPanel() {
           }}
         >
           <button type="button" className="cl-label" style={headerBtnStyle} onClick={() => toggleSort('name')}>
-            Name{sortArrow('name')}
+            {t('employee.colName')}{sortArrow('name')}
           </button>
-          <span className="cl-label">Status</span>
+          <span className="cl-label">{t('employee.colStatus')}</span>
           <button type="button" className="cl-label" style={headerBtnStyle} onClick={() => toggleSort('lastJobDate')}>
-            Last Job{sortArrow('lastJobDate')}
+            {t('employee.colLastJob')}{sortArrow('lastJobDate')}
           </button>
           <button
             type="button"
@@ -211,11 +217,11 @@ export function EmployeesPanel() {
             style={{ ...headerBtnStyle, textAlign: 'right' }}
             onClick={() => toggleSort('hoursPerMonth')}
           >
-            Hours / Mo{sortArrow('hoursPerMonth')}
+            {t('employee.colHoursMo')}{sortArrow('hoursPerMonth')}
           </button>
-          <span className="cl-label" style={{ textAlign: 'right' }}>Customers</span>
-          <span className="cl-label">Account</span>
-          <span className="cl-label" style={{ textAlign: 'right' }}>Actions</span>
+          <span className="cl-label" style={{ textAlign: 'right' }}>{t('employee.colCustomers')}</span>
+          <span className="cl-label">{t('employee.colAccount')}</span>
+          <span className="cl-label" style={{ textAlign: 'right' }}>{t('employee.colActions')}</span>
         </div>
 
         {visible.length === 0 ? (

@@ -51,7 +51,7 @@ export function JobTypesLibraryTab({ jobTypes, onChanged, onError }: JobTypesLib
       <div className="cl-row-between">
         <label className="cl-row cl-muted" style={{ gap: 6 }}>
           <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />
-          <span>Show hidden ({hiddenCount})</span>
+          <span>{t('jobType.showHidden', { count: hiddenCount })}</span>
         </label>
         <div className="cl-row">
           <button type="button" className="cl-btn" onClick={() => setShowSanitize(true)}>
@@ -73,10 +73,10 @@ export function JobTypesLibraryTab({ jobTypes, onChanged, onError }: JobTypesLib
         }}
       >
         <span className="cl-label">{t('library.colId')}</span>
-        <span className="cl-label">Job Type</span>
-        <span className="cl-label">Category</span>
-        <span className="cl-label">Pricing</span>
-        <span className="cl-label">RUT</span>
+        <span className="cl-label">{t('jobType.colJobType')}</span>
+        <span className="cl-label">{t('jobType.colCategory')}</span>
+        <span className="cl-label">{t('jobType.colPricing')}</span>
+        <span className="cl-label">{t('jobType.colRut')}</span>
         <span className="cl-label" style={{ textAlign: 'right' }}>{t('library.colActions')}</span>
       </div>
 
@@ -102,14 +102,14 @@ export function JobTypesLibraryTab({ jobTypes, onChanged, onError }: JobTypesLib
                 <div className="cl-row" style={{ gap: 6, flexWrap: 'wrap' }}>
                   <strong>{jt.translatedName ?? jt.name}</strong>
                   {parent && (
-                    <span className="cl-badge" title={`Inherits from ${parent.name}`}>
+                    <span className="cl-badge" title={t('jobType.inheritsTitle', { name: parent.name })}>
                       ↳ {parent.translatedName ?? parent.name}
                     </span>
                   )}
                 </div>
                 {aliases.length > 0 && (
                   <div className="cl-row" style={{ gap: 4, flexWrap: 'wrap' }}>
-                    <span className="cl-muted" style={{ fontSize: 12 }}>Aliases:</span>
+                    <span className="cl-muted" style={{ fontSize: 12 }}>{t('jobType.aliasesShort')}</span>
                     {aliases.map((alias) => (
                       <span key={alias} className="cl-badge">{alias}</span>
                     ))}
@@ -120,7 +120,7 @@ export function JobTypesLibraryTab({ jobTypes, onChanged, onError }: JobTypesLib
               <div className="cl-row" style={{ gap: 4, flexWrap: 'wrap' }}>
                 {hourly.ore != null ? (
                   <span className="cl-badge cl-badge-accent">
-                    {formatSekFromOre(hourly.ore)}/h{hourly.inherited ? ' (inh.)' : ''}
+                    {formatSekFromOre(hourly.ore)}/h{hourly.inherited ? t('jobType.inheritedSuffix') : ''}
                   </span>
                 ) : null}
                 {jt.defaultPerSqmRateOre != null ? (

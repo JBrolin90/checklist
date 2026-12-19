@@ -1,3 +1,5 @@
+import { enExtMessages } from './en-ext.js';
+
 export const enMessages = {
   'auth.loginTitle': 'Sign In',
   'auth.activateTitle': 'Activate Account',
@@ -285,6 +287,7 @@ export const enMessages = {
   'error.unknownError': 'An unexpected error occurred.',
   'error.invalidOtp': 'Invalid or expired activation code.',
   'error.invalidCredentials': 'Invalid username or password.',
+  ...enExtMessages,
 } as const;
 
 export type TranslationKey = keyof typeof enMessages;

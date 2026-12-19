@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CatalogItemDto, RoomBlockDto } from '@checklist/shared';
 import { useLocale } from '../../../context/LocaleContext.js';
+import { TranslationProgressBanner } from '../../../components/TranslationProgressBanner.js';
 import { ItemEditorModal } from './ItemEditorModal.js';
 import { ItemSanitizeModal } from './ItemSanitizeModal.js';
 
@@ -80,16 +81,10 @@ export function ItemsLibraryTab({
       </div>
 
       {translateProgress && (
-        <div className="cl-banner-info cl-stack" style={{ gap: 6 }} role="status" aria-live="polite">
-          <span>
-            {t('library.translatingProgress')}: {translateProgress.done} / {translateProgress.total}
-          </span>
-          <progress
-            value={translateProgress.done}
-            max={translateProgress.total}
-            style={{ width: '100%', accentColor: 'var(--cl-color-accent-primary)' }}
-          />
-        </div>
+        <TranslationProgressBanner
+          done={translateProgress.done}
+          total={translateProgress.total}
+        />
       )}
 
       {statusMsg && <div className="cl-banner-info">{statusMsg}</div>}

@@ -5,6 +5,7 @@ import type {
   UserDto,
 } from '@checklist/shared';
 import { libraryApi } from '../../api/library-endpoints.js';
+import { TranslationProgressBanner } from '../../components/TranslationProgressBanner.js';
 import { useLocale } from '../../context/LocaleContext.js';
 
 export interface EmployeeEditorModalProps {
@@ -79,6 +80,14 @@ export function EmployeeEditorModal({
     return customers.filter((c) => c.customerName.toLowerCase().includes(q));
   }, [customers, custSearch]);
 
+  const customerStatusLabel = (status: string): string => {
+    if (status === 'active') return t('status.active');
+    if (status === 'inactive') return t('status.inactive');
+    if (status === 'inactivity_warned') return t('status.inactivity_warned');
+    if (status === 'purged') return t('status.purged');
+    return status;
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -131,32 +140,34 @@ export function EmployeeEditorModal({
           {isEditing && (
             <div className="cl-row" style={{ gap: 6 }}>
               <span className="cl-badge cl-badge-accent">
-                {(employee.hoursPerMonth ?? 0).toFixed(1)} h/mo
+                {t('employee.hoursPerMonthBadge', { hours: (employee.hoursPerMonth ?? 0).toFixed(1) })}
               </span>
-              <span className="cl-badge">Last: {formatIsoDate(employee.lastJobDate)}</span>
+              <span className="cl-badge">
+                {t('employee.lastBadge', { date: formatIsoDate(employee.lastJobDate) })}
+              </span>
             </div>
           )}
         </div>
 
         <div className="cl-grid-2">
           <label className="cl-stack" style={{ gap: 4 }}>
-            <span className="cl-label">Display Name</span>
+            <span className="cl-label">{t('employee.displayName')}</span>
             <input className="cl-input" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
           </label>
           <label className="cl-stack" style={{ gap: 4 }}>
-            <span className="cl-label">Email</span>
+            <span className="cl-label">{t('employee.email')}</span>
             <input className="cl-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
           <label className="cl-stack" style={{ gap: 4 }}>
-            <span className="cl-label">Given Name</span>
+            <span className="cl-label">{t('employee.givenName')}</span>
             <input className="cl-input" value={givenName} onChange={(e) => setGivenName(e.target.value)} />
           </label>
           <label className="cl-stack" style={{ gap: 4 }}>
-            <span className="cl-label">Family Name</span>
+            <span className="cl-label">{t('employee.familyName')}</span>
             <input className="cl-input" value={familyName} onChange={(e) => setFamilyName(e.target.value)} />
           </label>
           <label className="cl-stack" style={{ gap: 4 }}>
-            <span className="cl-label">Phone</span>
+            <span className="cl-label">{t('employee.phone')}</span>
             <input className="cl-input" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </label>
           <label className="cl-row" style={{ gap: 6, alignSelf: 'end', paddingBottom: 8 }}>
@@ -169,9 +180,9 @@ export function EmployeeEditorModal({
           <>
             <div className="cl-row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
               <div className="cl-row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                <span className="cl-label">Linked User:</span>
+                <span className="cl-label">{t('employee.linkedUser')}:</span>
                 {linkedUsers.length === 0 ? (
-                  <span className="cl-muted">None</span>
+                  <span className="cl-muted">{t('employee.none')}</span>
                 ) : (
                   linkedUsers.map((u) => (
                     <span key={u.id} className="cl-badge">@{u.username}</span>
@@ -190,7 +201,7 @@ export function EmployeeEditorModal({
                   void handleLinkUser(val);
                 }}
               >
-                <option value="">+ Link User</option>
+                <option value="">{t('employee.linkUserPlaceholder')}</option>
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>
                     @{u.username} ({u.displayName})
@@ -202,13 +213,13 @@ export function EmployeeEditorModal({
             <div className="cl-stack" style={{ gap: 8, paddingTop: 8, borderTop: '1px solid var(--cl-border)' }}>
               <div className="cl-row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
                 <span className="cl-label">
-                  Customers worked for ({filteredCustomers.length}
+                  {t('employee.customersWorkedFor')} ({filteredCustomers.length}
                   {filteredCustomers.length !== customers.length ? ` / ${customers.length}` : ''})
                 </span>
                 <input
                   className="cl-input"
                   style={{ width: 220 }}
-                  placeholder="Filter customers..."
+                  placeholder={t('employee.filterCustomers')}
                   value={custSearch}
                   onChange={(e) => setCustSearch(e.target.value)}
                 />
@@ -222,16 +233,16 @@ export function EmployeeEditorModal({
                   padding: '0 var(--cl-space-3)',
                 }}
               >
-                <span className="cl-label">Customer</span>
-                <span className="cl-label">Last Job</span>
-                <span className="cl-label" style={{ textAlign: 'right' }}>Visits</span>
-                <span className="cl-label" style={{ textAlign: 'right' }}>Hours (30d)</span>
+                <span className="cl-label">{t('employee.colCustomer')}</span>
+                <span className="cl-label">{t('employee.colLastJob')}</span>
+                <span className="cl-label" style={{ textAlign: 'right' }}>{t('employee.colVisits')}</span>
+                <span className="cl-label" style={{ textAlign: 'right' }}>{t('employee.colHours30d')}</span>
               </div>
 
               {loadingCust ? (
-                <div className="cl-muted" style={{ padding: '8px 12px' }}>Loading customers...</div>
+                <TranslationProgressBanner label={t('employee.loadingCustomers')} />
               ) : filteredCustomers.length === 0 ? (
-                <div className="cl-muted" style={{ padding: '8px 12px' }}>No matching customers found.</div>
+                <div className="cl-muted" style={{ padding: '8px 12px' }}>{t('employee.noMatchingCustomers')}</div>
               ) : (
                 <ul className="cl-list" style={{ maxHeight: 240, overflowY: 'auto' }}>
                   {filteredCustomers.map((c) => (
@@ -250,7 +261,7 @@ export function EmployeeEditorModal({
                           {c.customerName}
                         </strong>
                         {c.customerStatus !== 'active' && (
-                          <span className="cl-badge">{c.customerStatus}</span>
+                          <span className="cl-badge">{customerStatusLabel(c.customerStatus)}</span>
                         )}
                       </div>
                       <span className="cl-mono cl-muted">{formatIsoDate(c.lastJobDate)}</span>

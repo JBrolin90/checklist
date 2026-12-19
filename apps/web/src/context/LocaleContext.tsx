@@ -42,6 +42,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     apiClient.setLocale(locale);
     if (typeof document !== 'undefined') {
       document.documentElement.lang = locale;
+      document.title = t(locale, 'app.documentTitle');
     }
   }, [locale]);
 

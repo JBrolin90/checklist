@@ -11,6 +11,7 @@ import { api } from '../../../api/endpoints.js';
 import { libraryApi } from '../../../api/library-endpoints.js';
 import { useAuth } from '../../../context/AuthContext.js';
 import { useLocale } from '../../../context/LocaleContext.js';
+import { TranslationProgressBanner } from '../../../components/TranslationProgressBanner.js';
 import { ItemsLibraryTab } from './ItemsLibraryTab.js';
 import { JobTypesLibraryTab } from './JobTypesLibraryTab.js';
 import { PremiseTypesLibraryTab } from './PremiseTypesLibraryTab.js';
@@ -130,11 +131,7 @@ export function LibraryPanel() {
         )}
       </div>
 
-      {loading && (
-        <div className="cl-banner-info" role="status" aria-live="polite">
-          {t('library.translating')}
-        </div>
-      )}
+      {loading && <TranslationProgressBanner label={t('library.translating')} />}
       {error && <div className="cl-error">{error}</div>}
       {seedInfo && <div className="cl-banner-info cl-mono">{seedInfo}</div>}
 

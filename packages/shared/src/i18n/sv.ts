@@ -1,3 +1,4 @@
+import { svExtMessages } from './sv-ext.js';
 import type { TranslationBundle } from './en.js';
 
 export const svMessages: TranslationBundle = {
@@ -287,4 +288,5 @@ export const svMessages: TranslationBundle = {
   'error.unknownError': 'Ett oväntat fel inträffade.',
   'error.invalidOtp': 'Ogiltig eller utgången aktiveringskod.',
   'error.invalidCredentials': 'Felaktigt användarnamn eller lösenord.',
+  ...svExtMessages,
 };
