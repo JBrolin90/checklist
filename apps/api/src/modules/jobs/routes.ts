@@ -36,6 +36,7 @@ const jobListQuerySchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must use YYYY-MM-DD format')
     .optional(),
+  scope: z.enum(['date', 'active']).optional(),
   lang: z.string().optional(),
   locale: z.string().optional(),
 });
@@ -90,7 +91,7 @@ export async function registerJobRoutes(app: FastifyInstance, ctx: ApiContext): 
   app.get('/api/v1/jobs', async (request) => {
     const actor = getAuthUser(request);
     const query = parseOrThrow(jobListQuerySchema, request.query ?? {});
-    const jobs = await ctx.jobService.listJobsForActor(actor, query.date);
+    const jobs = await ctx.jobService.listJobsForActor(actor, query.date, query.scope);
     return {
       serverTimestamp: ctx.clock.now().toISOString(),
       jobs: jobs.map((j) => sanitizeJobSummaryForActor(actor, j)),

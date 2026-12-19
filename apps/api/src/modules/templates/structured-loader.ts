@@ -4,8 +4,6 @@ import {
   type ChecklistAddonDto,
   type JobPriceSnapshotDto,
   type LayeredTemplateLayer,
-  type RoomBlockDto,
-  type RoomBlockItemDto,
   type SiteAddonConfigDto,
   type SiteRoomDto,
   type StructuredResolveResult,
@@ -14,7 +12,10 @@ import {
 } from '@checklist/shared';
 import type { ApiRepos } from '../../types.js';
 import { toLocale } from '../jobs/snapshot.js';
-import { getAncestorRoomBlocks } from '../catalog/room-block-inheritance.js';
+import {
+  applySiteRoomItemOverridesToResolved,
+  loadEffectiveRoomBlocks,
+} from './room-block-items-loader.js';
 
 export async function loadTemplateInheritanceLayers(
   repos: ApiRepos,
@@ -71,7 +72,7 @@ export interface ResolveSiteContextParams {
   repos: ApiRepos;
   tenantId: string;
   siteId: string;
-  templateId: string;
+  templateId: string | null;
   jobTypeId?: string | null;
   visitNumber?: number;
   scheduledDate?: string;
@@ -85,13 +86,14 @@ export async function resolveSiteStructuredEstimate(params: ResolveSiteContextPa
   resolvedAddons: Array<{ addon: ChecklistAddonDto; quantity: number; siteConfig?: SiteAddonConfigDto | null }>;
 }> {
   const { repos, tenantId, siteId, templateId } = params;
-  const [site, tenant, templateLayers, siteRoomsRaw, siteOverrides, siteAddonConfigsRaw, allAddons, completions] =
+  const [site, tenant, templateLayers, siteRoomsRaw, siteOverrides, roomItemOverrides, siteAddonConfigsRaw, allAddons, completions] =
     await Promise.all([
       repos.master.findSiteById(tenantId, siteId),
       repos.auth.findTenantById(tenantId),
-      loadTemplateInheritanceLayers(repos, tenantId, templateId),
+      templateId ? loadTemplateInheritanceLayers(repos, tenantId, templateId) : Promise.resolve([]),
       repos.siteStructure.listSiteRooms(tenantId, siteId, true),
-      repos.template.listSiteOverrides(tenantId, siteId, templateId, true),
+      templateId ? repos.template.listSiteOverrides(tenantId, siteId, templateId, true) : Promise.resolve([]),
+      repos.siteStructure.listSiteRoomItemOverridesBySite(tenantId, siteId),
       repos.siteStructure.listSiteAddonConfigs(tenantId, siteId, true),
       repos.catalog.listAddons(tenantId, true),
       repos.siteStructure.listSiteItemCompletions(tenantId, siteId),
@@ -103,40 +105,18 @@ export async function resolveSiteStructuredEstimate(params: ResolveSiteContextPa
     ? await repos.master.findJobTypeById(tenantId, effectiveJobTypeId)
     : null;
 
-  const [blocksRaw, allBlockItemsRaw, addonItemsRaw] = await Promise.all([
+  const [blocksRaw, addonItemsRaw] = await Promise.all([
     repos.catalog.listRoomBlocks(tenantId, true),
-    repos.catalog.listRoomBlockItems(tenantId, undefined, true),
     allAddons.length > 0
       ? repos.catalog.listAddonItems(tenantId, allAddons.map((a) => a.id))
       : Promise.resolve([]),
   ]);
 
-  const blockItemsByBlock = new Map<string, RoomBlockItemDto[]>();
-  for (const bi of allBlockItemsRaw) {
-    const arr = blockItemsByBlock.get(bi.roomBlockId) ?? [];
-    arr.push({ ...bi, sourceLanguage: toLocale(bi.sourceLanguage) });
-    blockItemsByBlock.set(bi.roomBlockId, arr);
-  }
-
-  const rawById = new Map(blocksRaw.map((b) => [b.id, b]));
-  const roomBlocksById = new Map<string, RoomBlockDto & { items: RoomBlockItemDto[] }>();
-  for (const blk of blocksRaw) {
-    const ownItems = blockItemsByBlock.get(blk.id) ?? [];
-    const seenKeys = new Set(ownItems.map((i) => i.itemKey));
-    const mergedItems: RoomBlockItemDto[] = [...ownItems];
-    for (const anc of getAncestorRoomBlocks(blk.id, rawById)) {
-      for (const item of blockItemsByBlock.get(anc.id) ?? []) {
-        if (seenKeys.has(item.itemKey)) continue;
-        seenKeys.add(item.itemKey);
-        mergedItems.push(item);
-      }
-    }
-    roomBlocksById.set(blk.id, {
-      ...blk,
-      sourceLanguage: toLocale(blk.sourceLanguage),
-      items: mergedItems,
-    });
-  }
+  const { roomBlocksById, catalogItemById } = await loadEffectiveRoomBlocks(
+    repos,
+    tenantId,
+    blocksRaw,
+  );
 
   const addonItemsByAddon = new Map<string, typeof addonItemsRaw>();
   for (const ai of addonItemsRaw) {
@@ -176,8 +156,33 @@ export async function resolveSiteStructuredEstimate(params: ResolveSiteContextPa
   for (const c of completions) lastCompletedAtByKey.set(c.itemKey, c.lastCompletedAt.toISOString());
 
   const visitNumber = params.visitNumber ?? (site ? site.completedVisitCount + 1 : 1);
-  const resolved = resolveStructuredChecklist({
-    templateLayers,
+  const coveredBlockIds = new Set(
+    templateLayers.flatMap((l) => l.blocks.filter((b) => b.isActive !== false).map((b) => b.roomBlockId)),
+  );
+  const uncoveredBlockIds = [
+    ...new Set(siteRooms.map((r) => r.roomBlockId).filter((id) => !coveredBlockIds.has(id))),
+  ];
+  const effectiveLayers: LayeredTemplateLayer[] =
+    uncoveredBlockIds.length > 0
+      ? [
+          ...templateLayers,
+          {
+            templateId: templateId ?? 'site-rooms',
+            items: [],
+            blocks: uncoveredBlockIds.map((roomBlockId, idx) => ({
+              id: `site-block-${roomBlockId}`,
+              templateId: templateId ?? 'site-rooms',
+              roomBlockId,
+              defaultQuantity: 1,
+              sortOrder: 1000 + idx * 10,
+              isActive: true,
+            })),
+          },
+        ]
+      : templateLayers;
+
+  const resolvedBase = resolveStructuredChecklist({
+    templateLayers: effectiveLayers,
     roomBlocksById,
     siteRooms,
     siteOverrides: siteOverrides.map((o) => ({
@@ -201,6 +206,12 @@ export async function resolveSiteStructuredEstimate(params: ResolveSiteContextPa
         }
       : null,
   });
+  const resolved = applySiteRoomItemOverridesToResolved(
+    resolvedBase,
+    roomItemOverrides,
+    siteRooms,
+    catalogItemById,
+  );
 
   // Collect applied add-ons from resolved items + explicit/recurring addons for price estimation
   const usedAddonMap = new Map<string, { addon: ChecklistAddonDto; quantity: number; siteConfig?: SiteAddonConfigDto | null }>();

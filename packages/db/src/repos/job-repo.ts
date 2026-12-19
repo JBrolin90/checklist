@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, or } from 'drizzle-orm';
 import type { ChecklistItemOrigin, FrequencyType, JobPriceSnapshotDto } from '@checklist/shared';
 import type { ChecklistDb } from '../client.js';
 import {
@@ -77,6 +77,22 @@ export function createJobRepo(db: ChecklistDb) {
         .from(jobs)
         .where(and(eq(jobs.tenantId, tenantId), eq(jobs.scheduledDate, scheduledDate)))
         .orderBy(asc(jobs.scheduledStartTime), asc(jobs.createdAt));
+    },
+
+    async listActiveAndTodayJobs(tenantId: string, todayIso: string) {
+      return db
+        .select()
+        .from(jobs)
+        .where(
+          and(
+            eq(jobs.tenantId, tenantId),
+            or(
+              inArray(jobs.status, ['scheduled', 'in_progress', 'awaiting_signoff']),
+              and(eq(jobs.status, 'completed'), eq(jobs.scheduledDate, todayIso)),
+            ),
+          ),
+        )
+        .orderBy(asc(jobs.scheduledDate), asc(jobs.scheduledStartTime), asc(jobs.createdAt));
     },
 
     async listJobsForEmployeeOnDate(tenantId: string, employeeUserId: string, scheduledDate: string) {

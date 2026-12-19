@@ -213,9 +213,12 @@ export class JobService {
     return details;
   }
 
-  async listJobsForActor(actor: AuthUser, date?: string) {
+  async listJobsForActor(actor: AuthUser, date?: string, scope?: 'date' | 'active') {
     const targetDate = date ?? this.deps.clock.now().toISOString().slice(0, 10);
     if (hasRole(actor, 'ops_lead', 'sys_admin')) {
+      if (scope === 'active' && !date) {
+        return this.deps.repos.job.listActiveAndTodayJobs(actor.tenantId, targetDate);
+      }
       return this.deps.repos.job.listJobsByDate(actor.tenantId, targetDate);
     }
     const merged = new Map<

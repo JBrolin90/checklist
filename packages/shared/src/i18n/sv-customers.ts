@@ -181,4 +181,11 @@ export const svCustomersMessages = {
   'jobs.proposedFromHistory': 'Föreslagen från senaste besök',
   'jobs.uninvitedCleanerHint': 'Föreslagen medarbetare ({{name}}) har inget användarkonto ännu — bjud in under Medarbetare.',
   'jobs.noScheduledJobs': 'Inga uppdrag schemalagda för detta datum.',
+  'jobs.viewChecklist': 'Visa checklista',
+  'jobs.checklistModalTitle': 'Uppdragschecklista',
+  'jobs.scopeActiveToday': 'Schemalagda, pågående & idag',
+  'jobs.scopeByDate': 'Per datum',
+  'jobs.assignedCrew': 'Tilldelad personal',
+  'jobs.emptyChecklist': 'Inga checklistpunkter hittades för detta uppdrag.',
+  'jobs.noActiveJobs': 'Inga schemalagda, pågående eller avslutade uppdrag idag.',
 } as const;

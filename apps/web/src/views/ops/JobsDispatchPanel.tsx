@@ -11,6 +11,7 @@ import { libraryApi } from '../../api/library-endpoints.js';
 import type { CustomerDto, JobDto, JobTypeDto, SiteDto, UserDto } from '../../api/types.js';
 import { useLocale } from '../../context/LocaleContext.js';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh.js';
+import { JobChecklistModal } from './JobChecklistModal.js';
 import { JobsLiveMonitorCard } from './JobsLiveMonitorCard.js';
 import {
   proposeCrewForSite,
@@ -39,7 +40,9 @@ export function JobsDispatchPanel() {
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
   const [scheduledDate, setScheduledDate] = useState(todayIsoDate);
   const [scheduledStartTime, setScheduledStartTime] = useState('09:00');
+  const [monitorScope, setMonitorScope] = useState<'active' | 'date'>('active');
   const [monitorDate, setMonitorDate] = useState(todayIsoDate);
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [selectedCrew, setSelectedCrew] = useState<string[]>([]);
   const [proposal, setProposal] = useState<CrewProposal>({ userIds: [], source: null, uninvitedCleanerName: null });
   const [signoffOverride, setSignoffOverride] = useState<'default' | 'yes' | 'no'>('default');
@@ -50,6 +53,8 @@ export function JobsDispatchPanel() {
   const rankedSites = useMemo(() => rankSitesByClosestSchedule(sites, customers, schedules, todayIso), [customers, schedules, sites, todayIso]);
   const hintBySite = useMemo(() => new Map(hints.map((h) => [h.siteId, h])), [hints]);
   const siteById = useMemo(() => new Map(sites.map((s) => [s.id, s])), [sites]);
+  const customerById = useMemo(() => new Map(customers.map((c) => [c.id, c])), [customers]);
+  const employeeById = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
   const jtById = useMemo(() => new Map(jobTypes.map((jt) => [jt.id, jt])), [jobTypes]);
 
   const applyProposalForSite = (
@@ -117,12 +122,14 @@ export function JobsDispatchPanel() {
   const loadJobs = useCallback(async () => {
     setError(null);
     try {
-      const res = await api.listJobs(monitorDate);
+      const res = await (monitorScope === 'active'
+        ? api.listJobs({ scope: 'active' })
+        : api.listJobs({ date: monitorDate }));
       setJobs(res.jobs);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
     }
-  }, [monitorDate, t]);
+  }, [monitorDate, monitorScope, t]);
 
   useEffect(() => {
     void loadMaster();
@@ -148,7 +155,7 @@ export function JobsDispatchPanel() {
           signoffOverride === 'default' ? null : signoffOverride === 'yes',
       });
       setSelectedAddonIds([]);
-      if (monitorDate !== scheduledDate) setMonitorDate(scheduledDate);
+      if (monitorScope === 'date' && monitorDate !== scheduledDate) setMonitorDate(scheduledDate);
       else await refreshNow();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
@@ -256,15 +263,35 @@ export function JobsDispatchPanel() {
 
       <JobsLiveMonitorCard
         jobs={jobs}
+        monitorScope={monitorScope}
+        onMonitorScopeChange={setMonitorScope}
         monitorDate={monitorDate}
         onMonitorDateChange={setMonitorDate}
         siteById={siteById}
         jtById={jtById}
+        onSelectJob={setSelectedJobId}
         lastRefreshedAt={lastRefreshedAt}
         refreshing={refreshing}
         secondsUntilNext={secondsUntilNext}
         onRefresh={refreshNow}
       />
+
+      {selectedJobId && (() => {
+        const job = jobs.find((j) => j.id === selectedJobId);
+        const site = job ? siteById.get(job.siteId) : undefined;
+        const cust = site?.customerId ? customerById.get(site.customerId) : undefined;
+        const jt = job ? jtById.get(job.jobTypeId) : undefined;
+        return (
+          <JobChecklistModal
+            jobId={selectedJobId}
+            siteName={site?.name}
+            customerName={cust?.name}
+            jobTypeName={jt?.translatedName ?? jt?.name}
+            usersById={employeeById}
+            onClose={() => setSelectedJobId(null)}
+          />
+        );
+      })()}
     </div>
   );
 }

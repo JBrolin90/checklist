@@ -55,10 +55,13 @@ export async function ensureJobSnapshot(repos: ApiRepos, tenantId: string, jobId
     ? await repos.template.findTemplateById(tenantId, resolution.templateId)
     : null;
   if (!template) {
-    return repos.job.createChecklistSnapshot(tenantId, jobId, [], {
-      estimatedMinutes: 0,
-      priceSnapshot: null,
-    });
+    const rooms = await repos.siteStructure.listSiteRooms(tenantId, job.siteId, true);
+    if (rooms.length === 0) {
+      return repos.job.createChecklistSnapshot(tenantId, jobId, [], {
+        estimatedMinutes: 0,
+        priceSnapshot: null,
+      });
+    }
   }
 
   const jobAddons = await repos.siteStructure.listJobAddons(tenantId, jobId);
@@ -66,7 +69,7 @@ export async function ensureJobSnapshot(repos: ApiRepos, tenantId: string, jobId
     repos,
     tenantId,
     siteId: job.siteId,
-    templateId: template.id,
+    templateId: template?.id ?? null,
     jobTypeId: job.jobTypeId,
     visitNumber: job.visitNumber,
     scheduledDate: job.scheduledDate,

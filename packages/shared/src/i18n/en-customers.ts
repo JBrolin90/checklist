@@ -181,4 +181,11 @@ export const enCustomersMessages = {
   'jobs.proposedFromHistory': 'Proposed from last visit',
   'jobs.uninvitedCleanerHint': 'Suggested cleaner ({{name}}) does not have a user account yet — invite them in Employees.',
   'jobs.noScheduledJobs': 'No jobs scheduled for this date.',
+  'jobs.viewChecklist': 'View Checklist',
+  'jobs.checklistModalTitle': 'Job Checklist',
+  'jobs.scopeActiveToday': 'Scheduled, Ongoing & Today',
+  'jobs.scopeByDate': 'By date',
+  'jobs.assignedCrew': 'Assigned Crew',
+  'jobs.emptyChecklist': 'No checklist items resolved for this job.',
+  'jobs.noActiveJobs': 'No scheduled, ongoing, or completed jobs for today.',
 } as const;

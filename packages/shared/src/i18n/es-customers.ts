@@ -181,4 +181,11 @@ export const esCustomersMessages = {
   'jobs.proposedFromHistory': 'Propuesto según última visita',
   'jobs.uninvitedCleanerHint': 'El empleado sugerido ({{name}}) aún no tiene cuenta — invítelo en Empleados.',
   'jobs.noScheduledJobs': 'No hay trabajos programados para esta fecha.',
+  'jobs.viewChecklist': 'Ver lista',
+  'jobs.checklistModalTitle': 'Lista del trabajo',
+  'jobs.scopeActiveToday': 'Programados, en curso y hoy',
+  'jobs.scopeByDate': 'Por fecha',
+  'jobs.assignedCrew': 'Personal asignado',
+  'jobs.emptyChecklist': 'No hay puntos de lista para este trabajo.',
+  'jobs.noActiveJobs': 'No hay trabajos programados, en curso ni completados hoy.',
 } as const;

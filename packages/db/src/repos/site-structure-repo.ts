@@ -8,6 +8,7 @@ import {
   siteRooms,
 } from '../schema/catalog.js';
 import { sites } from '../schema/core.js';
+import { siteRoomItemOverrides } from '../schema/library.js';
 
 export interface CreateSiteRoomInput {
   siteId: string;
@@ -227,6 +228,20 @@ export function createSiteStructureRepo(db: ChecklistDb) {
         .where(and(eq(sites.tenantId, tenantId), eq(sites.id, siteId)))
         .returning();
       return updated ?? null;
+    },
+
+    async listSiteRoomItemOverridesBySite(tenantId: string, siteId: string) {
+      const rows = await db
+        .select({ override: siteRoomItemOverrides })
+        .from(siteRoomItemOverrides)
+        .innerJoin(siteRooms, eq(siteRoomItemOverrides.siteRoomId, siteRooms.id))
+        .where(
+          and(
+            eq(siteRoomItemOverrides.tenantId, tenantId),
+            eq(siteRooms.siteId, siteId),
+          ),
+        );
+      return rows.map((r) => r.override);
     },
   };
 }

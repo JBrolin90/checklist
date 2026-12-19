@@ -204,8 +204,10 @@ export const api = {
       query: { date },
       includeLangQuery: true,
     }),
-  listJobs: (date?: string) =>
-    apiClient.request<JobListResponse>('/api/v1/jobs', { query: { date } }),
+  listJobs: (arg?: string | { date?: string; scope?: 'date' | 'active' }) =>
+    apiClient.request<JobListResponse>('/api/v1/jobs', {
+      query: typeof arg === 'string' ? { date: arg } : arg,
+    }),
   listSiteDispatchHints: () =>
     apiClient.request<{ hints: SiteDispatchHintDto[] }>('/api/v1/sites/dispatch-hints'),
   getJob: (jobId: string) =>
