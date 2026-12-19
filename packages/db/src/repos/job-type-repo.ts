@@ -6,6 +6,8 @@ import { jobTypes } from '../schema/core.js';
 export interface CreateJobTypeInput {
   code: string;
   name: string;
+  parentJobTypeId?: string | null;
+  aliases?: string[];
   description?: string | null;
   sourceLanguage?: string;
   pricingMode?: PricingMode;
@@ -25,8 +27,10 @@ export function createJobTypeRepo(db: ChecklistDb) {
         .insert(jobTypes)
         .values({
           tenantId,
+          parentJobTypeId: input.parentJobTypeId ?? null,
           code: input.code,
           name: input.name,
+          aliases: input.aliases ?? [],
           description: input.description ?? null,
           sourceLanguage: input.sourceLanguage ?? 'sv',
           pricingMode: input.pricingMode ?? 'hourly',
@@ -69,6 +73,8 @@ export function createJobTypeRepo(db: ChecklistDb) {
       jobTypeId: string,
       patch: Partial<{
         name: string;
+        parentJobTypeId: string | null;
+        aliases: string[];
         description: string | null;
         sourceLanguage: string;
         pricingMode: PricingMode;

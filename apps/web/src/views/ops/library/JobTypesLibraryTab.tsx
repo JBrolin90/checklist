@@ -1,15 +1,8 @@
-import { useState, type FormEvent } from 'react';
-import {
-  PRICING_MODES,
-  ROOM_CATEGORIES,
-  formatSekFromOre,
-  type JobTypeDto,
-  type PricingMode,
-  type RoomCategory,
-} from '@checklist/shared';
-import { api } from '../../../api/endpoints.js';
+import { useState } from 'react';
+import { formatSekFromOre, type JobTypeDto, type RoomCategory } from '@checklist/shared';
 import { libraryApi } from '../../../api/library-endpoints.js';
 import { useLocale } from '../../../context/LocaleContext.js';
+import { JobTypeEditorModal } from './JobTypeEditorModal.js';
 import { LibraryEntitySanitizeModal } from './LibraryEntitySanitizeModal.js';
 
 export interface JobTypesLibraryTabProps {
@@ -18,47 +11,35 @@ export interface JobTypesLibraryTabProps {
   onError: (msg: string) => void;
 }
 
+const GRID_COLS = '160px minmax(200px, 1fr) 120px 160px 64px 160px';
+
 export function JobTypesLibraryTab({ jobTypes, onChanged, onError }: JobTypesLibraryTabProps) {
-  const { locale, t } = useLocale();
-  const [showHidden, setShowHidden] = useState(true);
-  const [showCreate, setShowCreate] = useState(false);
+  const { t } = useLocale();
+  const [showHidden, setShowHidden] = useState(false);
+  const [editing, setEditing] = useState<JobTypeDto | 'new' | null>(null);
   const [showSanitize, setShowSanitize] = useState(false);
-  const [code, setCode] = useState('');
-  const [name, setName] = useState('');
-  const [cat, setCat] = useState<RoomCategory>('residential');
-  const [pricingMode, setPricingMode] = useState<PricingMode>('hourly');
-  const [hourlySek, setHourlySek] = useState(680);
-  const [isRut, setIsRut] = useState(true);
 
+  const byId = new Map(jobTypes.map((jt) => [jt.id, jt]));
   const visible = showHidden ? jobTypes : jobTypes.filter((jt) => jt.isActive);
+  const hiddenCount = jobTypes.filter((j) => !j.isActive).length;
 
-  const handlePatch = async (
-    id: string,
-    patch: { isActive?: boolean; category?: RoomCategory | null; defaultIsRutEligible?: boolean },
-  ) => {
-    try {
-      await libraryApi.updateJobType(id, patch);
-      await onChanged();
-    } catch (err) {
-      onError(err instanceof Error ? err.message : t('error.unknownError'));
+  const resolveInheritedHourly = (jt: JobTypeDto): { ore: number | null; inherited: boolean } => {
+    if (jt.defaultHourlyRateOre != null) return { ore: jt.defaultHourlyRateOre, inherited: false };
+    let cursor = jt.parentJobTypeId ? byId.get(jt.parentJobTypeId) : undefined;
+    const seen = new Set<string>([jt.id]);
+    while (cursor && !seen.has(cursor.id)) {
+      seen.add(cursor.id);
+      if (cursor.defaultHourlyRateOre != null) {
+        return { ore: cursor.defaultHourlyRateOre, inherited: true };
+      }
+      cursor = cursor.parentJobTypeId ? byId.get(cursor.parentJobTypeId) : undefined;
     }
+    return { ore: null, inherited: false };
   };
 
-  const handleCreate = async (e: FormEvent) => {
-    e.preventDefault();
+  const handleToggleActive = async (jt: JobTypeDto) => {
     try {
-      await api.createJobType({
-        code: code.trim(),
-        name: name.trim(),
-        sourceLanguage: locale,
-        pricingMode,
-        defaultHourlyRateOre: Math.round(hourlySek * 100),
-        defaultIsRutEligible: isRut,
-        category: cat,
-      });
-      setCode('');
-      setName('');
-      setShowCreate(false);
+      await libraryApi.updateJobType(jt.id, { isActive: !jt.isActive });
       await onChanged();
     } catch (err) {
       onError(err instanceof Error ? err.message : t('error.unknownError'));
@@ -70,77 +51,110 @@ export function JobTypesLibraryTab({ jobTypes, onChanged, onError }: JobTypesLib
       <div className="cl-row-between">
         <label className="cl-row cl-muted" style={{ gap: 6 }}>
           <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />
-          <span>Show hidden ({jobTypes.filter((j) => !j.isActive).length})</span>
+          <span>Show hidden ({hiddenCount})</span>
         </label>
         <div className="cl-row">
           <button type="button" className="cl-btn" onClick={() => setShowSanitize(true)}>
             {t('library.sanitizeShort')}
           </button>
-          <button type="button" className="cl-btn cl-btn-primary" onClick={() => setShowCreate(true)}>
+          <button type="button" className="cl-btn cl-btn-primary" onClick={() => setEditing('new')}>
             + {t('library.newJobType')}
           </button>
         </div>
       </div>
 
-      {showCreate && (
-        <div className="cl-modal-backdrop" onClick={() => setShowCreate(false)}>
-          <form className="cl-card cl-modal-card cl-stack" onClick={(e) => e.stopPropagation()} onSubmit={(e) => void handleCreate(e)}>
-            <h3 style={{ margin: 0 }}>{t('library.newJobType')}</h3>
-            <div className="cl-grid-2">
-              <input className="cl-input cl-mono" placeholder="code" required value={code} onChange={(e) => setCode(e.target.value)} />
-              <input className="cl-input" placeholder="Name" required value={name} onChange={(e) => setName(e.target.value)} />
-              <select className="cl-select" value={cat} onChange={(e) => setCat(e.target.value as RoomCategory)}>
-                {ROOM_CATEGORIES.map((c) => <option key={c} value={c}>{t(`roomCategory.${c}`)}</option>)}
-              </select>
-              <select className="cl-select" value={pricingMode} onChange={(e) => setPricingMode(e.target.value as PricingMode)}>
-                {PRICING_MODES.map((m) => <option key={m} value={m}>{m}</option>)}
-              </select>
-              <input type="number" className="cl-input" min={0} value={hourlySek} onChange={(e) => setHourlySek(Number(e.target.value))} title="SEK/h" />
-              <label className="cl-row" style={{ gap: 4 }}><input type="checkbox" checked={isRut} onChange={(e) => setIsRut(e.target.checked)} /><span>RUT (private)</span></label>
-            </div>
-            <div className="cl-row">
-              <button type="submit" className="cl-btn cl-btn-primary">{t('common.save')}</button>
-              <button type="button" className="cl-btn" onClick={() => setShowCreate(false)}>{t('common.cancel')}</button>
-            </div>
-          </form>
-        </div>
-      )}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: GRID_COLS,
+          gap: 'var(--cl-space-2)',
+          padding: '0 var(--cl-space-3)',
+          alignItems: 'center',
+        }}
+      >
+        <span className="cl-label">{t('library.colId')}</span>
+        <span className="cl-label">Job Type</span>
+        <span className="cl-label">Category</span>
+        <span className="cl-label">Pricing</span>
+        <span className="cl-label">RUT</span>
+        <span className="cl-label" style={{ textAlign: 'right' }}>{t('library.colActions')}</span>
+      </div>
 
       <ul className="cl-list">
-        {visible.map((jt) => (
-          <li key={jt.id} className={`cl-list-item cl-row-between ${jt.isActive ? '' : 'cl-list-item-excluded'}`}>
-            <div className="cl-stack" style={{ gap: 2 }}>
-              <strong>{jt.translatedName ?? jt.name}</strong>
-              <span className="cl-muted">
-                {jt.translatedDescription ?? jt.description ?? jt.code}
-              </span>
-            </div>
-            <div className="cl-row">
-              <select
-                className="cl-select"
-                style={{ width: 'auto' }}
-                value={jt.category ?? ''}
-                onChange={(e) =>
-                  void handlePatch(jt.id, { category: (e.target.value || null) as RoomCategory | null })
-                }
-              >
-                <option value="">—</option>
-                {ROOM_CATEGORIES.map((c) => <option key={c} value={c}>{t(`roomCategory.${c}`)}</option>)}
-              </select>
-              {jt.defaultHourlyRateOre ? (
-                <span className="cl-badge cl-badge-accent">{formatSekFromOre(jt.defaultHourlyRateOre)}/h</span>
-              ) : null}
-              <button
-                type="button"
-                className={`cl-btn cl-btn-sm ${jt.isActive ? '' : 'cl-btn-primary'}`}
-                onClick={() => void handlePatch(jt.id, { isActive: !jt.isActive })}
-              >
-                {jt.isActive ? t('library.visible') : t('library.hidden')}
-              </button>
-            </div>
-          </li>
-        ))}
+        {visible.map((jt) => {
+          const parent = jt.parentJobTypeId ? byId.get(jt.parentJobTypeId) : undefined;
+          const hourly = resolveInheritedHourly(jt);
+          const aliases = jt.aliases ?? [];
+          const cat = (jt.category ?? parent?.category ?? null) as RoomCategory | null;
+          return (
+            <li
+              key={jt.id}
+              className={`cl-list-item ${jt.isActive ? '' : 'cl-list-item-excluded'}`}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: GRID_COLS,
+                gap: 'var(--cl-space-2)',
+                alignItems: 'center',
+              }}
+            >
+              <span className="cl-mono cl-muted">{jt.code}</span>
+              <div className="cl-stack" style={{ gap: 3 }}>
+                <div className="cl-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <strong>{jt.translatedName ?? jt.name}</strong>
+                  {parent && (
+                    <span className="cl-badge" title={`Inherits from ${parent.name}`}>
+                      ↳ {parent.translatedName ?? parent.name}
+                    </span>
+                  )}
+                </div>
+                {aliases.length > 0 && (
+                  <div className="cl-row" style={{ gap: 4, flexWrap: 'wrap' }}>
+                    <span className="cl-muted" style={{ fontSize: 12 }}>Aliases:</span>
+                    {aliases.map((alias) => (
+                      <span key={alias} className="cl-badge">{alias}</span>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <span>{cat ? t(`roomCategory.${cat}`) : '—'}</span>
+              <div className="cl-row" style={{ gap: 4, flexWrap: 'wrap' }}>
+                {hourly.ore != null ? (
+                  <span className="cl-badge cl-badge-accent">
+                    {formatSekFromOre(hourly.ore)}/h{hourly.inherited ? ' (inh.)' : ''}
+                  </span>
+                ) : null}
+                {jt.defaultPerSqmRateOre != null ? (
+                  <span className="cl-badge">{formatSekFromOre(jt.defaultPerSqmRateOre)}/m²</span>
+                ) : null}
+                {hourly.ore == null && jt.defaultPerSqmRateOre == null ? '—' : null}
+              </div>
+              <span>{jt.defaultIsRutEligible ? 'RUT' : '—'}</span>
+              <div className="cl-row" style={{ justifyContent: 'flex-end', gap: 6 }}>
+                <button type="button" className="cl-btn cl-btn-sm" onClick={() => setEditing(jt)}>
+                  {t('common.edit')}
+                </button>
+                <button
+                  type="button"
+                  className={`cl-btn cl-btn-sm ${jt.isActive ? '' : 'cl-btn-primary'}`}
+                  onClick={() => void handleToggleActive(jt)}
+                >
+                  {jt.isActive ? t('library.visible') : t('library.hidden')}
+                </button>
+              </div>
+            </li>
+          );
+        })}
       </ul>
+
+      {editing !== null && (
+        <JobTypeEditorModal
+          jobType={editing === 'new' ? null : editing}
+          allJobTypes={jobTypes}
+          onClose={() => setEditing(null)}
+          onSaved={onChanged}
+          onError={onError}
+        />
+      )}
 
       {showSanitize && (
         <LibraryEntitySanitizeModal

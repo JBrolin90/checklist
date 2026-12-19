@@ -33,8 +33,10 @@ export const jobTypes = pgTable(
     tenantId: uuid('tenant_id')
       .notNull()
       .references(() => tenants.id, { onDelete: 'cascade' }),
+    parentJobTypeId: uuid('parent_job_type_id'),
     code: text('code').notNull(),
     name: text('name').notNull(),
+    aliases: text('aliases').array().notNull().default(sql`'{}'::text[]`),
     description: text('description'),
     sourceLanguage: text('source_language').notNull().default('sv'),
     pricingMode: text('pricing_mode').$type<PricingMode>().notNull().default('hourly'),

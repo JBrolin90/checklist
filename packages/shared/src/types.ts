@@ -155,8 +155,10 @@ export interface SiteDto {
 export interface JobTypeDto {
   id: string;
   tenantId: string;
+  parentJobTypeId?: string | null;
   code: string;
   name: string;
+  aliases?: string[];
   sourceLanguage: SupportedLocale;
   translatedName?: string;
   translated?: boolean;
@@ -168,6 +170,7 @@ export interface JobTypeDto {
   defaultIsRutEligible?: boolean;
   vatRateBps?: number;
   category?: 'residential' | 'commercial' | 'property' | null;
+  linkedTemplateCount?: number;
   isActive: boolean;
   externalSource: string | null;
   externalId: string | null;

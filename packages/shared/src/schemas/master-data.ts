@@ -90,6 +90,8 @@ export const createJobTypeRequestSchema = z.object({
     .max(64)
     .regex(/^[a-zA-Z0-9._-]+$/),
   name: z.string().trim().min(1).max(200),
+  parentJobTypeId: z.string().uuid().nullable().optional(),
+  aliases: z.array(z.string().trim().min(1).max(120)).max(30).default([]),
   sourceLanguage: supportedLocaleSchema.default('sv'),
   description: z.string().trim().max(1000).nullable().optional(),
   pricingMode: pricingModeSchema.default('hourly'),
@@ -102,7 +104,10 @@ export const createJobTypeRequestSchema = z.object({
 
 export const updateJobTypeRequestSchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
+  parentJobTypeId: z.string().uuid().nullable().optional(),
+  aliases: z.array(z.string().trim().min(1).max(120)).max(30).optional(),
   sourceLanguage: supportedLocaleSchema.optional(),
+  editingLanguage: supportedLocaleSchema.optional(),
   description: z.string().trim().max(1000).nullable().optional(),
   pricingMode: pricingModeSchema.optional(),
   defaultHourlyRateOre: z.number().int().min(0).max(10_000_000).nullable().optional(),

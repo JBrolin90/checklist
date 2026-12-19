@@ -5,6 +5,7 @@ import {
   SWEDISH_CATALOG_ITEM_TRANSLATIONS,
   type SeedTranslationEntry,
 } from './swedish-catalog-translations-items.js';
+import { SWEDISH_CATALOG_JOB_TYPE_TRANSLATIONS } from './swedish-catalog-job-type-translations.js';
 import { SWEDISH_CATALOG_TEMPLATE_TRANSLATIONS } from './swedish-catalog-template-translations.js';
 
 export type { SeedTranslationEntry } from './swedish-catalog-translations-items.js';
@@ -214,6 +215,7 @@ const SWEDISH_CATALOG_META_TRANSLATIONS: SeedTranslationEntry[] = [
 
 export const ALL_SWEDISH_CATALOG_TRANSLATIONS: SeedTranslationEntry[] = [
   ...SWEDISH_CATALOG_META_TRANSLATIONS,
+  ...SWEDISH_CATALOG_JOB_TYPE_TRANSLATIONS,
   ...SWEDISH_CATALOG_TEMPLATE_TRANSLATIONS,
   ...SWEDISH_CATALOG_ITEM_TRANSLATIONS,
 ];

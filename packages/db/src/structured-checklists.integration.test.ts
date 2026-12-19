@@ -77,6 +77,17 @@ describe('@checklist/db structured checklists integration', () => {
     // Tenant B remains completely isolated
     expect(await catalog.listRoomBlocks(tenantB.id)).toHaveLength(0);
 
+    // Verify 12 job types including inheritance (Vårstädning -> Storstädning) and aliases
+    const jobTypes = await master.listJobTypes(tenantA.id);
+    expect(jobTypes).toHaveLength(12);
+    const storJt = jobTypes.find((j) => j.code === 'storstadning');
+    const varJt = jobTypes.find((j) => j.code === 'varstadning');
+    const hemJt = jobTypes.find((j) => j.code === 'hemstadning');
+    const provJt = jobTypes.find((j) => j.code === 'provstadning');
+    expect(storJt?.aliases).toEqual(['Vårstädning', 'Julstädning']);
+    expect(varJt?.parentJobTypeId).toBe(storJt!.id);
+    expect(provJt?.parentJobTypeId).toBe(hemJt!.id);
+
     // Verify 12 premise types across residential, commercial, and property categories
     const templates = await tplRepo.listTemplates(tenantA.id);
     expect(templates).toHaveLength(12);

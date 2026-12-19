@@ -1,9 +1,12 @@
-import type { AddonPricingMode, PricingMode } from '@checklist/shared';
+import type { AddonPricingMode, PricingMode, RoomCategory } from '@checklist/shared';
 
 export interface SeedJobTypeDef {
   code: string;
   name: string;
   description: string;
+  category: RoomCategory;
+  parentJobTypeCode?: string;
+  aliases?: string[];
   pricingMode: PricingMode;
   defaultHourlyRateOre: number | null;
   defaultPerSqmRateOre: number | null;
@@ -31,6 +34,7 @@ export const SWEDISH_JOB_TYPES: SeedJobTypeDef[] = [
     code: 'hemstadning',
     name: 'Hemstädning',
     description: 'Löpande underhållsstädning i möblerat hem (RUT-berättigad)',
+    category: 'residential',
     pricingMode: 'hourly',
     defaultHourlyRateOre: 68_000,
     defaultPerSqmRateOre: null,
@@ -41,6 +45,8 @@ export const SWEDISH_JOB_TYPES: SeedJobTypeDef[] = [
     code: 'storstadning',
     name: 'Storstädning',
     description: 'Djuprengöring av bostad inklusive lister, karmar och badrumsfogar',
+    category: 'residential',
+    aliases: ['Vårstädning', 'Julstädning'],
     pricingMode: 'hourly',
     defaultHourlyRateOre: 64_000,
     defaultPerSqmRateOre: 6_800,
@@ -48,9 +54,22 @@ export const SWEDISH_JOB_TYPES: SeedJobTypeDef[] = [
     vatRateBps: 2500,
   },
   {
+    code: 'varstadning',
+    name: 'Vårstädning',
+    description: 'Marknadsföringsnamn/variant av storstädning inför vårsäsongen',
+    category: 'residential',
+    parentJobTypeCode: 'storstadning',
+    pricingMode: 'hourly',
+    defaultHourlyRateOre: null,
+    defaultPerSqmRateOre: null,
+    defaultIsRutEligible: true,
+    vatRateBps: 2500,
+  },
+  {
     code: 'flyttstadning',
     name: 'Flyttstädning',
     description: 'Nollställd besiktningsstädning enligt Mäklarsamfundets riktlinjer',
+    category: 'residential',
     pricingMode: 'per_sqm',
     defaultHourlyRateOre: 68_000,
     defaultPerSqmRateOre: 6_800,
@@ -61,8 +80,65 @@ export const SWEDISH_JOB_TYPES: SeedJobTypeDef[] = [
     code: 'visningsstadning',
     name: 'Visningsstädning',
     description: 'Detaljstädning inför bostadsfotografering och visning',
+    category: 'residential',
     pricingMode: 'hourly',
     defaultHourlyRateOre: 66_000,
+    defaultPerSqmRateOre: null,
+    defaultIsRutEligible: true,
+    vatRateBps: 2500,
+  },
+  {
+    code: 'engangsstadning',
+    name: 'Engångsstädning',
+    description: 'Enstaka städtillfälle utan löpande abonnemang (RUT-berättigad)',
+    category: 'residential',
+    pricingMode: 'hourly',
+    defaultHourlyRateOre: 68_000,
+    defaultPerSqmRateOre: null,
+    defaultIsRutEligible: true,
+    vatRateBps: 2500,
+  },
+  {
+    code: 'provstadning',
+    name: 'Provstädning',
+    description: 'Första provtillfälle inför löpande hemstädning',
+    category: 'residential',
+    parentJobTypeCode: 'hemstadning',
+    pricingMode: 'hourly',
+    defaultHourlyRateOre: null,
+    defaultPerSqmRateOre: null,
+    defaultIsRutEligible: true,
+    vatRateBps: 2500,
+  },
+  {
+    code: 'fonsterputs',
+    name: 'Fönsterputs',
+    description: 'Fristående fönsterputsning för privatbostäder (RUT-berättigad)',
+    category: 'residential',
+    pricingMode: 'hourly',
+    defaultHourlyRateOre: 68_000,
+    defaultPerSqmRateOre: null,
+    defaultIsRutEligible: true,
+    vatRateBps: 2500,
+  },
+  {
+    code: 'flytthjalp',
+    name: 'Flytthjälp',
+    description: 'Bär- och packhjälp vid flytt (RUT-berättigad)',
+    category: 'residential',
+    pricingMode: 'hourly',
+    defaultHourlyRateOre: 68_000,
+    defaultPerSqmRateOre: null,
+    defaultIsRutEligible: true,
+    vatRateBps: 2500,
+  },
+  {
+    code: 'tradgardsstadning',
+    name: 'Trädgårdsstädning',
+    description: 'Enklare trädgårds- och utomhusstädning (RUT-berättigad)',
+    category: 'residential',
+    pricingMode: 'hourly',
+    defaultHourlyRateOre: 68_000,
     defaultPerSqmRateOre: null,
     defaultIsRutEligible: true,
     vatRateBps: 2500,
@@ -71,6 +147,7 @@ export const SWEDISH_JOB_TYPES: SeedJobTypeDef[] = [
     code: 'kontorsstadning',
     name: 'Kontorsstädning',
     description: 'Löpande lokalvård för kontor och arbetsplatser (exkl. moms, ej RUT)',
+    category: 'commercial',
     pricingMode: 'hourly',
     defaultHourlyRateOre: 57_500,
     defaultPerSqmRateOre: null,
@@ -81,6 +158,7 @@ export const SWEDISH_JOB_TYPES: SeedJobTypeDef[] = [
     code: 'trappstadning',
     name: 'Trappstädning',
     description: 'Trapphus, entré och hiss för BRF och fastighetsägare (ej RUT)',
+    category: 'property',
     pricingMode: 'hourly',
     defaultHourlyRateOre: 52_000,
     defaultPerSqmRateOre: null,

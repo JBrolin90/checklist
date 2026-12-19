@@ -118,4 +118,8 @@ export const libraryApi = {
       method: 'PATCH',
       body,
     }),
+  deleteJobType: (jobTypeId: string) =>
+    apiClient.request<{ deleted: boolean; jobTypeId: string }>(`/api/v1/job-types/${jobTypeId}`, {
+      method: 'DELETE',
+    }),
 };

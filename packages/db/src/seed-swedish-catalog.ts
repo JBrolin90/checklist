@@ -71,6 +71,8 @@ export async function seedSwedishCatalog(
           code: jt.code,
           name: jt.name,
           description: jt.description,
+          category: jt.category,
+          aliases: jt.aliases ?? [],
           sourceLanguage: 'sv',
           pricingMode: jt.pricingMode,
           defaultHourlyRateOre: jt.defaultHourlyRateOre,
@@ -80,6 +82,17 @@ export async function seedSwedishCatalog(
         });
         jobTypeIdByCode.set(jt.code, created.id);
       }
+    }
+  }
+
+  // Second pass: wire parentJobTypeId for inherited Job Types
+  if (!dryRun) {
+    for (const jt of SWEDISH_JOB_TYPES) {
+      if (!jt.parentJobTypeCode) continue;
+      const childId = jobTypeIdByCode.get(jt.code);
+      const parentId = jobTypeIdByCode.get(jt.parentJobTypeCode);
+      if (!childId || !parentId) continue;
+      await master.updateJobType(tenantId, childId, { parentJobTypeId: parentId });
     }
   }
 
