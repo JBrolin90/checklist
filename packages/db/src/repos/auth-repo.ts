@@ -7,6 +7,7 @@ import {
   users,
   type UserRole,
 } from '../schema/core.js';
+import { createUserAccountRepo } from './user-account-repo.js';
 
 export interface CreateTenantInput {
   slug: string;
@@ -272,6 +273,8 @@ export function createAuthRepo(db: ChecklistDb) {
           ),
         );
     },
+
+    ...createUserAccountRepo(db),
   };
 }
 

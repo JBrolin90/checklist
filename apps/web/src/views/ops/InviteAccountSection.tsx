@@ -9,7 +9,9 @@ import {
 import { api } from '../../api/endpoints.js';
 import { libraryApi } from '../../api/library-endpoints.js';
 import { RoleBadge } from '../../components/StatusBadge.js';
+import { useAuth } from '../../context/AuthContext.js';
 import { useLocale } from '../../context/LocaleContext.js';
+import { suggestUsername } from './invite-helpers.js';
 
 export interface InviteAccountSectionProps {
   mode: 'customer' | 'employee';
@@ -25,36 +27,6 @@ export interface InviteAccountSectionProps {
   onError: (msg: string) => void;
 }
 
-function transliteratePart(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/[åä]/g, 'a')
-    .replace(/ö/g, 'o')
-    .replace(/[éèêë]/g, 'e')
-    .replace(/[áàâã]/g, 'a')
-    .replace(/[íìîï]/g, 'i')
-    .replace(/[óòôõ]/g, 'o')
-    .replace(/[úùûü]/g, 'u')
-    .replace(/ñ/g, 'n')
-    .replace(/[^a-z0-9._-]+/g, '.')
-    .replace(/\.{2,}/g, '.')
-    .replace(/^\.+|\.+$/g, '');
-}
-
-function suggestUsername(
-  given?: string | null,
-  family?: string | null,
-  displayName?: string | null,
-): string {
-  const g = given ? transliteratePart(given) : '';
-  const f = family ? transliteratePart(family) : '';
-  let candidate = g && f ? `${g}.${f}` : transliteratePart(displayName ?? '');
-  if (!candidate) candidate = 'user';
-  if (candidate.length < 3) candidate = `${candidate}.01`;
-  return candidate.slice(0, 64);
-}
-
 export function InviteAccountSection({
   mode,
   entityId,
@@ -68,6 +40,7 @@ export function InviteAccountSection({
   onChanged,
   onError,
 }: InviteAccountSectionProps) {
+  const { user: currentUser } = useAuth();
   const { locale, t } = useLocale();
   const [showInviteForm, setShowInviteForm] = useState(false);
   const [username, setUsername] = useState(() =>
@@ -77,6 +50,7 @@ export function InviteAccountSection({
   const [preferredLanguage, setPreferredLanguage] = useState<SupportedLocale>(locale);
   const [email, setEmail] = useState(defaultEmail ?? '');
   const [phone, setPhone] = useState(defaultPhone ?? '');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [inviteResult, setInviteResult] = useState<InviteUserResponse | null>(null);
 
@@ -90,6 +64,8 @@ export function InviteAccountSection({
     const already = new Set(linkedUsers.map((u) => u.id));
     return users.filter((u) => !already.has(u.id));
   }, [linkedUsers, users]);
+
+  const employeeLimitReached = mode === 'employee' && linkedUsers.length >= 1;
 
   const openForm = () => {
     setUsername(suggestUsername(defaultGivenName, defaultFamilyName, defaultDisplayName));
@@ -154,6 +130,19 @@ export function InviteAccountSection({
     }
   };
 
+  const handleDelete = async (userId: string) => {
+    setBusy(true);
+    try {
+      await api.deleteUser(userId);
+      setConfirmDeleteId(null);
+      await onChanged();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : t('error.unknownError'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleLinkExisting = async (userId: string) => {
     if (!userId) return;
     const target = users.find((u) => u.id === userId);
@@ -191,6 +180,7 @@ export function InviteAccountSection({
           <ul className="cl-list">
             {linkedUsers.map((u) => {
               const uRoles = u.roles?.length ? u.roles : [u.role];
+              const canDelete = u.id !== currentUser?.id;
               return (
                 <li key={u.id} className="cl-list-item cl-row-between" style={{ gap: 8, flexWrap: 'wrap' }}>
                   <div className="cl-row" style={{ gap: 6, flexWrap: 'wrap' }}>
@@ -200,9 +190,25 @@ export function InviteAccountSection({
                       {t(u.activatedAt ? 'invite.activated' : 'invite.pendingActivation')}
                     </span>
                   </div>
-                  <button type="button" className="cl-btn cl-btn-sm" disabled={busy} onClick={() => void handleRegenerateOtp(u)}>
-                    {t('invite.newOtp')}
-                  </button>
+                  <div className="cl-row" style={{ gap: 6 }}>
+                    <button type="button" className="cl-btn cl-btn-sm" disabled={busy} onClick={() => void handleRegenerateOtp(u)}>
+                      {t('invite.newOtp')}
+                    </button>
+                    {canDelete && confirmDeleteId === u.id ? (
+                      <>
+                        <button type="button" className="cl-btn cl-btn-sm cl-btn-danger" disabled={busy} onClick={() => void handleDelete(u.id)}>
+                          {t('common.confirm')}
+                        </button>
+                        <button type="button" className="cl-btn cl-btn-sm" disabled={busy} onClick={() => setConfirmDeleteId(null)}>
+                          {t('common.cancel')}
+                        </button>
+                      </>
+                    ) : canDelete ? (
+                      <button type="button" className="cl-btn cl-btn-sm cl-btn-danger" disabled={busy} onClick={() => setConfirmDeleteId(u.id)}>
+                        {t('common.delete')}
+                      </button>
+                    ) : null}
+                  </div>
                 </li>
               );
             })}
@@ -210,7 +216,9 @@ export function InviteAccountSection({
         )}
       </div>
 
-      {!showInviteForm ? (
+      {employeeLimitReached ? (
+        <div className="cl-muted">{t('invite.oneEmployeeAccountNote')}</div>
+      ) : !showInviteForm ? (
         <div className="cl-row" style={{ flexWrap: 'wrap', gap: 8 }}>
           <button type="button" className="cl-btn cl-btn-sm cl-btn-primary" disabled={busy} onClick={openForm}>
             {t(mode === 'customer' ? 'invite.inviteCustomerBtn' : 'invite.inviteEmployeeBtn')}

@@ -12,7 +12,7 @@ import {
 } from '@checklist/shared';
 import { generateOralOtp, hashOtp, verifyOtp } from '@checklist/shared/otp';
 import type { ApiContext } from '../../types.js';
-import { badRequest, forbidden, notFound, parseOrThrow, unauthorized } from '../../http-errors.js';
+import { badRequest, conflict, forbidden, notFound, parseOrThrow, unauthorized } from '../../http-errors.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { ACCESS_TOKEN_TTL_SECONDS } from './tokens.js';
 import { getAuthUser, hasRole, requireRole } from './guard.js';
@@ -34,8 +34,13 @@ function serializeUserSummary(user: typeof users.$inferSelect) {
     role: user.role,
     roles: user.roles && user.roles.length > 0 ? user.roles : [user.role],
     customerId: user.customerId,
+    employeeId: user.employeeId ?? null,
+    email: user.email ?? null,
+    phone: user.phone ?? null,
     preferredLanguage: toLocale(user.preferredLanguage),
     isActive: user.isActive,
+    activatedAt: user.activatedAt?.toISOString() ?? null,
+    createdAt: user.createdAt.toISOString(),
   };
 }
 
@@ -113,6 +118,12 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: ApiContext):
       if (body.employeeId) {
         const employee = await ctx.repos.library.findEmployeeRecordById(actor.tenantId, body.employeeId);
         if (!employee) throw notFound('Employee record not found');
+        const existingOwner = await ctx.repos.auth.findUserByEmployeeId(actor.tenantId, body.employeeId);
+        if (existingOwner && existingOwner.username !== body.username) {
+          throw conflict(
+            `This employee already has a linked user account (${existingOwner.username}). Only one account per employee is allowed.`,
+          );
+        }
       }
 
       let user = await ctx.repos.auth.findUserByUsername(actor.tenantId, body.username);
@@ -253,7 +264,25 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: ApiContext):
     const actor = getAuthUser(request);
     const user = await ctx.repos.auth.findUserById(actor.tenantId, actor.userId);
     if (!user) throw unauthorized('User not found');
-    return { user: serializeUserSummary(user) };
+    const emp = user.employeeId
+      ? await ctx.repos.library.findEmployeeRecordById(actor.tenantId, user.employeeId)
+      : null;
+    return {
+      user: serializeUserSummary(user),
+      employeeRecord: emp
+        ? {
+            id: emp.id,
+            displayName: emp.displayName,
+            givenName: emp.givenName,
+            familyName: emp.familyName,
+            email: emp.email,
+            phone: emp.phone,
+            isActive: emp.isActive,
+            lastJobDate: emp.lastJobDate?.toISOString() ?? null,
+            hoursPerMonth: Number(emp.hoursPerMonth ?? 0),
+          }
+        : null,
+    };
   });
 
   app.post('/api/v1/auth/sse-ticket', async (request) => {

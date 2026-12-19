@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { SUPPORTED_LOCALES, type SupportedLocale, type UserRole } from '@checklist/shared';
 import { useAuth } from '../context/AuthContext.js';
 import { useLocale } from '../context/LocaleContext.js';
 import { HeaderClock } from './HeaderClock.js';
 import { RoleBadge } from './StatusBadge.js';
+import { UserProfileModal } from './UserProfileModal.js';
 
 const LOCALE_LABELS: Record<SupportedLocale, string> = {
   en: 'English (EN)',
@@ -20,6 +21,7 @@ export interface AppShellProps {
 export function AppShell({ children, activeRole, onRoleChange }: AppShellProps) {
   const { user, logout } = useAuth();
   const { locale, setLocale, t } = useLocale();
+  const [showProfile, setShowProfile] = useState(false);
   const userRoles = user ? (user.roles?.length ? user.roles : [user.role]) : [];
 
   return (
@@ -50,7 +52,15 @@ export function AppShell({ children, activeRole, onRoleChange }: AppShellProps) 
               ) : userRoles[0] ? (
                 <RoleBadge role={userRoles[0]} />
               ) : null}
-              <span className="cl-muted">{user.displayName}</span>
+              <button
+                type="button"
+                className="cl-muted"
+                title={t('profile.myDetails')}
+                onClick={() => setShowProfile(true)}
+                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline' }}
+              >
+                {user.displayName}
+              </button>
             </>
           )}
         </div>
@@ -84,6 +94,7 @@ export function AppShell({ children, activeRole, onRoleChange }: AppShellProps) 
       </header>
 
       <main className="cl-main">{children}</main>
+      {showProfile && <UserProfileModal onClose={() => setShowProfile(false)} />}
     </div>
   );
 }

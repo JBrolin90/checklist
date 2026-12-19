@@ -3,13 +3,14 @@ import { z } from 'zod';
 import {
   USER_ROLES,
   normalizeUserRoles,
+  updateOwnProfileRequestSchema,
   updatePreferencesRequestSchema,
   updateUserLinksSchema,
   updateUserRolesRequestSchema,
 } from '@checklist/shared';
 import type { users } from '@checklist/db';
 import type { ApiContext } from '../../types.js';
-import { assertUuid, badRequest, forbidden, notFound, parseOrThrow } from '../../http-errors.js';
+import { assertUuid, badRequest, conflict, forbidden, notFound, parseOrThrow } from '../../http-errors.js';
 import { getAuthUser, hasRole, requireRole } from '../auth/guard.js';
 
 const userListQuerySchema = z.object({ role: z.enum(USER_ROLES).optional() });
@@ -134,6 +135,12 @@ export async function registerMasterDataUserRoutes(
       if (body.employeeId) {
         const emp = await ctx.repos.library.findEmployeeRecordById(actor.tenantId, body.employeeId);
         if (!emp) throw notFound('Employee record not found');
+        const existingOwner = await ctx.repos.auth.findUserByEmployeeId(actor.tenantId, body.employeeId);
+        if (existingOwner && existingOwner.id !== userId) {
+          throw conflict(
+            `This employee already has a linked user account (${existingOwner.username}). Only one account per employee is allowed.`,
+          );
+        }
       }
       const updated = await ctx.repos.library.updateUserLinks(actor.tenantId, userId, body);
       if (!updated) throw notFound('User not found');
@@ -152,6 +159,65 @@ export async function registerMasterDataUserRoutes(
     if (!updated) throw notFound('User not found');
     return { preferredLanguage: updated.preferredLanguage };
   });
+
+  app.patch('/api/v1/users/me/profile', async (request) => {
+    const actor = getAuthUser(request);
+    const body = parseOrThrow(updateOwnProfileRequestSchema, request.body);
+    const updated = await ctx.repos.auth.updateUserProfile(actor.tenantId, actor.userId, body);
+    if (!updated) throw notFound('User not found');
+    if (updated.employeeId) {
+      const empPatch: Record<string, string | null> = {};
+      if (body.displayName !== undefined) empPatch.displayName = body.displayName;
+      if (body.givenName !== undefined) empPatch.givenName = body.givenName;
+      if (body.familyName !== undefined) empPatch.familyName = body.familyName;
+      if (body.email !== undefined) empPatch.email = body.email;
+      if (body.phone !== undefined) empPatch.phone = body.phone;
+      if (Object.keys(empPatch).length > 0) {
+        await ctx.repos.library.updateEmployeeRecord(actor.tenantId, updated.employeeId, empPatch);
+      }
+    }
+    return { user: serializeUserRow(updated) };
+  });
+
+  app.delete(
+    '/api/v1/users/:userId',
+    { preHandler: requireRole('ops_lead', 'sys_admin') },
+    async (request) => {
+      const actor = getAuthUser(request);
+      const { userId } = request.params as { userId: string };
+      assertUuid(userId, 'userId');
+      if (userId === actor.userId) {
+        throw badRequest('Cannot delete your own account');
+      }
+      const existing = await ctx.repos.auth.findUserById(actor.tenantId, userId);
+      if (!existing) throw notFound('User not found');
+      const targetIsAdmin = existing.roles.includes('sys_admin') || existing.role === 'sys_admin';
+      if (targetIsAdmin && !hasRole(actor, 'sys_admin')) {
+        throw forbidden('Only sys_admin may delete a sys_admin user');
+      }
+      if (targetIsAdmin && existing.isActive) {
+        const admins = await ctx.repos.auth.listUsers(actor.tenantId, 'sys_admin');
+        const activeAdmins = admins.filter((u) => u.isActive);
+        if (activeAdmins.length <= 1) {
+          throw badRequest('Cannot delete the last active sys_admin account');
+        }
+      }
+      await ctx.repos.auth.revokeAllUserSessions(actor.tenantId, userId);
+      try {
+        await ctx.repos.auth.deleteUser(actor.tenantId, userId);
+      } catch (err) {
+        const code = (err as { code?: string; cause?: { code?: string } }).code ??
+          (err as { cause?: { code?: string } }).cause?.code;
+        if (code === '23503') {
+          throw conflict(
+            'Cannot delete user with historical job activity; deactivate the account instead.',
+          );
+        }
+        throw err;
+      }
+      return { deleted: true, userId };
+    },
+  );
 
   app.patch('/api/v1/users/:userId/preferences', async (request) => {
     const actor = getAuthUser(request);

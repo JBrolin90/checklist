@@ -189,4 +189,12 @@ export const enCustomersMessages = {
   'jobs.emptyChecklist': 'No checklist items resolved for this job.',
   'jobs.noActiveJobs': 'No scheduled, ongoing, or completed jobs for today.',
   'header.buildInfo': '{{release}} · Build {{build}}',
+  'profile.myDetails': 'My Details',
+  'profile.title': 'My Account Details',
+  'profile.username': 'Username',
+  'profile.roles': 'Roles',
+  'profile.status': 'Status',
+  'profile.employeeStats': 'Work Summary',
+  'invite.oneEmployeeAccountNote': 'An employee can only have one user account. Use "New OTP" to reset access or delete the account first.',
+  'users.confirmDelete': 'Delete user "{{username}}"?',
 } as const;

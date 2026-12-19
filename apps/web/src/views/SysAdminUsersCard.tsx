@@ -40,6 +40,7 @@ export function SysAdminUsersCard({
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [editRoles, setEditRoles] = useState<UserRole[]>([]);
   const [editCustomerId, setEditCustomerId] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const handleInvite = async (e: FormEvent) => {
     e.preventDefault();
@@ -77,6 +78,17 @@ export function SysAdminUsersCard({
       if (u.id === currentUser?.id) {
         await refreshUser();
       }
+    } catch (err) {
+      onError(err instanceof Error ? err.message : t('error.unknownError'));
+    }
+  };
+
+  const handleDeleteUser = async (userId: string) => {
+    onError(null);
+    try {
+      await api.deleteUser(userId);
+      setConfirmDeleteId(null);
+      await onRefresh();
     } catch (err) {
       onError(err instanceof Error ? err.message : t('error.unknownError'));
     }
@@ -148,6 +160,20 @@ export function SysAdminUsersCard({
                       {t('opsLead.deactivateCustomer').split(' ')[0]}
                     </button>
                   )}
+                  {u.id !== currentUser?.id && confirmDeleteId === u.id ? (
+                    <>
+                      <button type="button" className="cl-btn cl-btn-sm cl-btn-danger" disabled={busyAction !== null} onClick={() => void handleDeleteUser(u.id)}>
+                        {t('common.confirm')}
+                      </button>
+                      <button type="button" className="cl-btn cl-btn-sm" disabled={busyAction !== null} onClick={() => setConfirmDeleteId(null)}>
+                        {t('common.cancel')}
+                      </button>
+                    </>
+                  ) : u.id !== currentUser?.id ? (
+                    <button type="button" className="cl-btn cl-btn-sm cl-btn-danger" disabled={busyAction !== null} onClick={() => setConfirmDeleteId(u.id)}>
+                      {t('common.delete')}
+                    </button>
+                  ) : null}
                 </div>
               </div>
               {isEditing && (

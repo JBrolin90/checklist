@@ -189,4 +189,12 @@ export const svCustomersMessages = {
   'jobs.emptyChecklist': 'Inga checklistpunkter hittades för detta uppdrag.',
   'jobs.noActiveJobs': 'Inga schemalagda, pågående eller avslutade uppdrag idag.',
   'header.buildInfo': '{{release}} · Bygge {{build}}',
+  'profile.myDetails': 'Mina uppgifter',
+  'profile.title': 'Mina kontouppgifter',
+  'profile.username': 'Användarnamn',
+  'profile.roles': 'Roller',
+  'profile.status': 'Status',
+  'profile.employeeStats': 'Arbetsöversikt',
+  'invite.oneEmployeeAccountNote': 'En medarbetare kan bara ha ett användarkonto. Använd "Ny engångskod" för att återställa åtkomst eller ta bort kontot först.',
+  'users.confirmDelete': 'Ta bort användare "{{username}}"?',
 } as const;

@@ -189,4 +189,12 @@ export const esCustomersMessages = {
   'jobs.emptyChecklist': 'No hay puntos de lista para este trabajo.',
   'jobs.noActiveJobs': 'No hay trabajos programados, en curso ni completados hoy.',
   'header.buildInfo': '{{release}} · Compilación {{build}}',
+  'profile.myDetails': 'Mis datos',
+  'profile.title': 'Detalles de mi cuenta',
+  'profile.username': 'Nombre de usuario',
+  'profile.roles': 'Roles',
+  'profile.status': 'Estado',
+  'profile.employeeStats': 'Resumen de trabajo',
+  'invite.oneEmployeeAccountNote': 'Un empleado solo puede tener una cuenta. Use "Nuevo OTP" para restablecer acceso o elimine la cuenta primero.',
+  'users.confirmDelete': '¿Eliminar usuario "{{username}}"?',
 } as const;

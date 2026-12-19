@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { JobDto } from '@checklist/shared';
 import { api } from '../api/endpoints.js';
 import { JobStatusBadge } from '../components/StatusBadge.js';
+import { UserProfileModal } from '../components/UserProfileModal.js';
 import { useLocale } from '../context/LocaleContext.js';
 import { EmployeeJobDetail } from './EmployeeJobDetail.js';
 
@@ -10,6 +11,7 @@ export function EmployeeView() {
   const [jobs, setJobs] = useState<JobDto[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showProfile, setShowProfile] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadJobs = useCallback(async () => {
@@ -38,9 +40,14 @@ export function EmployeeView() {
     <div className="cl-stack">
       <div className="cl-row-between">
         <h2 style={{ margin: 0 }}>{t('employee.todayJobs')}</h2>
-        <button type="button" className="cl-btn cl-btn-sm" onClick={() => void loadJobs()}>
-          {t('customer.refreshNow')}
-        </button>
+        <div className="cl-row" style={{ gap: 8 }}>
+          <button type="button" className="cl-btn cl-btn-sm" onClick={() => setShowProfile(true)}>
+            {t('profile.myDetails')}
+          </button>
+          <button type="button" className="cl-btn cl-btn-sm" onClick={() => void loadJobs()}>
+            {t('customer.refreshNow')}
+          </button>
+        </div>
       </div>
 
       {error && <div className="cl-error">{error}</div>}
@@ -86,6 +93,7 @@ export function EmployeeView() {
           }
         />
       )}
+      {showProfile && <UserProfileModal onClose={() => setShowProfile(false)} />}
     </div>
   );
 }

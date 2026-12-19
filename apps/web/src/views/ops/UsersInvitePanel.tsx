@@ -33,6 +33,7 @@ export function UsersInvitePanel() {
   const [editRoles, setEditRoles] = useState<UserRole[]>([]);
   const [editCustomerId, setEditCustomerId] = useState('');
   const [editEmployeeId, setEditEmployeeId] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -94,6 +95,17 @@ export function UsersInvitePanel() {
       if (u.id === currentUser?.id) {
         await refreshUser();
       }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('error.unknownError'));
+    }
+  };
+
+  const handleDeleteUser = async (userId: string) => {
+    setError(null);
+    try {
+      await api.deleteUser(userId);
+      setConfirmDeleteId(null);
+      await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
     }
@@ -168,6 +180,20 @@ export function UsersInvitePanel() {
                         {t('users.editRoles')}
                       </button>
                     )}
+                    {canEdit && u.id !== currentUser?.id && confirmDeleteId === u.id ? (
+                      <>
+                        <button type="button" className="cl-btn cl-btn-sm cl-btn-danger" onClick={() => void handleDeleteUser(u.id)}>
+                          {t('common.confirm')}
+                        </button>
+                        <button type="button" className="cl-btn cl-btn-sm" onClick={() => setConfirmDeleteId(null)}>
+                          {t('common.cancel')}
+                        </button>
+                      </>
+                    ) : canEdit && u.id !== currentUser?.id ? (
+                      <button type="button" className="cl-btn cl-btn-sm cl-btn-danger" onClick={() => setConfirmDeleteId(u.id)}>
+                        {t('common.delete')}
+                      </button>
+                    ) : null}
                   </div>
                 </div>
                 {isEditing && (

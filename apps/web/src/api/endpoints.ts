@@ -17,6 +17,7 @@ import type {
   TemplateImportRequest,
   TemplateItemInput,
   UpdateCustomerRequest,
+  UpdateOwnProfileRequest,
   UpdateSiteOverrideRequest,
   UpdateSiteRequest,
   UpdateTemplateRequest,
@@ -73,7 +74,27 @@ export const api = {
       method: 'POST',
       body: refreshToken ? { refreshToken } : {},
     }),
-  me: () => apiClient.request<{ user: AuthUserSummary }>('/api/v1/auth/me'),
+  me: () =>
+    apiClient.request<{
+      user: AuthUserSummary;
+      employeeRecord?: {
+        id: string;
+        displayName: string;
+        givenName: string | null;
+        familyName: string | null;
+        email: string | null;
+        phone: string | null;
+        isActive: boolean;
+        lastJobDate: string | null;
+        hoursPerMonth: number;
+      } | null;
+    }>('/api/v1/auth/me'),
+  updateMyProfile: (body: UpdateOwnProfileRequest) =>
+    apiClient.request<{ user: UserDto }>('/api/v1/users/me/profile', { method: 'PATCH', body }),
+  deleteUser: (userId: string) =>
+    apiClient.request<{ deleted: boolean; userId: string }>(`/api/v1/users/${userId}`, {
+      method: 'DELETE',
+    }),
   inviteUser: (body: InviteUserRequest) =>
     apiClient.request<InviteUserResponse>('/api/v1/auth/invite', { method: 'POST', body }),
   updateMyLanguage: (preferredLanguage: SupportedLocale) =>
