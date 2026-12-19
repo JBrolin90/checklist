@@ -66,3 +66,52 @@ export interface RoomBlockItemLinkDto {
 export interface LibraryPremiseCategoryMeta {
   category: RoomCategory | null;
 }
+
+export type SanitizeActionType = 'keep' | 'rename' | 'split' | 'merge';
+
+export interface SanitizeSourceRefDto {
+  id: string;
+  code: string;
+  sourceText: string;
+}
+
+export interface SanitizeCandidateItemDto {
+  code: string;
+  sourceText: string;
+  instructions: string | null;
+  prerequisites: string | null;
+  frequencyType?: FrequencyType;
+  cadenceInterval?: number | null;
+  cadenceOffset?: number | null;
+  calendarUnit?: CalendarUnit | null;
+  estimatedMinutes?: number;
+  pricingMode?: AddonPricingMode;
+  defaultPriceOre?: number;
+  unitLabel?: string | null;
+  isRutEligible?: boolean;
+  customerBookable?: boolean;
+}
+
+export interface SanitizeProposalActionDto {
+  id: string;
+  action: SanitizeActionType;
+  sourceItemIds: string[];
+  sourceItems: SanitizeSourceRefDto[];
+  resultItems: SanitizeCandidateItemDto[];
+  reason?: string;
+}
+
+export interface SanitizeCatalogPreviewResponse {
+  modelName: string;
+  usedFallback: boolean;
+  totalBefore: number;
+  totalAfter: number;
+  actions: SanitizeProposalActionDto[];
+}
+
+export interface ApplySanitizeCatalogResponse {
+  createdCount: number;
+  updatedCount: number;
+  deactivatedCount: number;
+  remappedLinksCount: number;
+}

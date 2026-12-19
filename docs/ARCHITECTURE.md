@@ -320,6 +320,11 @@ erDiagram
 - **Unified Items = Add-Ons:** Available add-ons for a site/visit are computed dynamically as `customer_bookable` items applicable to the site's rooms (or whole-property) **not already active** on that visit's checklist.
 - **Decoupled `employees` Table & Dual User Linking:** Introduce a dedicated `employees` domain table (synced from `HEMS_Econ.dbo.Employees` without forcing login accounts), and link `users` optionally to `customer_id` **and/or** `employee_id` so one login account can represent a person who is both a customer and an employee in `HEMS_Econ`.
 - **Navigation Shell:** Ops Lead Web top-level tabs become `Jobs`, `Customers` (sole home of `Site Customizer`), `Employees`, `Library` (`Items` → `Room Types` → `Premise Types` → `Job Types` using shallow 2-column master–detail + Create/Import modals), `Users`, and `Inactivity Warnings` (live count badge for customers & employees).
+- **Items Editing & LLM Sanitization (`@checklist/llm` + `apps/api/src/modules/library/`):**
+  - `@checklist/llm` defaults `max_tokens` to **`32,768`** (`resolveDefaultMaxTokens` honoring `LLM_MAX_TOKENS`) and exports `extractJsonObject<T>()` to strip `<think>` blocks, inline code fences, and surrounding prose.
+  - `PATCH /api/v1/catalog-items/:itemId` accepts optional `editingLanguage`; when different from `sourceLanguage`, text fields write to `translation_cache` with `source = 'manual'` and `model_name = 'manual-edit'` while leaving canonical `catalog_items.source_text` intact.
+  - `POST /api/v1/catalog-items/sanitize/preview` (`sanitize-service.ts` + `sanitize-prompts.ts`) runs a 2-stage batched LLM pipeline (chunks of 8 + cross-batch deduplication) via `requestChatCompletionWithFallback`, enforcing direct imperative Swedish wording, separate disinfection tasks, single `fettfilter` task, and ASCII `snake_case` codes.
+  - `POST /api/v1/catalog-items/sanitize/apply` (`sanitize-route.ts`) applies selected actions inside a PostgreSQL transaction: 1→1 `rename` updates in-place, `split`/`merge` reuse matching source codes or create new rows, remap `room_block_item_links` deterministically, and soft-deactivate replaced source rows (`is_active = false`, never hard-deleted).
 
 ### 5.3 Future Unified PostgreSQL ERP Evolution
 

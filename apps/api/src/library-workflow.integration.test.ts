@@ -158,5 +158,107 @@ describe('Phase 7 Library, Decoupled Employees & Dual User Linking Integration',
       isActive: false,
       category: 'commercial',
     });
+
+    // Editing an item in non-source language ('en') persists to translation_cache (source='manual')
+    // without overwriting canonical Swedish sourceText.
+    const editEnRes = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/catalog-items/${itemId}`,
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: {
+        editingLanguage: 'en',
+        sourceText: 'Vacuum all floors and carpets',
+        estimatedMinutes: 12,
+      },
+    });
+    expect(editEnRes.statusCode).toBe(200);
+    const svCheck = await server.app.inject({
+      method: 'GET',
+      url: '/api/v1/catalog-items?lang=sv',
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+    });
+    const svItem = (svCheck.json() as { items: Array<{ id: string; sourceText: string; translatedText: string; estimatedMinutes: number }> }).items.find(
+      (i) => i.id === itemId,
+    );
+    expect(svItem?.sourceText).toBe('Dammsugning av golv och mattor');
+    expect(svItem?.translatedText).toBe('Dammsugning av golv och mattor');
+    expect(svItem?.estimatedMinutes).toBe(12);
+
+    const enCheck = await server.app.inject({
+      method: 'GET',
+      url: '/api/v1/catalog-items?lang=en',
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+    });
+    const enItem = (enCheck.json() as { items: Array<{ id: string; sourceText: string; translatedText: string }> }).items.find(
+      (i) => i.id === itemId,
+    );
+    expect(enItem?.sourceText).toBe('Dammsugning av golv och mattor');
+    expect(enItem?.translatedText).toBe('Vacuum all floors and carpets');
+
+    // Sanitize endpoints enforce RBAC (403 for employee)
+    const sanitizePreviewForbidden = await server.app.inject({
+      method: 'POST',
+      url: '/api/v1/catalog-items/sanitize/preview',
+      headers: { authorization: `Bearer ${emp.accessToken}` },
+    });
+    expect(sanitizePreviewForbidden.statusCode).toBe(403);
+    const sanitizeApplyForbidden = await server.app.inject({
+      method: 'POST',
+      url: '/api/v1/catalog-items/sanitize/apply',
+      headers: { authorization: `Bearer ${emp.accessToken}` },
+      payload: { actions: [] },
+    });
+    expect(sanitizeApplyForbidden.statusCode).toBe(403);
+
+    // Apply split action transactionally: creates 2 new items, remaps room_block_item_links,
+    // and soft-deactivates the replaced source item (never hard-deletes).
+    const applyRes = await server.app.inject({
+      method: 'POST',
+      url: '/api/v1/catalog-items/sanitize/apply',
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: {
+        actions: [
+          {
+            action: 'split',
+            sourceItemIds: [itemId],
+            resultItems: [
+              { code: 'dammsug_golvet', sourceText: 'Dammsug golvet', estimatedMinutes: 7 },
+              { code: 'dammsug_mattorna', sourceText: 'Dammsug mattorna', estimatedMinutes: 5 },
+            ],
+            reason: 'Split compound vacuum task into atomic imperative items',
+          },
+        ],
+      },
+    });
+    expect(applyRes.statusCode).toBe(200);
+    expect(applyRes.json()).toMatchObject({
+      createdCount: 2,
+      updatedCount: 0,
+      deactivatedCount: 1,
+      remappedLinksCount: 2,
+    });
+
+    const postSanitizeItems = (
+      (await server.app.inject({
+        method: 'GET',
+        url: '/api/v1/catalog-items?lang=sv',
+        headers: { authorization: `Bearer ${admin.accessToken}` },
+      })).json() as { items: Array<{ id: string; code: string; isActive: boolean; sourceText: string }> }
+    ).items;
+    expect(postSanitizeItems.find((i) => i.id === itemId)?.isActive).toBe(false);
+    expect(postSanitizeItems.find((i) => i.code === 'dammsug_golvet')?.sourceText).toBe('Dammsug golvet');
+    expect(postSanitizeItems.find((i) => i.code === 'dammsug_mattorna')?.sourceText).toBe('Dammsug mattorna');
+
+    const postLinks = (
+      (await server.app.inject({
+        method: 'GET',
+        url: `/api/v1/room-blocks/${bedroomId}/item-links`,
+        headers: { authorization: `Bearer ${admin.accessToken}` },
+      })).json() as { links: Array<{ itemId: string }> }
+    ).links;
+    const linkedIds = new Set(postLinks.map((l) => l.itemId));
+    expect(linkedIds.has(itemId)).toBe(false);
+    expect(linkedIds.has(postSanitizeItems.find((i) => i.code === 'dammsug_golvet')!.id)).toBe(true);
+    expect(linkedIds.has(postSanitizeItems.find((i) => i.code === 'dammsug_mattorna')!.id)).toBe(true);
   });
 });

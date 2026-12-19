@@ -1,10 +1,13 @@
 import type {
+  ApplySanitizeCatalogRequest,
+  ApplySanitizeCatalogResponse,
   CatalogItemDto,
   CreateCatalogItemRequest,
   CreateEmployeeRecordRequest,
   EmployeeRecordDto,
   JobTypeDto,
   RoomBlockItemLinkDto,
+  SanitizeCatalogPreviewResponse,
   SetRoomBlockItemLinksRequest,
   SupportedLocale,
   UpdateCatalogItemRequest,
@@ -47,6 +50,15 @@ export const libraryApi = {
   updateCatalogItem: (itemId: string, body: UpdateCatalogItemRequest) =>
     apiClient.request<{ item: CatalogItemDto }>(`/api/v1/catalog-items/${itemId}`, {
       method: 'PATCH',
+      body,
+    }),
+  previewSanitizeItems: () =>
+    apiClient.request<SanitizeCatalogPreviewResponse>('/api/v1/catalog-items/sanitize/preview', {
+      method: 'POST',
+    }),
+  applySanitizeItems: (body: ApplySanitizeCatalogRequest) =>
+    apiClient.request<ApplySanitizeCatalogResponse>('/api/v1/catalog-items/sanitize/apply', {
+      method: 'POST',
       body,
     }),
 

@@ -27,6 +27,16 @@ interface RawChatCompletionResponse {
 }
 
 const DEFAULT_TIMEOUT_MS = 15_000;
+export const DEFAULT_MAX_TOKENS = 32_768;
+
+export function resolveDefaultMaxTokens(
+  env: Record<string, string | undefined> = process.env,
+): number {
+  const raw = env['LLM_MAX_TOKENS'];
+  if (!raw) return DEFAULT_MAX_TOKENS;
+  const parsed = Number.parseInt(raw.trim(), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_MAX_TOKENS;
+}
 
 export function isOpenRouterBaseUrl(baseUrl: string): boolean {
   return /(^|\/\/)([^/]*\.)?openrouter\.ai(\/|$)/i.test(baseUrl.trim());
@@ -37,10 +47,11 @@ function buildRequestBody(endpoint: LlmEndpointConfig, req: LlmChatRequest): Rec
     model: endpoint.model,
     temperature: req.temperature ?? 0,
     messages: req.messages,
+    max_tokens:
+      req.maxTokens !== undefined && req.maxTokens > 0
+        ? req.maxTokens
+        : resolveDefaultMaxTokens(),
   };
-  if (req.maxTokens !== undefined) {
-    body['max_tokens'] = req.maxTokens;
-  }
   if (req.responseFormatJsonObject) {
     body['response_format'] = { type: 'json_object' };
   }

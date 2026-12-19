@@ -27,10 +27,12 @@ export function LibraryPanel() {
   const [templates, setTemplates] = useState<ChecklistTemplateDto[]>([]);
   const [jobTypes, setJobTypes] = useState<JobTypeDto[]>([]);
   const [seedInfo, setSeedInfo] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
     setError(null);
+    setLoading(true);
     try {
       const [ciRes, rbRes, tplRes, jtRes] = await Promise.all([
         libraryApi.listCatalogItems(locale),
@@ -44,6 +46,8 @@ export function LibraryPanel() {
       setJobTypes(jtRes.jobTypes);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
+    } finally {
+      setLoading(false);
     }
   }, [locale, t]);
 
@@ -66,7 +70,7 @@ export function LibraryPanel() {
   const isSysAdmin = user ? userHasRole(user, 'sys_admin') : false;
 
   const subTabs: Array<{ id: LibrarySubTab; label: string }> = [
-    { id: 'items', label: `${t('library.items')} (${catalogItems.length})` },
+    { id: 'items', label: `${t('library.items')} (${catalogItems.filter((i) => i.isActive).length})` },
     { id: 'rooms', label: `${t('library.roomTypes')} (${roomBlocks.length})` },
     { id: 'premises', label: `${t('library.premiseTypes')} (${templates.length})` },
     { id: 'jobTypes', label: `${t('library.jobTypes')} (${jobTypes.length})` },
@@ -96,11 +100,16 @@ export function LibraryPanel() {
         )}
       </div>
 
+      {loading && (
+        <div className="cl-banner-info" role="status" aria-live="polite">
+          {t('library.translating')}
+        </div>
+      )}
       {error && <div className="cl-error">{error}</div>}
       {seedInfo && <div className="cl-banner-info cl-mono">{seedInfo}</div>}
 
       {subTab === 'items' && (
-        <ItemsLibraryTab items={catalogItems} roomBlocks={roomBlocks} onChanged={loadAll} onError={setError} />
+        <ItemsLibraryTab items={catalogItems} onChanged={loadAll} onError={setError} />
       )}
       {subTab === 'rooms' && (
         <RoomTypesLibraryTab roomBlocks={roomBlocks} catalogItems={catalogItems} onChanged={loadAll} onError={setError} />

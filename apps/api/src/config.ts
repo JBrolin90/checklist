@@ -14,6 +14,7 @@ export interface ApiConfig {
   llmModel: string;
   llmApiKey: string;
   llmTimeoutMs: number;
+  llmMaxTokens: number;
   llmFallback?: {
     baseUrl: string;
     model: string;
@@ -98,6 +99,7 @@ export function loadConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
     llmModel: envStr(fileEnv, 'LLM_MODEL', 'Qwen4-35B-Quality'),
     llmApiKey: envStr(fileEnv, 'LLM_API_KEY', ''),
     llmTimeoutMs: envInt(fileEnv, 'LLM_TIMEOUT_MS', 30_000),
+    llmMaxTokens: envInt(fileEnv, 'LLM_MAX_TOKENS', 32_768),
     ...(envStr(fileEnv, 'LLM_FALLBACK_BASE_URL', '').trim() &&
     envStr(fileEnv, 'LLM_FALLBACK_MODEL', '').trim()
       ? {

@@ -20,6 +20,34 @@ export function stripThinkingAndFences(raw: string): string {
   return cleaned;
 }
 
+export function extractJsonObject<T = Record<string, unknown>>(raw: string): T {
+  const withoutThink = stripThinkingAndFences(raw);
+  const inlineFence = withoutThink.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  const candidateBase = inlineFence?.[1]?.trim() ?? withoutThink;
+  const candidates: string[] = [candidateBase];
+  const firstBrace = candidateBase.indexOf('{');
+  const lastBrace = candidateBase.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    candidates.push(candidateBase.slice(firstBrace, lastBrace + 1));
+  }
+
+  let lastError: unknown;
+  for (const candidate of candidates) {
+    try {
+      const parsed: unknown = JSON.parse(candidate);
+      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+        return parsed as T;
+      }
+      lastError = new Error('LLM JSON output must be a JSON object');
+    } catch (err: unknown) {
+      lastError = err;
+    }
+  }
+
+  const msg = lastError instanceof Error ? lastError.message : String(lastError);
+  throw new Error(`Failed to extract JSON object from LLM output: ${msg}`);
+}
+
 function parseTranslationJson(raw: string): Record<string, string> | null {
   const cleaned = stripThinkingAndFences(raw);
   const candidates: string[] = [cleaned];

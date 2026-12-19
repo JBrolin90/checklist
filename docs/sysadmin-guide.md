@@ -42,6 +42,7 @@ The server (`apps/api`) and local CLI commands (`migrate`, `bootstrap-admin`, `c
 | `LLM_MODEL` | `Qwen4-35B-Quality` | Model name sent to `/v1/chat/completions` |
 | `LLM_API_KEY` | *(optional for local)* | Bearer API key for the LLM endpoint |
 | `LLM_TIMEOUT_MS` | `30000` | Primary LLM request timeout before fallback or untranslated degradation |
+| `LLM_MAX_TOKENS` | `32768` | Default `max_tokens` for OpenAI-compatible LLM requests (prevents truncation on large JSON responses) |
 | `LLM_FALLBACK_BASE_URL` | *(optional)* | Optional fallback OpenAI-compatible URL (e.g., `https://openrouter.ai/api/v1`) |
 | `LLM_FALLBACK_MODEL` | *(optional)* | Fallback model identifier (e.g., `qwen/qwen4-35b-a3b`) |
 | `LLM_FALLBACK_API_KEY` | *(optional)* | Bearer API key for the fallback LLM endpoint |

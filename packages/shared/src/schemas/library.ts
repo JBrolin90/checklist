@@ -52,6 +52,7 @@ export const createCatalogItemSchema = z.object({
 });
 
 export const updateCatalogItemSchema = z.object({
+  editingLanguage: supportedLocaleSchema.optional(),
   sourceLanguage: supportedLocaleSchema.optional(),
   sourceText: z.string().trim().min(1).max(500).optional(),
   instructions: optionalLongTextSchema,
@@ -88,6 +89,36 @@ export const setRoomBlockItemLinksSchema = z.object({
 
 export const optionalRoomCategorySchema = roomCategorySchema.nullable().optional();
 
+export const sanitizeActionTypeSchema = z.enum(['keep', 'rename', 'split', 'merge']);
+
+export const sanitizeCandidateItemSchema = z.object({
+  code: catalogCodeSchema,
+  sourceText: z.string().trim().min(1).max(500),
+  instructions: optionalLongTextSchema,
+  prerequisites: optionalLongTextSchema,
+  frequencyType: frequencyTypeSchema.optional(),
+  cadenceInterval: z.number().int().min(1).max(365).nullable().optional(),
+  cadenceOffset: z.number().int().min(0).max(364).nullable().optional(),
+  calendarUnit: calendarUnitSchema.nullable().optional(),
+  estimatedMinutes: z.number().int().min(0).max(1440).optional(),
+  pricingMode: addonPricingModeSchema.optional(),
+  defaultPriceOre: z.number().int().min(0).max(10_000_000).optional(),
+  unitLabel: z.string().trim().max(80).nullable().optional(),
+  isRutEligible: z.boolean().optional(),
+  customerBookable: z.boolean().optional(),
+});
+
+export const sanitizeProposalActionSchema = z.object({
+  action: sanitizeActionTypeSchema,
+  sourceItemIds: z.array(z.string().uuid()).min(1).max(50),
+  resultItems: z.array(sanitizeCandidateItemSchema).min(1).max(20),
+  reason: z.string().trim().max(500).optional(),
+});
+
+export const applySanitizeCatalogSchema = z.object({
+  actions: z.array(sanitizeProposalActionSchema).min(1).max(200),
+});
+
 export type CreateEmployeeRecordRequest = z.input<typeof createEmployeeRecordSchema>;
 export type UpdateEmployeeRecordRequest = z.infer<typeof updateEmployeeRecordSchema>;
 export type UpdateUserLinksRequest = z.infer<typeof updateUserLinksSchema>;
@@ -95,3 +126,6 @@ export type CreateCatalogItemRequest = z.input<typeof createCatalogItemSchema>;
 export type UpdateCatalogItemRequest = z.infer<typeof updateCatalogItemSchema>;
 export type RoomBlockItemLinkInput = z.input<typeof roomBlockItemLinkInputSchema>;
 export type SetRoomBlockItemLinksRequest = z.input<typeof setRoomBlockItemLinksSchema>;
+export type SanitizeCandidateItemInput = z.input<typeof sanitizeCandidateItemSchema>;
+export type SanitizeProposalActionInput = z.input<typeof sanitizeProposalActionSchema>;
+export type ApplySanitizeCatalogRequest = z.input<typeof applySanitizeCatalogSchema>;

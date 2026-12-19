@@ -12,6 +12,8 @@ import { assertUuid, notFound, parseOrThrow } from '../../http-errors.js';
 import { getAuthUser, requireRole } from '../auth/guard.js';
 import { resolveViewerLanguage } from '../translations/service.js';
 import { toLocale } from '../jobs/snapshot.js';
+import { buildManualTranslationEntries } from './edit-language.js';
+import { registerCatalogSanitizeRoutes } from './sanitize-route.js';
 
 const langQuerySchema = z.object({
   lang: z.string().optional(),
@@ -173,9 +175,32 @@ export async function registerLibraryRoutes(
       const { itemId } = request.params as { itemId: string };
       assertUuid(itemId, 'itemId');
       const body = parseOrThrow(updateCatalogItemSchema, request.body);
-      const { applicableRoomBlockIds, ...patch } = body;
-      const updated = await ctx.repos.library.updateCatalogItem(actor.tenantId, itemId, patch);
-      if (!updated) throw notFound('Catalog item not found');
+      const { applicableRoomBlockIds, editingLanguage, ...patch } = body;
+      const existing = await ctx.repos.library.findCatalogItemById(actor.tenantId, itemId);
+      if (!existing) throw notFound('Catalog item not found');
+
+      let updated = existing;
+      if (editingLanguage && editingLanguage !== existing.sourceLanguage) {
+        const { sourceLanguage: _sl, sourceText, instructions, prerequisites, unitLabel, ...metaPatch } = patch;
+        const entries = buildManualTranslationEntries(existing, editingLanguage, {
+          sourceText,
+          instructions,
+          prerequisites,
+          unitLabel,
+        });
+        if (entries.length > 0) {
+          await ctx.repos.translation.upsertBatch(actor.tenantId, entries);
+        }
+        if (Object.keys(metaPatch).length > 0) {
+          const res = await ctx.repos.library.updateCatalogItem(actor.tenantId, itemId, metaPatch);
+          if (res) updated = res;
+        }
+      } else {
+        const res = await ctx.repos.library.updateCatalogItem(actor.tenantId, itemId, patch);
+        if (!res) throw notFound('Catalog item not found');
+        updated = res;
+      }
+
       if (applicableRoomBlockIds !== undefined) {
         await ctx.repos.library.setCatalogItemRoomBlocks(actor.tenantId, itemId, applicableRoomBlockIds);
       }
@@ -189,6 +214,8 @@ export async function registerLibraryRoutes(
       };
     },
   );
+
+  await registerCatalogSanitizeRoutes(app, ctx);
 
   // --- Room Type <-> Catalog Item Links (Reference + Sparse Metadata Overrides) ---
   app.get(
