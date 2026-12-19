@@ -3,6 +3,7 @@ import type {
   HemsCustomerRow,
   HemsDataReader,
   HemsDataset,
+  HemsEmployeeCustomerRow,
   HemsEmployeeRow,
   HemsJobRow,
   HemsSqlConfig,
@@ -38,17 +39,52 @@ export const HEMS_QUERIES = {
     ORDER BY c.ID
   `,
   employees: `
+    WITH latest AS (
+      SELECT MAX(COALESCE(DateActual, StartTimePlanned)) AS max_d FROM dbo.Schedules
+    )
     SELECT
       e.ID, e.FirstName, e.LastName, e.PopularName, e.Mail,
-      s.LatestWorkDate
+      s.LatestWorkDate,
+      COALESCE(s.HoursLast30d, 0) AS HoursLast30d
     FROM dbo.Employees e
     LEFT JOIN (
-      SELECT COALESCE(EmployeeIDActual, EmployeeIDPlanned) AS EmpID,
-             MAX(COALESCE(DateActual, StartTimePlanned)) AS LatestWorkDate
-      FROM dbo.Schedules
-      GROUP BY COALESCE(EmployeeIDActual, EmployeeIDPlanned)
+      SELECT
+        COALESCE(sc.EmployeeIDActual, sc.EmployeeIDPlanned) AS EmpID,
+        MAX(COALESCE(sc.DateActual, sc.StartTimePlanned)) AS LatestWorkDate,
+        SUM(
+          CASE
+            WHEN COALESCE(sc.DateActual, sc.StartTimePlanned) >= DATEADD(day, -30, l.max_d)
+            THEN COALESCE(sc.DurationActual, sc.DurationPlanned, 0)
+            ELSE 0
+          END
+        ) AS HoursLast30d
+      FROM dbo.Schedules sc
+      CROSS JOIN latest l
+      GROUP BY COALESCE(sc.EmployeeIDActual, sc.EmployeeIDPlanned), l.max_d
     ) s ON s.EmpID = e.ID
     ORDER BY e.ID
+  `,
+  employeeCustomers: `
+    WITH latest AS (
+      SELECT MAX(COALESCE(DateActual, StartTimePlanned)) AS max_d FROM dbo.Schedules
+    )
+    SELECT
+      COALESCE(sc.EmployeeIDActual, sc.EmployeeIDPlanned) AS EmpID,
+      sc.CustomerID,
+      MAX(COALESCE(sc.DateActual, sc.StartTimePlanned)) AS LatestWorkDate,
+      COUNT(*) AS VisitCount,
+      SUM(
+        CASE
+          WHEN COALESCE(sc.DateActual, sc.StartTimePlanned) >= DATEADD(day, -30, l.max_d)
+          THEN COALESCE(sc.DurationActual, sc.DurationPlanned, 0)
+          ELSE 0
+        END
+      ) AS HoursLast30d
+    FROM dbo.Schedules sc
+    CROSS JOIN latest l
+    WHERE COALESCE(sc.EmployeeIDActual, sc.EmployeeIDPlanned) IS NOT NULL
+      AND sc.CustomerID IS NOT NULL
+    GROUP BY COALESCE(sc.EmployeeIDActual, sc.EmployeeIDPlanned), sc.CustomerID, l.max_d
   `,
   latestScheduleDate: `
     SELECT MAX(COALESCE(DateActual, StartTimePlanned)) AS MaxDate
@@ -73,10 +109,11 @@ export function createMssqlHemsReader(config: HemsSqlConfig): HemsDataReader {
       });
 
       try {
-        const [jobsRes, customersRes, employeesRes, latestRes] = await Promise.all([
+        const [jobsRes, customersRes, employeesRes, empCustRes, latestRes] = await Promise.all([
           pool.request().query<HemsJobRow>(HEMS_QUERIES.jobs),
           pool.request().query<HemsCustomerRow>(HEMS_QUERIES.customers),
           pool.request().query<HemsEmployeeRow>(HEMS_QUERIES.employees),
+          pool.request().query<HemsEmployeeCustomerRow>(HEMS_QUERIES.employeeCustomers),
           pool.request().query<{ MaxDate: Date | null }>(HEMS_QUERIES.latestScheduleDate),
         ]);
 
@@ -84,6 +121,7 @@ export function createMssqlHemsReader(config: HemsSqlConfig): HemsDataReader {
           jobs: jobsRes.recordset,
           customers: customersRes.recordset,
           employees: employeesRes.recordset,
+          employeeCustomers: empCustRes.recordset,
           latestScheduleDate: latestRes.recordset[0]?.MaxDate ?? null,
         };
       } finally {

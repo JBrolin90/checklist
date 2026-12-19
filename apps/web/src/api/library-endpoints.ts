@@ -6,6 +6,7 @@ import type {
   CatalogItemDto,
   CreateCatalogItemRequest,
   CreateEmployeeRecordRequest,
+  EmployeeCustomerSummaryDto,
   EmployeeRecordDto,
   InheritedRoomBlockItemLinkDto,
   JobTypeDto,
@@ -30,6 +31,10 @@ import { apiClient } from './client.js';
 export const libraryApi = {
   listEmployeeRecords: () =>
     apiClient.request<{ employees: EmployeeRecordDto[] }>('/api/v1/employee-records'),
+  listEmployeeCustomers: (employeeId: string) =>
+    apiClient.request<{ customers: EmployeeCustomerSummaryDto[] }>(
+      `/api/v1/employee-records/${employeeId}/customers`,
+    ),
   createEmployeeRecord: (body: CreateEmployeeRecordRequest) =>
     apiClient.request<{ employee: EmployeeRecordDto }>('/api/v1/employee-records', {
       method: 'POST',

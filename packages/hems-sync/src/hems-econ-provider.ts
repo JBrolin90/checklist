@@ -3,8 +3,6 @@ import {
   createMasterDataRepo,
   createSyncRepo,
   customers,
-  employees,
-  users,
   type ChecklistDb,
 } from '@checklist/db';
 import { createMssqlHemsReader } from './hems-sql-reader.js';
@@ -17,8 +15,10 @@ import {
   type MappedEmployee,
   type MappedJobType,
 } from './mappers.js';
+import { upsertHemsEmployeeCustomerLinks, upsertHemsEmployeeRecord } from './sync-employee-links.js';
 import type {
   HemsDataReader,
+  HemsEmployeeCustomerRow,
   HemsSqlConfig,
   MasterDataSyncProvider,
   SyncOptions,
@@ -35,6 +35,7 @@ export interface SyncPersistence {
   upsertJobType(tenantId: string, input: MappedJobType): Promise<void>;
   upsertCustomerAndDefaultSite(tenantId: string, input: MappedCustomerAndSite): Promise<void>;
   upsertEmployee(tenantId: string, input: MappedEmployee): Promise<void>;
+  upsertEmployeeCustomerLinks?(tenantId: string, rows: HemsEmployeeCustomerRow[]): Promise<number>;
 }
 
 export function createDrizzleSyncPersistence(db: ChecklistDb): SyncPersistence {
@@ -108,63 +109,11 @@ export function createDrizzleSyncPersistence(db: ChecklistDb): SyncPersistence {
     },
 
     async upsertEmployee(tenantId, input) {
-      const now = new Date();
-      // Sync into decoupled `employees` domain table first (never forces a login account).
-      const [empRecord] = await db
-        .insert(employees)
-        .values({
-          tenantId,
-          displayName: input.displayName,
-          givenName: input.givenName,
-          familyName: input.familyName,
-          email: input.email,
-          isActive: input.isActive,
-          externalSource: input.externalSource,
-          externalId: input.externalId,
-        })
-        .onConflictDoUpdate({
-          target: [employees.tenantId, employees.externalSource, employees.externalId],
-          set: {
-            displayName: input.displayName,
-            givenName: input.givenName,
-            familyName: input.familyName,
-            email: input.email,
-            isActive: input.isActive,
-            updatedAt: now,
-          },
-        })
-        .returning();
+      await upsertHemsEmployeeRecord(db, tenantId, input);
+    },
 
-      // Upsert corresponding login user record (preserving existing dual customer/employee links!).
-      await db
-        .insert(users)
-        .values({
-          tenantId,
-          username: input.username,
-          displayName: input.displayName,
-          givenName: input.givenName,
-          familyName: input.familyName,
-          role: 'employee',
-          roles: ['employee'],
-          employeeId: empRecord?.id ?? null,
-          email: input.email,
-          isActive: input.isActive,
-          externalSource: input.externalSource,
-          externalId: input.externalId,
-        })
-        .onConflictDoUpdate({
-          target: [users.tenantId, users.externalSource, users.externalId],
-          set: {
-            displayName: input.displayName,
-            givenName: input.givenName,
-            familyName: input.familyName,
-            employeeId: sql`COALESCE(${users.employeeId}, ${empRecord?.id ?? null})`,
-            roles: sql`CASE WHEN 'employee' = ANY(${users.roles}) THEN ${users.roles} ELSE array_append(${users.roles}, 'employee') END`,
-            email: input.email,
-            isActive: input.isActive,
-            updatedAt: now,
-          },
-        });
+    upsertEmployeeCustomerLinks(tenantId, rows) {
+      return upsertHemsEmployeeCustomerLinks(db, tenantId, rows);
     },
   };
 }
@@ -269,6 +218,13 @@ export class HemsEconSyncProvider implements MasterDataSyncProvider {
           await this.persistence.upsertEmployee(tenantId, mapped);
         }
         summary.employees.upserted++;
+      }
+
+      if (!dryRun && dataset.employeeCustomers && this.persistence.upsertEmployeeCustomerLinks) {
+        summary.employees.customerLinksUpserted = await this.persistence.upsertEmployeeCustomerLinks(
+          tenantId,
+          dataset.employeeCustomers,
+        );
       }
 
       await this.persistence.finishSyncRun(tenantId, run.id, { status: 'succeeded', summary });

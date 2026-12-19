@@ -2,6 +2,7 @@ import {
   boolean,
   index,
   integer,
+  numeric,
   pgTable,
   primaryKey,
   text,
@@ -14,7 +15,7 @@ import type {
   CalendarUnit,
   FrequencyType,
 } from '@checklist/shared';
-import { tenants } from './core.js';
+import { customers, tenants } from './core.js';
 import { roomBlocks } from './catalog.js';
 
 export const employees = pgTable(
@@ -29,6 +30,8 @@ export const employees = pgTable(
     phone: text('phone'),
     isActive: boolean('is_active').notNull().default(true),
     lastSessionAt: timestamp('last_session_at', { withTimezone: true }),
+    lastJobDate: timestamp('last_job_date', { withTimezone: true }),
+    hoursPerMonth: numeric('hours_per_month', { precision: 7, scale: 2 }).notNull().default('0'),
     externalSource: text('external_source'),
     externalId: text('external_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -101,5 +104,26 @@ export const roomBlockItemLinks = pgTable(
   (t) => [
     uniqueIndex('uq_room_block_item_links_pair').on(t.roomBlockId, t.itemId),
     index('idx_room_block_item_links_tenant_block').on(t.tenantId, t.roomBlockId),
+  ],
+);
+
+export const employeeCustomerLinks = pgTable(
+  'employee_customer_links',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    employeeId: uuid('employee_id').notNull().references(() => employees.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id').notNull().references(() => customers.id, { onDelete: 'cascade' }),
+    lastJobDate: timestamp('last_job_date', { withTimezone: true }),
+    visitCount: integer('visit_count').notNull().default(0),
+    hoursLast30d: numeric('hours_last_30d', { precision: 7, scale: 2 }).notNull().default('0'),
+    externalSource: text('external_source'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('uq_emp_cust_links_pair').on(t.tenantId, t.employeeId, t.customerId),
+    index('idx_emp_cust_links_employee').on(t.tenantId, t.employeeId),
+    index('idx_emp_cust_links_customer').on(t.tenantId, t.customerId),
   ],
 );

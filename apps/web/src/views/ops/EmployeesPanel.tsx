@@ -1,18 +1,39 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { EmployeeRecordDto, UserDto } from '@checklist/shared';
 import { api } from '../../api/endpoints.js';
 import { libraryApi } from '../../api/library-endpoints.js';
 import { useLocale } from '../../context/LocaleContext.js';
+import { EmployeeEditorModal } from './EmployeeEditorModal.js';
+import {
+  EmployeesFilterBar,
+  type EmployeeSortField,
+  type LastJobFilter,
+  type SortDir,
+  type StatusFilter,
+} from './EmployeesFilterBar.js';
+
+const GRID_COLS = 'minmax(200px, 1.4fr) 88px 112px 112px 92px minmax(120px, 0.8fr) 90px';
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function formatIsoDate(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  return iso.slice(0, 10);
+}
 
 export function EmployeesPanel() {
   const { t } = useLocale();
   const [employees, setEmployees] = useState<EmployeeRecordDto[]>([]);
   const [users, setUsers] = useState<UserDto[]>([]);
-  const [showCreate, setShowCreate] = useState(false);
-  const [displayName, setDisplayName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
+  const [editing, setEditing] = useState<EmployeeRecordDto | 'new' | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Sensible default: Active employees only, sorted by most recent job date
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
+  const [lastJobFilter, setLastJobFilter] = useState<LastJobFilter>('any');
+  const [minHours, setMinHours] = useState('');
+  const [sortField, setSortField] = useState<EmployeeSortField>('lastJobDate');
+  const [sortDir, setSortDir] = useState<SortDir>('desc');
 
   const load = useCallback(async () => {
     setError(null);
@@ -32,124 +53,220 @@ export function EmployeesPanel() {
     void load();
   }, [load]);
 
-  const handleCreate = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    try {
-      await libraryApi.createEmployeeRecord({
-        displayName: displayName.trim(),
-        email: email.trim() || null,
-        phone: phone.trim() || null,
-      });
-      setDisplayName('');
-      setEmail('');
-      setPhone('');
-      setShowCreate(false);
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('error.unknownError'));
-    }
-  };
+  const userById = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
 
-  const toggleActive = async (emp: EmployeeRecordDto) => {
-    setError(null);
-    try {
-      await libraryApi.updateEmployeeRecord(emp.id, { isActive: !emp.isActive });
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('error.unknownError'));
-    }
-  };
-
-  const linkUser = async (empId: string, userId: string) => {
-    setError(null);
-    try {
-      if (userId) {
-        await libraryApi.updateUserLinks(userId, { employeeId: empId });
+  const referenceMs = useMemo(() => {
+    let maxMs = 0;
+    for (const emp of employees) {
+      if (emp.lastJobDate) {
+        const ms = Date.parse(emp.lastJobDate);
+        if (Number.isFinite(ms) && ms > maxMs) maxMs = ms;
       }
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('error.unknownError'));
+    }
+    return maxMs > 0 ? maxMs : Date.now();
+  }, [employees]);
+
+  const isFiltered =
+    search.trim() !== '' ||
+    statusFilter !== 'active' ||
+    lastJobFilter !== 'any' ||
+    minHours.trim() !== '';
+
+  const resetFilters = () => {
+    setSearch('');
+    setStatusFilter('active');
+    setLastJobFilter('any');
+    setMinHours('');
+  };
+
+  const toggleSort = (field: EmployeeSortField) => {
+    if (sortField === field) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDir(field === 'name' ? 'asc' : 'desc');
     }
   };
 
-  const userById = new Map(users.map((u) => [u.id, u]));
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const minH = minHours.trim() !== '' ? Number(minHours) : null;
+
+    const filtered = employees.filter((emp) => {
+      if (statusFilter === 'active' && !emp.isActive) return false;
+      if (statusFilter === 'inactive' && emp.isActive) return false;
+
+      if (minH !== null && Number.isFinite(minH) && (emp.hoursPerMonth ?? 0) < minH) {
+        return false;
+      }
+
+      if (lastJobFilter !== 'any') {
+        const ms = emp.lastJobDate ? Date.parse(emp.lastJobDate) : NaN;
+        if (lastJobFilter === 'older_or_none') {
+          if (Number.isFinite(ms) && ms >= referenceMs - 90 * DAY_MS) return false;
+        } else {
+          const days = lastJobFilter === '30d' ? 30 : lastJobFilter === '90d' ? 90 : 180;
+          if (!Number.isFinite(ms) || ms < referenceMs - days * DAY_MS) return false;
+        }
+      }
+
+      if (q) {
+        const linkedNames = (emp.linkedUserIds ?? [])
+          .map((uid) => userById.get(uid)?.username ?? '')
+          .join(' ');
+        const hay = `${emp.displayName} ${emp.email ?? ''} ${emp.phone ?? ''} ${linkedNames}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const dir = sortDir === 'asc' ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      if (sortField === 'name') {
+        return a.displayName.localeCompare(b.displayName, 'sv') * dir;
+      }
+      if (sortField === 'hoursPerMonth') {
+        const diff = (a.hoursPerMonth ?? 0) - (b.hoursPerMonth ?? 0);
+        if (diff !== 0) return diff * dir;
+        return a.displayName.localeCompare(b.displayName, 'sv');
+      }
+      const aMs = a.lastJobDate ? Date.parse(a.lastJobDate) : NaN;
+      const bMs = b.lastJobDate ? Date.parse(b.lastJobDate) : NaN;
+      if (!Number.isFinite(aMs) && !Number.isFinite(bMs)) {
+        return a.displayName.localeCompare(b.displayName, 'sv');
+      }
+      if (!Number.isFinite(aMs)) return 1;
+      if (!Number.isFinite(bMs)) return -1;
+      return (aMs - bMs) * dir;
+    });
+  }, [employees, search, statusFilter, lastJobFilter, minHours, sortField, sortDir, referenceMs, userById]);
+
+  const sortArrow = (field: EmployeeSortField) =>
+    sortField === field ? (sortDir === 'asc' ? ' ↑' : ' ↓') : '';
+
+  const headerBtnStyle = {
+    background: 'none',
+    border: 'none',
+    padding: 0,
+    cursor: 'pointer',
+    textAlign: 'left' as const,
+    color: 'inherit',
+  };
+
+  const activeCount = employees.filter((e) => e.isActive).length;
 
   return (
     <div className="cl-stack">
       <div className="cl-row-between">
-        <h2 style={{ margin: 0 }}>{t('employee.directory')}</h2>
-        <button type="button" className="cl-btn cl-btn-primary" onClick={() => setShowCreate(true)}>
+        <div className="cl-row" style={{ gap: 10 }}>
+          <h2 style={{ margin: 0 }}>{t('employee.directory')}</h2>
+          <span className="cl-muted">
+            Showing {visible.length} of {employees.length} ({activeCount} active)
+          </span>
+        </div>
+        <button type="button" className="cl-btn cl-btn-primary" onClick={() => setEditing('new')}>
           + {t('employee.newRecord')}
         </button>
       </div>
 
       {error && <div className="cl-error">{error}</div>}
 
-      {showCreate && (
-        <div className="cl-modal-backdrop" onClick={() => setShowCreate(false)}>
-          <form
-            className="cl-card cl-modal-card cl-stack"
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={(e) => void handleCreate(e)}
-          >
-            <h3 style={{ margin: 0 }}>{t('employee.newRecord')}</h3>
-            <input className="cl-input" placeholder="Display Name" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-            <input className="cl-input" type="email" placeholder="Email (opt.)" value={email} onChange={(e) => setEmail(e.target.value)} />
-            <input className="cl-input" placeholder="Phone (opt.)" value={phone} onChange={(e) => setPhone(e.target.value)} />
-            <div className="cl-row">
-              <button type="submit" className="cl-btn cl-btn-primary">{t('common.save')}</button>
-              <button type="button" className="cl-btn" onClick={() => setShowCreate(false)}>{t('common.cancel')}</button>
-            </div>
-          </form>
-        </div>
-      )}
+      <EmployeesFilterBar
+        search={search}
+        onSearchChange={setSearch}
+        statusFilter={statusFilter}
+        onStatusFilterChange={setStatusFilter}
+        lastJobFilter={lastJobFilter}
+        onLastJobFilterChange={setLastJobFilter}
+        minHours={minHours}
+        onMinHoursChange={setMinHours}
+        sortField={sortField}
+        onToggleSort={toggleSort}
+        sortDir={sortDir}
+        onToggleSortDir={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+        isFiltered={isFiltered}
+        onReset={resetFilters}
+      />
 
       <div className="cl-card cl-stack">
-        {employees.length === 0 ? (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: GRID_COLS,
+            gap: 'var(--cl-space-2)',
+            padding: '0 var(--cl-space-3)',
+            alignItems: 'center',
+          }}
+        >
+          <button type="button" className="cl-label" style={headerBtnStyle} onClick={() => toggleSort('name')}>
+            Name{sortArrow('name')}
+          </button>
+          <span className="cl-label">Status</span>
+          <button type="button" className="cl-label" style={headerBtnStyle} onClick={() => toggleSort('lastJobDate')}>
+            Last Job{sortArrow('lastJobDate')}
+          </button>
+          <button
+            type="button"
+            className="cl-label"
+            style={{ ...headerBtnStyle, textAlign: 'right' }}
+            onClick={() => toggleSort('hoursPerMonth')}
+          >
+            Hours / Mo{sortArrow('hoursPerMonth')}
+          </button>
+          <span className="cl-label" style={{ textAlign: 'right' }}>Customers</span>
+          <span className="cl-label">Account</span>
+          <span className="cl-label" style={{ textAlign: 'right' }}>Actions</span>
+        </div>
+
+        {visible.length === 0 ? (
           <p className="cl-muted" style={{ margin: 0 }}>{t('common.empty')}</p>
         ) : (
           <ul className="cl-list">
-            {employees.map((emp) => {
+            {visible.map((emp) => {
               const linkedNames = (emp.linkedUserIds ?? [])
                 .map((uid) => userById.get(uid)?.username)
                 .filter(Boolean);
               return (
-                <li key={emp.id} className="cl-list-item cl-row-between">
-                  <div className="cl-stack" style={{ gap: 2 }}>
-                    <div className="cl-row">
-                      <strong>{emp.displayName}</strong>
-                      <span className={`cl-badge ${emp.isActive ? 'cl-badge-accent' : ''}`}>
-                        {emp.isActive ? t('status.active') : t('status.inactive')}
-                      </span>
-                      {emp.externalSource && <span className="cl-badge">{emp.externalSource}</span>}
-                    </div>
-                    <span className="cl-muted">
+                <li
+                  key={emp.id}
+                  className={`cl-list-item ${emp.isActive ? '' : 'cl-list-item-excluded'}`}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: GRID_COLS,
+                    gap: 'var(--cl-space-2)',
+                    alignItems: 'center',
+                  }}
+                >
+                  <div className="cl-stack" style={{ gap: 2, minWidth: 0 }}>
+                    <button
+                      type="button"
+                      style={{ ...headerBtnStyle, fontWeight: 600 }}
+                      onClick={() => setEditing(emp)}
+                    >
+                      {emp.displayName}
+                    </button>
+                    <span className="cl-muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {[emp.email, emp.phone].filter(Boolean).join(' · ') || '—'}
-                      {linkedNames.length > 0 ? ` · @${linkedNames.join(', @')}` : ''}
                     </span>
                   </div>
-                  <div className="cl-row">
-                    <select
-                      className="cl-select"
-                      style={{ width: 'auto' }}
-                      aria-label={t('users.linkedEmployee')}
-                      defaultValue=""
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        e.target.value = '';
-                        void linkUser(emp.id, val);
-                      }}
-                    >
-                      <option value="">+ Link User</option>
-                      {users.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          @{u.username} ({u.displayName})
-                        </option>
-                      ))}
-                    </select>
-                    <button type="button" className="cl-btn cl-btn-sm" onClick={() => void toggleActive(emp)}>
-                      {emp.isActive ? t('common.delete') : t('status.active')}
+                  <div>
+                    <span className={`cl-badge ${emp.isActive ? 'cl-badge-accent' : ''}`}>
+                      {emp.isActive ? t('status.active') : t('status.inactive')}
+                    </span>
+                  </div>
+                  <span className="cl-mono cl-muted">{formatIsoDate(emp.lastJobDate)}</span>
+                  <span className="cl-mono" style={{ textAlign: 'right' }}>
+                    {(emp.hoursPerMonth ?? 0).toFixed(1)} h
+                  </span>
+                  <span className="cl-mono" style={{ textAlign: 'right' }}>
+                    {emp.customerCount ?? 0}
+                  </span>
+                  <span className="cl-muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {linkedNames.length > 0 ? `@${linkedNames.join(', @')}` : '—'}
+                  </span>
+                  <div className="cl-row" style={{ justifyContent: 'flex-end' }}>
+                    <button type="button" className="cl-btn cl-btn-sm" onClick={() => setEditing(emp)}>
+                      {t('common.edit')}
                     </button>
                   </div>
                 </li>
@@ -158,6 +275,16 @@ export function EmployeesPanel() {
           </ul>
         )}
       </div>
+
+      {editing !== null && (
+        <EmployeeEditorModal
+          employee={editing === 'new' ? null : editing}
+          users={users}
+          onClose={() => setEditing(null)}
+          onSaved={load}
+          onError={setError}
+        />
+      )}
     </div>
   );
 }

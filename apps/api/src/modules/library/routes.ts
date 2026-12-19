@@ -2,9 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   createCatalogItemSchema,
-  createEmployeeRecordSchema,
   updateCatalogItemSchema,
-  updateEmployeeRecordSchema,
 } from '@checklist/shared';
 import type { ApiContext } from '../../types.js';
 import { assertUuid, notFound, parseOrThrow } from '../../http-errors.js';
@@ -12,6 +10,7 @@ import { getAuthUser, requireRole } from '../auth/guard.js';
 import { resolveViewerLanguage } from '../translations/service.js';
 import { toLocale } from '../jobs/snapshot.js';
 import { buildManualTranslationEntries } from './edit-language.js';
+import { registerEmployeeRecordRoutes } from './employee-routes.js';
 import { registerCatalogSanitizeRoutes } from './sanitize-route.js';
 import {
   lookupCatalogItemsCacheOnly,
@@ -30,59 +29,7 @@ export async function registerLibraryRoutes(
   ctx: ApiContext,
 ): Promise<void> {
   // --- Decoupled Employee Records (allows dual Customer + Employee linking on one User) ---
-  app.get(
-    '/api/v1/employee-records',
-    { preHandler: requireRole('ops_lead', 'sys_admin') },
-    async (request) => {
-      const actor = getAuthUser(request);
-      const [records, allUsers] = await Promise.all([
-        ctx.repos.library.listEmployeeRecords(actor.tenantId),
-        ctx.repos.auth.listUsers(actor.tenantId),
-      ]);
-      const usersByEmp = new Map<string, string[]>();
-      for (const u of allUsers) {
-        if (u.employeeId) {
-          const arr = usersByEmp.get(u.employeeId) ?? [];
-          arr.push(u.id);
-          usersByEmp.set(u.employeeId, arr);
-        }
-      }
-      return {
-        employees: records.map((r) => ({
-          ...r,
-          linkedUserIds: usersByEmp.get(r.id) ?? [],
-          createdAt: r.createdAt.toISOString(),
-        })),
-      };
-    },
-  );
-
-  app.post(
-    '/api/v1/employee-records',
-    { preHandler: requireRole('ops_lead', 'sys_admin') },
-    async (request, reply) => {
-      const actor = getAuthUser(request);
-      const body = parseOrThrow(createEmployeeRecordSchema, request.body);
-      const record = await ctx.repos.library.createEmployeeRecord(actor.tenantId, body);
-      return reply.status(201).send({
-        employee: { ...record, linkedUserIds: [], createdAt: record.createdAt.toISOString() },
-      });
-    },
-  );
-
-  app.patch(
-    '/api/v1/employee-records/:employeeId',
-    { preHandler: requireRole('ops_lead', 'sys_admin') },
-    async (request) => {
-      const actor = getAuthUser(request);
-      const { employeeId } = request.params as { employeeId: string };
-      assertUuid(employeeId, 'employeeId');
-      const body = parseOrThrow(updateEmployeeRecordSchema, request.body);
-      const updated = await ctx.repos.library.updateEmployeeRecord(actor.tenantId, employeeId, body);
-      if (!updated) throw notFound('Employee record not found');
-      return { employee: { ...updated, createdAt: updated.createdAt.toISOString() } };
-    },
-  );
+  await registerEmployeeRecordRoutes(app, ctx);
 
   // --- Unified Catalog Items Library (tasks + bookable add-ons) ---
   app.get(

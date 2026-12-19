@@ -78,13 +78,27 @@ describe('Phase 7 Library, Decoupled Employees & Dual User Linking Integration',
       employeeId,
     });
 
-    // Employee role cannot access admin employee directory or catalog-items library
+    // Employee role cannot access admin employee directory, customer links, or catalog-items library
     const empForbidden = await server.app.inject({
       method: 'GET',
       url: '/api/v1/employee-records',
       headers: { authorization: `Bearer ${emp.accessToken}` },
     });
     expect(empForbidden.statusCode).toBe(403);
+    const empCustForbidden = await server.app.inject({
+      method: 'GET',
+      url: `/api/v1/employee-records/${employeeId}/customers`,
+      headers: { authorization: `Bearer ${emp.accessToken}` },
+    });
+    expect(empCustForbidden.statusCode).toBe(403);
+
+    const empCustEmpty = await server.app.inject({
+      method: 'GET',
+      url: `/api/v1/employee-records/${employeeId}/customers`,
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+    });
+    expect(empCustEmpty.statusCode).toBe(200);
+    expect(empCustEmpty.json()).toEqual({ customers: [] });
     const itemForbidden = await server.app.inject({
       method: 'GET',
       url: '/api/v1/catalog-items',

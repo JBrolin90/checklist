@@ -223,6 +223,8 @@ export interface MappedEmployee {
   familyName: string | null;
   email: string | null;
   isActive: boolean;
+  lastJobDate: Date | null;
+  hoursPerMonth: number;
 }
 
 export function mapHemsEmployeeRow(row: HemsEmployeeRow, cutoffMs: number): MappedEmployee {
@@ -230,6 +232,8 @@ export function mapHemsEmployeeRow(row: HemsEmployeeRow, cutoffMs: number): Mapp
   const givenName = row.FirstName?.trim() || null;
   const familyName = row.LastName?.trim() || null;
   const isRecent = row.LatestWorkDate ? row.LatestWorkDate.getTime() >= cutoffMs : false;
+  const rawHours = Number(row.HoursLast30d ?? 0);
+  const hoursPerMonth = Number.isFinite(rawHours) ? Math.round(rawHours * 100) / 100 : 0;
   return {
     externalSource: HEMS_SOURCE_NAME,
     externalId: String(row.ID),
@@ -244,5 +248,7 @@ export function mapHemsEmployeeRow(row: HemsEmployeeRow, cutoffMs: number): Mapp
     familyName,
     email,
     isActive: isRecent,
+    lastJobDate: row.LatestWorkDate ?? null,
+    hoursPerMonth,
   };
 }

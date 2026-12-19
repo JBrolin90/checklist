@@ -142,6 +142,7 @@ export { seedSwedishCatalog, type SeedCatalogSummary } from './seed-swedish-cata
 export {
   catalogItemRoomBlocks,
   catalogItems,
+  employeeCustomerLinks,
   employees,
   roomBlockItemLinks,
 } from './schema/library.js';

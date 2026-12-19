@@ -6,6 +6,15 @@ import type {
   RoomCategory,
 } from './types-structured.js';
 
+export interface EmployeeCustomerSummaryDto {
+  customerId: string;
+  customerName: string;
+  customerStatus: string;
+  lastJobDate: string | null;
+  visitCount: number;
+  hoursLast30d: number;
+}
+
 export interface EmployeeRecordDto {
   id: string;
   tenantId: string;
@@ -15,6 +24,9 @@ export interface EmployeeRecordDto {
   email: string | null;
   phone: string | null;
   isActive: boolean;
+  lastJobDate?: string | null;
+  hoursPerMonth?: number;
+  customerCount?: number;
   externalSource: string | null;
   externalId: string | null;
   linkedUserIds?: string[];

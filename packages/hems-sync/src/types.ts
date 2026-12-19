@@ -30,7 +30,13 @@ export interface SyncSummary {
     unclassified?: number;
   };
   sites: { total: number; upserted: number };
-  employees: { total: number; active: number; inactive: number; upserted: number };
+  employees: {
+    total: number;
+    active: number;
+    inactive: number;
+    upserted: number;
+    customerLinksUpserted?: number;
+  };
 }
 
 export interface MasterDataSyncProvider {
@@ -70,12 +76,22 @@ export interface HemsEmployeeRow {
   PopularName: string | null;
   Mail: string | null;
   LatestWorkDate: Date | null;
+  HoursLast30d?: number | null;
+}
+
+export interface HemsEmployeeCustomerRow {
+  EmpID: number;
+  CustomerID: number;
+  LatestWorkDate: Date | null;
+  VisitCount: number;
+  HoursLast30d: number;
 }
 
 export interface HemsDataset {
   jobs: HemsJobRow[];
   customers: HemsCustomerRow[];
   employees: HemsEmployeeRow[];
+  employeeCustomers?: HemsEmployeeCustomerRow[];
   latestScheduleDate: Date | null;
 }
 
