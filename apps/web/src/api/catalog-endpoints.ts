@@ -34,6 +34,11 @@ export const catalogApi = {
       method: 'PATCH',
       body,
     }),
+  deleteRoomBlock: (blockId: string) =>
+    apiClient.request<{ deleted: boolean; blockId: string; unlinkedItemsCount: number }>(
+      `/api/v1/room-blocks/${blockId}`,
+      { method: 'DELETE' },
+    ),
   addRoomBlockItem: (blockId: string, body: RoomBlockItemInput) =>
     apiClient.request<{ item: RoomBlockItemDto }>(`/api/v1/room-blocks/${blockId}/items`, {
       method: 'POST',

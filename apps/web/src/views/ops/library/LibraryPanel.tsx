@@ -101,7 +101,7 @@ export function LibraryPanel() {
 
   const subTabs: Array<{ id: LibrarySubTab; label: string }> = [
     { id: 'items', label: `${t('library.items')} (${catalogItems.filter((i) => i.isActive).length})` },
-    { id: 'rooms', label: `${t('library.roomTypes')} (${roomBlocks.length})` },
+    { id: 'rooms', label: `${t('library.roomTypes')} (${roomBlocks.filter((b) => b.isActive).length})` },
     { id: 'premises', label: `${t('library.premiseTypes')} (${templates.length})` },
     { id: 'jobTypes', label: `${t('library.jobTypes')} (${jobTypes.length})` },
   ];

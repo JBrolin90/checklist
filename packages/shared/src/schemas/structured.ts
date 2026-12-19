@@ -61,6 +61,7 @@ export const createRoomBlockRequestSchema = z.object({
 });
 
 export const updateRoomBlockRequestSchema = z.object({
+  editingLanguage: supportedLocaleSchema.optional(),
   name: z.string().trim().min(1).max(200).optional(),
   sourceLanguage: supportedLocaleSchema.optional(),
   category: roomCategorySchema.optional(),

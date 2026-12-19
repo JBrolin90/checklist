@@ -1,5 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import {
+  buildRoomBlockManualTranslations,
+  registerDeleteRoomBlockRoute,
+} from './room-block-edit.js';
+import {
   addonItemInputSchema,
   createAddonRequestSchema,
   createRoomBlockRequestSchema,
@@ -28,13 +32,29 @@ export async function registerCatalogRoutes(app: FastifyInstance, ctx: ApiContex
         request.headers['accept-language'],
       );
       const blocks = await ctx.repos.catalog.listRoomBlocks(actor.tenantId, false);
-      const allItems = await ctx.repos.catalog.listRoomBlockItems(
-        actor.tenantId,
-        blocks.map((b) => b.id),
-        false,
-      );
+      const [allItems, activeLibraryItems, roomLinks] = await Promise.all([
+        ctx.repos.catalog.listRoomBlockItems(
+          actor.tenantId,
+          blocks.map((b) => b.id),
+          false,
+        ),
+        ctx.repos.library.listCatalogItems(actor.tenantId, true),
+        ctx.repos.library.listRoomBlockItemLinks(actor.tenantId),
+      ]);
+      const activeItemIds = new Set(activeLibraryItems.map((i) => i.id));
+      const linkedCountByBlock = new Map<string, number>();
+      for (const link of roomLinks) {
+        if (!link.isActive || !activeItemIds.has(link.itemId)) continue;
+        linkedCountByBlock.set(link.roomBlockId, (linkedCountByBlock.get(link.roomBlockId) ?? 0) + 1);
+      }
       const hydrated = await hydrateRoomBlocks(ctx, actor.tenantId, viewerLang, blocks, allItems);
-      return { viewerLanguage: viewerLang, roomBlocks: hydrated };
+      return {
+        viewerLanguage: viewerLang,
+        roomBlocks: hydrated.map((b) => ({
+          ...b,
+          linkedItemCount: linkedCountByBlock.get(b.id) ?? 0,
+        })),
+      };
     },
   );
 
@@ -66,11 +86,35 @@ export async function registerCatalogRoutes(app: FastifyInstance, ctx: ApiContex
       const { blockId } = request.params as { blockId: string };
       assertUuid(blockId, 'blockId');
       const body = parseOrThrow(updateRoomBlockRequestSchema, request.body);
-      const updated = await ctx.repos.catalog.updateRoomBlock(actor.tenantId, blockId, body);
+      const { editingLanguage, ...patch } = body;
+      const existing = await ctx.repos.catalog.findRoomBlockById(actor.tenantId, blockId);
+      if (!existing) throw notFound('Room block not found');
+
+      if (editingLanguage && editingLanguage !== existing.sourceLanguage) {
+        const { sourceLanguage: _sl, name, description, instructions, prerequisites, ...metaPatch } = patch;
+        const entries = buildRoomBlockManualTranslations(existing, editingLanguage, {
+          name,
+          description,
+          instructions,
+          prerequisites,
+        });
+        if (entries.length > 0) {
+          await ctx.repos.translation.upsertBatch(actor.tenantId, entries);
+        }
+        const updated =
+          Object.keys(metaPatch).length > 0
+            ? await ctx.repos.catalog.updateRoomBlock(actor.tenantId, blockId, metaPatch)
+            : existing;
+        return { roomBlock: updated ?? existing };
+      }
+
+      const updated = await ctx.repos.catalog.updateRoomBlock(actor.tenantId, blockId, patch);
       if (!updated) throw notFound('Room block not found');
       return { roomBlock: updated };
     },
   );
+
+  await registerDeleteRoomBlockRoute(app, ctx);
 
   app.post(
     '/api/v1/room-blocks/:blockId/items',

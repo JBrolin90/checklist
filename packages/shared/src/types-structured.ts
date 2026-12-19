@@ -65,6 +65,7 @@ export interface RoomBlockDto {
   baseMinutes: number;
   sortOrder: number;
   isActive: boolean;
+  linkedItemCount?: number;
   items?: RoomBlockItemDto[];
 }
 
