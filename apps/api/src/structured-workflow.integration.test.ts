@@ -74,8 +74,8 @@ describe('Structured Checklists, Pricing & Privacy E2E Integration', () => {
     const roomBlocks = (rbRes.json() as {
       roomBlocks: Array<{ id: string; code: string; items: Array<{ id: string; itemKey: string }> }>;
     }).roomBlocks;
-    const bathBlock = roomBlocks.find((b) => b.code === 'badrum_wc')!;
-    const drainItem = bathBlock.items.find((i) => i.itemKey === 'golvbrunn_rensning')!;
+    const bathBlock = roomBlocks.find((b) => b.code === 'badrum')!;
+    const drainItem = bathBlock.items.find((i) => i.itemKey === 'bad_golvbrunn')!;
 
     const addonsRes = await server.app.inject({
       method: 'GET',

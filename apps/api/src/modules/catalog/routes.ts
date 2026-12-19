@@ -47,13 +47,20 @@ export async function registerCatalogRoutes(app: FastifyInstance, ctx: ApiContex
       ]);
       const activeItemIds = new Set(activeLibraryItems.map((i) => i.id));
       const ownActiveByBlock = new Map<string, Set<string>>();
+      const ownExcludedByBlock = new Map<string, Set<string>>();
       for (const link of roomLinks) {
-        if (!link.isActive || !activeItemIds.has(link.itemId)) continue;
-        const set = ownActiveByBlock.get(link.roomBlockId) ?? new Set<string>();
-        set.add(link.itemId);
-        ownActiveByBlock.set(link.roomBlockId, set);
+        if (!activeItemIds.has(link.itemId)) continue;
+        if (link.isActive) {
+          const set = ownActiveByBlock.get(link.roomBlockId) ?? new Set<string>();
+          set.add(link.itemId);
+          ownActiveByBlock.set(link.roomBlockId, set);
+        } else {
+          const set = ownExcludedByBlock.get(link.roomBlockId) ?? new Set<string>();
+          set.add(link.itemId);
+          ownExcludedByBlock.set(link.roomBlockId, set);
+        }
       }
-      const countsByBlock = computeRoomBlockItemCounts(blocks, ownActiveByBlock);
+      const countsByBlock = computeRoomBlockItemCounts(blocks, ownActiveByBlock, ownExcludedByBlock);
       const hydrated = await hydrateRoomBlocks(ctx, actor.tenantId, viewerLang, blocks, allItems);
       return {
         viewerLanguage: viewerLang,

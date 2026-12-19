@@ -55,23 +55,25 @@ export function assertValidParentRoomBlock<T extends RoomBlockHierarchyNode>(
 }
 
 /**
- * Computes effective (own + inherited) active item ID counts for every room block.
+ * Computes effective (own active + non-excluded inherited) active item ID counts for every room block.
  */
 export function computeRoomBlockItemCounts<T extends RoomBlockHierarchyNode>(
   blocks: T[],
   ownActiveItemIdsByBlock: Map<string, Set<string>>,
+  ownExcludedItemIdsByBlock: Map<string, Set<string>> = new Map(),
 ): Map<string, { ownCount: number; inheritedCount: number; totalCount: number }> {
   const byId = new Map(blocks.map((b) => [b.id, b]));
   const result = new Map<string, { ownCount: number; inheritedCount: number; totalCount: number }>();
 
   for (const blk of blocks) {
     const own = ownActiveItemIdsByBlock.get(blk.id) ?? new Set<string>();
+    const excluded = ownExcludedItemIdsByBlock.get(blk.id) ?? new Set<string>();
     const inherited = new Set<string>();
     for (const anc of getAncestorRoomBlocks(blk.id, byId)) {
       const ancItems = ownActiveItemIdsByBlock.get(anc.id);
       if (!ancItems) continue;
       for (const itemId of ancItems) {
-        if (!own.has(itemId)) inherited.add(itemId);
+        if (!own.has(itemId) && !excluded.has(itemId)) inherited.add(itemId);
       }
     }
     result.set(blk.id, {

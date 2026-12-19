@@ -117,7 +117,7 @@ export function RoomTypesLibraryTab({
       (a.translatedText ?? a.sourceText).localeCompare(b.translatedText ?? b.sourceText),
     );
 
-  const visibleLinks = links.filter((l) => itemById.get(l.itemId)?.isActive);
+  const visibleLinks = links.filter((l) => l.isActive && itemById.get(l.itemId)?.isActive);
   const visibleInherited = inheritedLinks.filter((l) => itemById.get(l.itemId)?.isActive);
   const itemsTotalMin = [...visibleLinks, ...visibleInherited].reduce((sum, l) => {
     const item = itemById.get(l.itemId);

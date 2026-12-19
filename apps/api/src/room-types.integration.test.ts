@@ -146,6 +146,33 @@ describe('Room Types library editingLanguage, live linkedItemCount, and soft-del
       { itemId, sourceRoomBlockId: bedroomId, sourceRoomBlockName: 'Sovrum' },
     ]);
 
+    // Subtract (exclude) an inherited item from the child via isActive: false
+    const exclRes = await server.app.inject({
+      method: 'PUT',
+      url: `/api/v1/room-blocks/${guestId}/item-links`,
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: { links: [{ itemId, sortOrder: 10, isActive: false }] },
+    });
+    expect(exclRes.statusCode).toBe(200);
+    const afterExcl = (
+      (await server.app.inject({
+        method: 'GET',
+        url: '/api/v1/room-blocks?lang=sv',
+        headers: { authorization: `Bearer ${admin.accessToken}` },
+      })).json() as {
+        roomBlocks: Array<{ id: string; linkedItemCount: number; inheritedItemCount: number }>;
+      }
+    ).roomBlocks.find((b) => b.id === guestId);
+    expect(afterExcl).toMatchObject({ linkedItemCount: 0, inheritedItemCount: 0 });
+    const guestLinksAfterExcl = (
+      (await server.app.inject({
+        method: 'GET',
+        url: `/api/v1/room-blocks/${guestId}/item-links`,
+        headers: { authorization: `Bearer ${admin.accessToken}` },
+      })).json() as { inheritedLinks: unknown[] }
+    );
+    expect(guestLinksAfterExcl.inheritedLinks).toHaveLength(0);
+
     // Cycle & self-parent guards return 400
     const selfParent = await server.app.inject({
       method: 'PATCH',

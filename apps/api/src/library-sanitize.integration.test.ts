@@ -51,7 +51,7 @@ describe('Library sanitizer dedupe, single-item check, linkedRoomBlockIds & chun
       headers: { authorization: `Bearer ${admin.accessToken}` },
     });
     const blocks = (rbRes.json() as { roomBlocks: Array<{ id: string; code: string }> }).roomBlocks;
-    const bathId = blocks.find((b) => b.code === 'badrum_wc')!.id;
+    const bathId = blocks.find((b) => b.code === 'badrum')!.id;
     const laundryId = blocks.find((b) => b.code === 'tvattstuga')!.id;
 
     // Create two compound items in different room blocks that both produce "Rengör golvbrunnen"

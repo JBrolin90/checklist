@@ -123,6 +123,17 @@ export async function seedSwedishCatalog(
     }
   }
 
+  // Second pass: wire parentRoomBlockId for inherited Room Types
+  if (!dryRun) {
+    for (const rb of SWEDISH_ROOM_BLOCKS) {
+      if (!rb.parentRoomBlockCode) continue;
+      const childId = blockIdByCode.get(rb.code);
+      const parentId = blockIdByCode.get(rb.parentRoomBlockCode);
+      if (!childId || !parentId) continue;
+      await catalog.updateRoomBlock(tenantId, childId, { parentRoomBlockId: parentId });
+    }
+  }
+
   for (const addon of SWEDISH_ADDONS) {
     const existing = await catalog.findAddonByCode(tenantId, addon.code);
     const roomBlockIds = (addon.applicableRoomBlockCodes ?? [])

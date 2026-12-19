@@ -97,7 +97,7 @@ describe('@checklist/db structured checklists integration', () => {
       travelFeeOre: 10_000,
     });
 
-    const bathBlock = await catalog.findRoomBlockByCode(tenantA.id, 'badrum_wc');
+    const bathBlock = await catalog.findRoomBlockByCode(tenantA.id, 'badrum');
     expect(bathBlock).not.toBeNull();
     await siteStruct.createSiteRoom(tenantA.id, {
       siteId: site.id,

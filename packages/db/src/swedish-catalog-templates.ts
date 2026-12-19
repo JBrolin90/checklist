@@ -32,7 +32,7 @@ export const SWEDISH_TEMPLATES: SeedTemplateDef[] = [
     blockCodes: [
       { code: 'alla_rum', defaultQuantity: 1, sortOrder: 10 },
       { code: 'kok', defaultQuantity: 1, sortOrder: 20 },
-      { code: 'badrum_wc', defaultQuantity: 1, sortOrder: 30 },
+      { code: 'badrum', defaultQuantity: 1, sortOrder: 30 },
       { code: 'hall', defaultQuantity: 1, sortOrder: 40 },
       { code: 'sovrum', defaultQuantity: 1, sortOrder: 50 },
       { code: 'vardagsrum', defaultQuantity: 1, sortOrder: 60 },
@@ -114,7 +114,8 @@ export const SWEDISH_TEMPLATES: SeedTemplateDef[] = [
     isDefaultForJobType: true,
     blockCodes: [
       { code: 'kontor_arbetsplatser', defaultQuantity: 1, sortOrder: 10 },
-      { code: 'kontor_pentry_wc', defaultQuantity: 1, sortOrder: 20 },
+      { code: 'pentry', defaultQuantity: 1, sortOrder: 20 },
+      { code: 'kontor_wc', defaultQuantity: 1, sortOrder: 30 },
     ],
     directItems: [],
   },
@@ -123,7 +124,11 @@ export const SWEDISH_TEMPLATES: SeedTemplateDef[] = [
     description: 'Standardchecklista för trapphus, entré och hiss',
     jobTypeCode: 'trappstadning',
     isDefaultForJobType: true,
-    blockCodes: [{ code: 'trapp_trapphus', defaultQuantity: 1, sortOrder: 10 }],
+    blockCodes: [
+      { code: 'entre', defaultQuantity: 1, sortOrder: 10 },
+      { code: 'trapphus', defaultQuantity: 1, sortOrder: 20 },
+      { code: 'hiss', defaultQuantity: 1, sortOrder: 30 },
+    ],
     directItems: [],
   },
 ];

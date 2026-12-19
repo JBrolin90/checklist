@@ -17,6 +17,7 @@ export interface SeedRoomBlockDef {
   code: string;
   name: string;
   category: RoomCategory;
+  parentRoomBlockCode?: string;
   instructions?: string;
   prerequisites?: string;
   baseMinutes: number;
@@ -25,6 +26,7 @@ export interface SeedRoomBlockDef {
 }
 
 export const SWEDISH_ROOM_BLOCKS: SeedRoomBlockDef[] = [
+  // --- Residential (16) ---
   {
     code: 'alla_rum',
     name: 'Alla rum (Generellt)',
@@ -33,13 +35,13 @@ export const SWEDISH_ROOM_BLOCKS: SeedRoomBlockDef[] = [
     baseMinutes: 5,
     sortOrder: 10,
     items: [
-      { itemKey: 'dammsug_golv', sourceText: 'Dammsugning av golv och mattor', frequencyType: 'every_visit', estimatedMinutes: 15, sortOrder: 10 },
-      { itemKey: 'mopp_golv', sourceText: 'Fuktmoppning av alla golv', instructions: 'Anpassa fuktmängd efter trä/sten/laminat', frequencyType: 'every_visit', estimatedMinutes: 15, sortOrder: 20 },
-      { itemKey: 'dammtorka_fria_ytor', sourceText: 'Dammtorkning av fria ytor och fönsterbrädor', instructions: 'Endast fria ytor; lyft ej ömtåliga prydnadsföremål', frequencyType: 'every_visit', estimatedMinutes: 10, sortOrder: 30 },
-      { itemKey: 'putsa_speglar', sourceText: 'Putsning av speglar', frequencyType: 'every_visit', estimatedMinutes: 5, sortOrder: 40 },
-      { itemKey: 'tom_papperskorgar', sourceText: 'Tömning av papperskorgar', frequencyType: 'every_visit', estimatedMinutes: 5, sortOrder: 50 },
-      { itemKey: 'torka_lister_karmar', sourceText: 'Avtorkning av golvlister, dörrar och dörrkarmar', frequencyType: 'every_n_visits', cadenceInterval: 2, cadenceOffset: 1, estimatedMinutes: 10, sortOrder: 60 },
-      { itemKey: 'element_flackar', sourceText: 'Avdamning av element och fläckborttagning på väggar', frequencyType: 'as_needed', estimatedMinutes: 10, sortOrder: 70 },
+      { itemKey: 'dammtorka_fria_ytor', sourceText: 'Dammtorkning av fria ytor, hyllor och fönsterbrädor', instructions: 'Endast fria ytor; lyft ej ömtåliga prydnadsföremål', frequencyType: 'every_visit', estimatedMinutes: 10, sortOrder: 10 },
+      { itemKey: 'dammsug_golv', sourceText: 'Dammsugning av golv och mattor', frequencyType: 'every_visit', estimatedMinutes: 15, sortOrder: 20 },
+      { itemKey: 'fuktmoppa_golv', sourceText: 'Fuktmoppning av hårda golv', instructions: 'Anpassa fuktmängd efter trä/sten/laminat', frequencyType: 'every_visit', estimatedMinutes: 15, sortOrder: 30 },
+      { itemKey: 'speglar_puts', sourceText: 'Putsning av speglar', frequencyType: 'every_visit', estimatedMinutes: 5, sortOrder: 40 },
+      { itemKey: 'papperskorgar_tom', sourceText: 'Tömning av papperskorgar', frequencyType: 'every_visit', estimatedMinutes: 5, sortOrder: 50 },
+      { itemKey: 'dorrar_handtag_brytare', sourceText: 'Avtorkning av dörrar, dörrkarmar, handtag och strömbrytare', frequencyType: 'every_n_visits', cadenceInterval: 2, cadenceOffset: 0, estimatedMinutes: 10, sortOrder: 60 },
+      { itemKey: 'golvlister_element', sourceText: 'Avtorkning av golvlister och dammsugning av element', frequencyType: 'every_n_visits', cadenceInterval: 2, cadenceOffset: 1, estimatedMinutes: 12, sortOrder: 70 },
     ],
   },
   {
@@ -49,27 +51,57 @@ export const SWEDISH_ROOM_BLOCKS: SeedRoomBlockDef[] = [
     baseMinutes: 5,
     sortOrder: 20,
     items: [
-      { itemKey: 'diskbank_ho', sourceText: 'Rengöring av köksbänk, diskho och blandare', frequencyType: 'every_visit', estimatedMinutes: 10, sortOrder: 10 },
-      { itemKey: 'spis_stankskydd', sourceText: 'Rengöring av spishäll och stänkskydd/kakel', frequencyType: 'every_visit', estimatedMinutes: 10, sortOrder: 20 },
-      { itemKey: 'mikro_in_ut', sourceText: 'Rengöring av mikrovågsugn in- och utvändigt', frequencyType: 'every_visit', estimatedMinutes: 5, sortOrder: 30 },
-      { itemKey: 'luckor_vitvaror_ut', sourceText: 'Avtorkning av köksluckor, fläkt och vitvaror utvändigt', frequencyType: 'every_visit', estimatedMinutes: 10, sortOrder: 40 },
-      { itemKey: 'sopskap', sourceText: 'Rengöring av sopskåp in- och utvändigt samt tömning av hushållssopor', frequencyType: 'every_visit', estimatedMinutes: 5, sortOrder: 50 },
-      { itemKey: 'flaktfilter', sourceText: 'Avfettning och diskning av köksfläktens fettfilter', frequencyType: 'calendar', calendarUnit: 'quarterly', estimatedMinutes: 15, sortOrder: 60 },
+      { itemKey: 'kok_bank_diskho', sourceText: 'Rengöring av arbetsbänk, diskho och blandare', frequencyType: 'every_visit', estimatedMinutes: 10, sortOrder: 10 },
+      { itemKey: 'kok_spishall_kakel', sourceText: 'Rengöring av spishäll, stänkskydd och kakel', frequencyType: 'every_visit', estimatedMinutes: 10, sortOrder: 20 },
+      { itemKey: 'kok_mikro_utv_inv', sourceText: 'Rengöring av mikrovågsugn invändigt och utvändigt', frequencyType: 'every_visit', estimatedMinutes: 5, sortOrder: 30 },
+      { itemKey: 'kok_luckor_vitvaror', sourceText: 'Avtorkning av köksluckor, fläkt och vitvaror utvändigt', frequencyType: 'every_visit', estimatedMinutes: 10, sortOrder: 40 },
+      { itemKey: 'kok_sopskap', sourceText: 'Rengöring av sopskåp invändigt/utvändigt och tömning av hushållssopor', frequencyType: 'every_visit', estimatedMinutes: 5, sortOrder: 50 },
+      { itemKey: 'kok_flakt_fettfilter', sourceText: 'Rengöring av köksfläktens fettfilter (avfettning/disk)', frequencyType: 'calendar', calendarUnit: 'quarterly', estimatedMinutes: 15, sortOrder: 60 },
     ],
   },
   {
-    code: 'badrum_wc',
-    name: 'Badrum & WC',
+    code: 'matplats',
+    name: 'Matplats',
     category: 'residential',
-    instructions: 'Använd separata sanitetsdukar (röd) för toalettstol.',
+    parentRoomBlockCode: 'vardagsrum',
+    baseMinutes: 0,
+    sortOrder: 25,
+    items: [],
+  },
+  {
+    code: 'badrum',
+    name: 'Badrum',
+    category: 'residential',
     baseMinutes: 5,
     sortOrder: 30,
     items: [
-      { itemKey: 'wc_stol', sourceText: 'Rengöring av toalettstol in- och utvändigt', frequencyType: 'every_visit', estimatedMinutes: 10, sortOrder: 10 },
-      { itemKey: 'handfat_blandare', sourceText: 'Rengöring av handfat, blandare och spegel', frequencyType: 'every_visit', estimatedMinutes: 8, sortOrder: 20 },
-      { itemKey: 'dusch_badkar', sourceText: 'Rengöring av duschväggar, duschkabin eller badkar', frequencyType: 'every_visit', estimatedMinutes: 12, sortOrder: 30 },
-      { itemKey: 'badrumsskap_vitvaror', sourceText: 'Avtorkning av badrumsskåp och tvättmaskin/torktumlare utvändigt', frequencyType: 'every_visit', estimatedMinutes: 5, sortOrder: 40 },
-      { itemKey: 'golvbrunn_rensning', sourceText: 'Rensning av golvbrunn (lyft ur sil)', frequencyType: 'calendar', calendarUnit: 'monthly', estimatedMinutes: 10, sortOrder: 50 },
+      { itemKey: 'bad_toalett', sourceText: 'Rengöring av toalettstol invändigt och utvändigt', frequencyType: 'every_visit', estimatedMinutes: 10, sortOrder: 10 },
+      { itemKey: 'bad_handfat_blandare', sourceText: 'Rengöring av handfat, blandare och badrumsskåp utvändigt', frequencyType: 'every_visit', estimatedMinutes: 8, sortOrder: 20 },
+      { itemKey: 'bad_dusch_badkar', sourceText: 'Rengöring av duschväggar, duschkabin eller badkar', frequencyType: 'every_visit', estimatedMinutes: 12, sortOrder: 30 },
+      { itemKey: 'bad_spegel', sourceText: 'Putsning av badrumsspegel', frequencyType: 'every_visit', estimatedMinutes: 3, sortOrder: 40 },
+      { itemKey: 'bad_golvbrunn', sourceText: 'Rengöring av golvbrunn (lyft ur sil)', frequencyType: 'as_needed', estimatedMinutes: 10, sortOrder: 50 },
+    ],
+  },
+  {
+    code: 'wc',
+    name: 'WC / Gästtoalett',
+    category: 'residential',
+    baseMinutes: 3,
+    sortOrder: 35,
+    items: [
+      { itemKey: 'wc_toalett', sourceText: 'Rengöring av toalettstol invändigt och utvändigt', frequencyType: 'every_visit', estimatedMinutes: 6, sortOrder: 10 },
+      { itemKey: 'wc_handfat_spegel', sourceText: 'Rengöring av handfat, blandare och spegel', frequencyType: 'every_visit', estimatedMinutes: 5, sortOrder: 20 },
+    ],
+  },
+  {
+    code: 'tvattstuga',
+    name: 'Tvättstuga',
+    category: 'residential',
+    baseMinutes: 3,
+    sortOrder: 40,
+    items: [
+      { itemKey: 'tvatt_maskiner', sourceText: 'Avtorkning av tvättmaskin och torktumlare utvändigt samt arbetsbänk/ho', frequencyType: 'every_visit', estimatedMinutes: 10, sortOrder: 10 },
+      { itemKey: 'tvatt_ludd_fack', sourceText: 'Rengöring av tvättmedelsfack, luddfilter och golvbrunn', frequencyType: 'as_needed', estimatedMinutes: 10, sortOrder: 20 },
     ],
   },
   {
@@ -77,7 +109,7 @@ export const SWEDISH_ROOM_BLOCKS: SeedRoomBlockDef[] = [
     name: 'Hall',
     category: 'residential',
     baseMinutes: 0,
-    sortOrder: 40,
+    sortOrder: 50,
     items: [
       { itemKey: 'hall_golv', sourceText: 'Dammsugning och noggrann våttorkning av hallgolv (grus/smuts)', frequencyType: 'every_visit', estimatedMinutes: 10, sortOrder: 10 },
       { itemKey: 'hatthylla_skohylla', sourceText: 'Avtorkning av hatthylla, skohylla och dörrhandtag', frequencyType: 'every_visit', estimatedMinutes: 5, sortOrder: 20 },
@@ -88,7 +120,7 @@ export const SWEDISH_ROOM_BLOCKS: SeedRoomBlockDef[] = [
     name: 'Sovrum',
     category: 'residential',
     baseMinutes: 0,
-    sortOrder: 50,
+    sortOrder: 60,
     items: [
       { itemKey: 'baddning_sang', sourceText: 'Bäddning av säng (om överenskommet)', prerequisites: 'Lägg fram rena lakan vid önskat byte', frequencyType: 'every_visit', estimatedMinutes: 5, sortOrder: 10 },
       { itemKey: 'nattduksbord_golv', sourceText: 'Dammtorkning av nattduksbord/byråer samt dammsugning under säng (fri höjd)', frequencyType: 'every_visit', estimatedMinutes: 12, sortOrder: 20 },
@@ -99,55 +131,61 @@ export const SWEDISH_ROOM_BLOCKS: SeedRoomBlockDef[] = [
     name: 'Vardagsrum',
     category: 'residential',
     baseMinutes: 0,
-    sortOrder: 60,
+    sortOrder: 70,
     items: [
       { itemKey: 'soffor_dammsug', sourceText: 'Dammsugning av stoppade möbler (soffor och fåtöljer)', frequencyType: 'every_visit', estimatedMinutes: 10, sortOrder: 10 },
       { itemKey: 'tvbank_bord', sourceText: 'Dammtorkning av soffbord, hyllor och TV-bänk', frequencyType: 'every_visit', estimatedMinutes: 10, sortOrder: 20 },
     ],
   },
-  {
-    code: 'tvattstuga',
-    name: 'Tvättstuga / Grovkök',
-    category: 'residential',
-    baseMinutes: 0,
-    sortOrder: 70,
-    items: [
-      { itemKey: 'tvatt_maskiner', sourceText: 'Avtorkning av tvättmaskin och torktumlare utvändigt samt arbetsbänk/ho', frequencyType: 'every_visit', estimatedMinutes: 10, sortOrder: 10 },
-      { itemKey: 'tvatt_ludd_fack', sourceText: 'Rengöring av tvättmedelsfack, luddfilter och golvbrunn', frequencyType: 'as_needed', estimatedMinutes: 10, sortOrder: 20 },
-    ],
-  },
+  { code: 'gastrum', name: 'Gästrum', category: 'residential', parentRoomBlockCode: 'sovrum', baseMinutes: 0, sortOrder: 72, items: [] },
+  { code: 'hobbyrum', name: 'Hobbyrum', category: 'residential', parentRoomBlockCode: 'sovrum', baseMinutes: 0, sortOrder: 74, items: [] },
+  { code: 'hemmakontor', name: 'Hemmakontor', category: 'residential', parentRoomBlockCode: 'sovrum', baseMinutes: 0, sortOrder: 76, items: [] },
+  { code: 'kladkammare', name: 'Klädkammare', category: 'residential', parentRoomBlockCode: 'sovrum', baseMinutes: 0, sortOrder: 78, items: [] },
+  { code: 'forrad', name: 'Förråd', category: 'residential', baseMinutes: 0, sortOrder: 80, items: [] },
+  { code: 'balkong', name: 'Balkong', category: 'residential', baseMinutes: 0, sortOrder: 85, items: [] },
+  { code: 'inglasad_balkong', name: 'Inglasad balkong', category: 'residential', parentRoomBlockCode: 'balkong', baseMinutes: 0, sortOrder: 86, items: [] },
+
+  // --- Commercial — Offices (6) ---
   {
     code: 'kontor_arbetsplatser',
-    name: 'Kontor — Arbetsplatser & Mötesrum',
+    name: 'Arbetsplatser',
     category: 'commercial',
     baseMinutes: 5,
-    sortOrder: 80,
+    sortOrder: 90,
     items: [
       { itemKey: 'kontor_skrivbord', sourceText: 'Avtorkning av fria skrivbords- och konferensbordsytor', instructions: 'Rör ej tangentbord, skärmar eller arbetsmaterial', frequencyType: 'every_visit', estimatedMinutes: 20, sortOrder: 10 },
       { itemKey: 'kontor_glas_handtag', sourceText: 'Fläckborttagning på glasdörrar, handtag och strömbrytare', frequencyType: 'every_visit', estimatedMinutes: 10, sortOrder: 20 },
       { itemKey: 'kontor_golv', sourceText: 'Dammsugning och moppning av kontorsgolv samt tömning av papperskorgar', frequencyType: 'every_visit', estimatedMinutes: 25, sortOrder: 30 },
     ],
   },
+  { code: 'motesrum', name: 'Mötesrum', category: 'commercial', baseMinutes: 3, sortOrder: 92, items: [] },
+  { code: 'reception', name: 'Reception', category: 'commercial', baseMinutes: 3, sortOrder: 94, items: [] },
+  { code: 'pentry', name: 'Pentry / Fikarum', category: 'commercial', parentRoomBlockCode: 'kok', baseMinutes: 3, sortOrder: 96, items: [] },
+  { code: 'kontor_wc', name: 'WC (Kontor)', category: 'commercial', parentRoomBlockCode: 'wc', baseMinutes: 3, sortOrder: 98, items: [] },
+  { code: 'korridor_kapprum', name: 'Korridor & Kapprum', category: 'commercial', parentRoomBlockCode: 'hall', baseMinutes: 0, sortOrder: 99, items: [] },
+
+  // --- Commercial — Properties / BRF (5) ---
   {
-    code: 'kontor_pentry_wc',
-    name: 'Kontor — Pentry & Hygienutrymmen',
-    category: 'commercial',
-    baseMinutes: 5,
-    sortOrder: 90,
-    items: [
-      { itemKey: 'pentry_rengoring', sourceText: 'Rengöring av pentrybänkar, diskho, kaffemaskin/mikro utvändigt och källsortering', frequencyType: 'every_visit', estimatedMinutes: 15, sortOrder: 10 },
-      { itemKey: 'kontor_wc_desinf', sourceText: 'Rengöring & desinfektion av WC, handfat, speglar och påfyllning av förbrukningsmaterial', frequencyType: 'every_visit', estimatedMinutes: 20, sortOrder: 20 },
-    ],
-  },
-  {
-    code: 'trapp_trapphus',
-    name: 'Trapphus, Entré & Hiss',
+    code: 'entre',
+    name: 'Entré',
     category: 'property',
-    baseMinutes: 5,
+    baseMinutes: 3,
     sortOrder: 100,
     items: [
       { itemKey: 'trapp_entre', sourceText: 'Sopning & våttorkning av entré, glaspartier och porttelefon', frequencyType: 'every_visit', estimatedMinutes: 15, sortOrder: 10 },
-      { itemKey: 'trapp_steg_hiss', sourceText: 'Sopning & moppning av trappsteg, vilplan samt rengöring av hiss', frequencyType: 'every_visit', estimatedMinutes: 25, sortOrder: 20 },
     ],
   },
+  {
+    code: 'trapphus',
+    name: 'Trapphus & Vilplan',
+    category: 'property',
+    baseMinutes: 5,
+    sortOrder: 102,
+    items: [
+      { itemKey: 'trapp_steg_hiss', sourceText: 'Sopning & moppning av trappsteg, vilplan samt rengöring av hiss', frequencyType: 'every_visit', estimatedMinutes: 25, sortOrder: 10 },
+    ],
+  },
+  { code: 'hiss', name: 'Hiss', category: 'property', baseMinutes: 2, sortOrder: 104, items: [] },
+  { code: 'fastighet_tvattstuga', name: 'Gemensam tvättstuga', category: 'property', parentRoomBlockCode: 'tvattstuga', baseMinutes: 5, sortOrder: 106, items: [] },
+  { code: 'miljorum', name: 'Miljörum', category: 'property', baseMinutes: 5, sortOrder: 108, items: [] },
 ];
