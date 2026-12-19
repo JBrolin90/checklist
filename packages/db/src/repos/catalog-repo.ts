@@ -9,6 +9,7 @@ export type { CreateAddonInput, CreateAddonItemInput };
 export interface CreateRoomBlockInput {
   code: string;
   name: string;
+  parentRoomBlockId?: string | null;
   sourceLanguage?: string;
   category?: RoomCategory;
   description?: string | null;
@@ -41,6 +42,7 @@ export function createCatalogRepo(db: ChecklistDb) {
         .insert(roomBlocks)
         .values({
           tenantId,
+          parentRoomBlockId: input.parentRoomBlockId ?? null,
           code: input.code,
           name: input.name,
           sourceLanguage: input.sourceLanguage ?? 'sv',

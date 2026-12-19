@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ROOM_CATEGORIES,
   type CatalogItemDto,
+  type InheritedRoomBlockItemLinkDto,
   type RoomBlockDto,
   type RoomBlockItemLinkDto,
 } from '@checklist/shared';
@@ -27,21 +28,25 @@ export function RoomTypesLibraryTab({
   const activeBlocks = roomBlocks.filter((b) => b.isActive);
   const [selectedId, setSelectedId] = useState(activeBlocks[0]?.id ?? '');
   const [links, setLinks] = useState<RoomBlockItemLinkDto[]>([]);
+  const [inheritedLinks, setInheritedLinks] = useState<InheritedRoomBlockItemLinkDto[]>([]);
   const [pickItemId, setPickItemId] = useState('');
   const [addSearch, setAddSearch] = useState('');
   const [editorTarget, setEditorTarget] = useState<'new' | RoomBlockDto | null>(null);
 
   const activeBlock = activeBlocks.find((b) => b.id === selectedId) ?? activeBlocks[0] ?? null;
   const itemById = new Map(catalogItems.map((i) => [i.id, i]));
+  const blockNameById = new Map(activeBlocks.map((b) => [b.id, b.translatedName ?? b.name]));
 
   const loadLinks = useCallback(async () => {
     if (!activeBlock) {
       setLinks([]);
+      setInheritedLinks([]);
       return;
     }
     try {
       const res = await libraryApi.listRoomBlockItemLinks(activeBlock.id);
       setLinks(res.links);
+      setInheritedLinks(res.inheritedLinks ?? []);
     } catch (err) {
       onError(err instanceof Error ? err.message : t('error.unknownError'));
     }
@@ -111,7 +116,8 @@ export function RoomTypesLibraryTab({
     );
 
   const visibleLinks = links.filter((l) => itemById.get(l.itemId)?.isActive);
-  const itemsTotalMin = visibleLinks.reduce((sum, l) => {
+  const visibleInherited = inheritedLinks.filter((l) => itemById.get(l.itemId)?.isActive);
+  const itemsTotalMin = [...visibleLinks, ...visibleInherited].reduce((sum, l) => {
     const item = itemById.get(l.itemId);
     if (!item) return sum;
     return sum + (l.overrideEstimatedMinutes ?? item.estimatedMinutes);
@@ -156,9 +162,15 @@ export function RoomTypesLibraryTab({
         <div className="cl-card cl-stack">
           <div className="cl-row-between">
             <div>
-              <div className="cl-row" style={{ gap: 8 }}>
+              <div className="cl-row" style={{ gap: 8, flexWrap: 'wrap' }}>
                 <h3 style={{ margin: 0 }}>{activeBlock.translatedName ?? activeBlock.name}</h3>
                 <span className="cl-mono cl-muted">{activeBlock.code}</span>
+                {activeBlock.parentRoomBlockId && (
+                  <span className="cl-badge">
+                    {t('library.inheritsFrom')}:{' '}
+                    {blockNameById.get(activeBlock.parentRoomBlockId) ?? activeBlock.parentRoomBlockId.slice(0, 6)}
+                  </span>
+                )}
               </div>
               <span className="cl-muted">
                 {t(`roomCategory.${activeBlock.category}`)} · {activeBlock.baseMinutes} min base +{' '}
@@ -210,8 +222,10 @@ export function RoomTypesLibraryTab({
 
           <RoomTypeItemList
             links={visibleLinks}
+            inheritedLinks={visibleInherited}
             allLinks={links}
             itemById={itemById}
+            blockNameById={blockNameById}
             onChangeLinks={setLinks}
             onPersistLinks={persistLinks}
           />
@@ -221,6 +235,7 @@ export function RoomTypesLibraryTab({
       {editorTarget !== null && (
         <RoomTypeEditorModal
           block={editorTarget === 'new' ? null : editorTarget}
+          allBlocks={activeBlocks}
           onClose={() => setEditorTarget(null)}
           onSaved={async (nextId) => {
             await onChanged();

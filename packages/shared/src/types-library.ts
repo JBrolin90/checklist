@@ -64,6 +64,11 @@ export interface RoomBlockItemLinkDto {
   item?: CatalogItemDto;
 }
 
+export interface InheritedRoomBlockItemLinkDto extends RoomBlockItemLinkDto {
+  sourceRoomBlockId: string;
+  sourceRoomBlockName: string;
+}
+
 export interface LibraryPremiseCategoryMeta {
   category: RoomCategory | null;
 }

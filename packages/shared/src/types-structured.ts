@@ -50,6 +50,7 @@ export interface RoomBlockItemDto {
 export interface RoomBlockDto {
   id: string;
   tenantId: string;
+  parentRoomBlockId?: string | null;
   code: string;
   name: string;
   translatedName?: string;
@@ -66,6 +67,7 @@ export interface RoomBlockDto {
   sortOrder: number;
   isActive: boolean;
   linkedItemCount?: number;
+  inheritedItemCount?: number;
   items?: RoomBlockItemDto[];
 }
 

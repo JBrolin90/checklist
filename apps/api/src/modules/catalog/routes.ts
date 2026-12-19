@@ -4,6 +4,10 @@ import {
   registerDeleteRoomBlockRoute,
 } from './room-block-edit.js';
 import {
+  assertValidParentRoomBlock,
+  computeRoomBlockItemCounts,
+} from './room-block-inheritance.js';
+import {
   addonItemInputSchema,
   createAddonRequestSchema,
   createRoomBlockRequestSchema,
@@ -42,18 +46,25 @@ export async function registerCatalogRoutes(app: FastifyInstance, ctx: ApiContex
         ctx.repos.library.listRoomBlockItemLinks(actor.tenantId),
       ]);
       const activeItemIds = new Set(activeLibraryItems.map((i) => i.id));
-      const linkedCountByBlock = new Map<string, number>();
+      const ownActiveByBlock = new Map<string, Set<string>>();
       for (const link of roomLinks) {
         if (!link.isActive || !activeItemIds.has(link.itemId)) continue;
-        linkedCountByBlock.set(link.roomBlockId, (linkedCountByBlock.get(link.roomBlockId) ?? 0) + 1);
+        const set = ownActiveByBlock.get(link.roomBlockId) ?? new Set<string>();
+        set.add(link.itemId);
+        ownActiveByBlock.set(link.roomBlockId, set);
       }
+      const countsByBlock = computeRoomBlockItemCounts(blocks, ownActiveByBlock);
       const hydrated = await hydrateRoomBlocks(ctx, actor.tenantId, viewerLang, blocks, allItems);
       return {
         viewerLanguage: viewerLang,
-        roomBlocks: hydrated.map((b) => ({
-          ...b,
-          linkedItemCount: linkedCountByBlock.get(b.id) ?? 0,
-        })),
+        roomBlocks: hydrated.map((b) => {
+          const counts = countsByBlock.get(b.id);
+          return {
+            ...b,
+            linkedItemCount: counts?.totalCount ?? 0,
+            inheritedItemCount: counts?.inheritedCount ?? 0,
+          };
+        }),
       };
     },
   );
@@ -64,6 +75,10 @@ export async function registerCatalogRoutes(app: FastifyInstance, ctx: ApiContex
     async (request, reply) => {
       const actor = getAuthUser(request);
       const body = parseOrThrow(createRoomBlockRequestSchema, request.body);
+      if (body.parentRoomBlockId) {
+        const allBlocks = await ctx.repos.catalog.listRoomBlocks(actor.tenantId, false);
+        assertValidParentRoomBlock(null, body.parentRoomBlockId, new Map(allBlocks.map((b) => [b.id, b])));
+      }
       const block = await ctx.repos.catalog.createRoomBlock(actor.tenantId, body);
       const items = [];
       for (const item of body.items ?? []) {
@@ -89,6 +104,10 @@ export async function registerCatalogRoutes(app: FastifyInstance, ctx: ApiContex
       const { editingLanguage, ...patch } = body;
       const existing = await ctx.repos.catalog.findRoomBlockById(actor.tenantId, blockId);
       if (!existing) throw notFound('Room block not found');
+      if (patch.parentRoomBlockId !== undefined) {
+        const allBlocks = await ctx.repos.catalog.listRoomBlocks(actor.tenantId, false);
+        assertValidParentRoomBlock(blockId, patch.parentRoomBlockId, new Map(allBlocks.map((b) => [b.id, b])));
+      }
 
       if (editingLanguage && editingLanguage !== existing.sourceLanguage) {
         const { sourceLanguage: _sl, name, description, instructions, prerequisites, ...metaPatch } = patch;

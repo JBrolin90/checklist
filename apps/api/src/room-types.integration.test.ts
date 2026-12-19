@@ -86,6 +86,83 @@ describe('Room Types library editingLanguage, live linkedItemCount, and soft-del
       linkedItemCount: 1,
     });
 
+    // Create parent + child room block inheriting items & verify cycle guard
+    const bedroomRes = await server.app.inject({
+      method: 'POST',
+      url: '/api/v1/room-blocks',
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: { code: 'sovrum_base', name: 'Sovrum', category: 'residential', baseMinutes: 5 },
+    });
+    const bedroomId = (bedroomRes.json() as { roomBlock: { id: string } }).roomBlock.id;
+    await server.app.inject({
+      method: 'PUT',
+      url: `/api/v1/room-blocks/${bedroomId}/item-links`,
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: { links: [{ itemId, sortOrder: 10 }] },
+    });
+
+    const guestRes = await server.app.inject({
+      method: 'POST',
+      url: '/api/v1/room-blocks',
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: {
+        code: 'gastrum',
+        name: 'Gästrum',
+        category: 'residential',
+        parentRoomBlockId: bedroomId,
+      },
+    });
+    expect(guestRes.statusCode).toBe(201);
+    const guestId = (guestRes.json() as { roomBlock: { id: string } }).roomBlock.id;
+
+    // Effective linkedItemCount includes inherited items
+    const afterInherit = (
+      (await server.app.inject({
+        method: 'GET',
+        url: '/api/v1/room-blocks?lang=sv',
+        headers: { authorization: `Bearer ${admin.accessToken}` },
+      })).json() as {
+        roomBlocks: Array<{ id: string; parentRoomBlockId: string | null; linkedItemCount: number; inheritedItemCount: number }>;
+      }
+    ).roomBlocks.find((b) => b.id === guestId);
+    expect(afterInherit).toMatchObject({
+      parentRoomBlockId: bedroomId,
+      linkedItemCount: 1,
+      inheritedItemCount: 1,
+    });
+
+    const guestLinks = (
+      (await server.app.inject({
+        method: 'GET',
+        url: `/api/v1/room-blocks/${guestId}/item-links`,
+        headers: { authorization: `Bearer ${admin.accessToken}` },
+      })).json() as {
+        links: unknown[];
+        inheritedLinks: Array<{ itemId: string; sourceRoomBlockId: string; sourceRoomBlockName: string }>;
+      }
+    );
+    expect(guestLinks.links).toHaveLength(0);
+    expect(guestLinks.inheritedLinks).toMatchObject([
+      { itemId, sourceRoomBlockId: bedroomId, sourceRoomBlockName: 'Sovrum' },
+    ]);
+
+    // Cycle & self-parent guards return 400
+    const selfParent = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/room-blocks/${bedroomId}`,
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: { parentRoomBlockId: bedroomId },
+    });
+    expect(selfParent.statusCode).toBe(400);
+
+    const cycleRes = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/room-blocks/${bedroomId}`,
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: { parentRoomBlockId: guestId },
+    });
+    expect(cycleRes.statusCode).toBe(400);
+
     // DELETE enforces 403 for employee, soft-deactivates room block, and unlinks item links
     const delForbidden = await server.app.inject({
       method: 'DELETE',

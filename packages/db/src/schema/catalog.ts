@@ -24,6 +24,7 @@ export const roomBlocks = pgTable(
   {
     id: uuid('id').defaultRandom().primaryKey(),
     tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    parentRoomBlockId: uuid('parent_room_block_id'),
     code: text('code').notNull(),
     name: text('name').notNull(),
     sourceLanguage: text('source_language').notNull().default('sv'),

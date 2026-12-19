@@ -3,7 +3,6 @@ import { z } from 'zod';
 import {
   createCatalogItemSchema,
   createEmployeeRecordSchema,
-  setRoomBlockItemLinksSchema,
   updateCatalogItemSchema,
   updateEmployeeRecordSchema,
 } from '@checklist/shared';
@@ -18,6 +17,7 @@ import {
   lookupCatalogItemsCacheOnly,
   registerTranslatePendingRoute,
 } from './translate-pending-route.js';
+import { registerRoomBlockItemLinksRoutes } from './room-block-links-route.js';
 
 const langQuerySchema = z.object({
   lang: z.string().optional(),
@@ -268,31 +268,6 @@ export async function registerLibraryRoutes(
   await registerCatalogSanitizeRoutes(app, ctx);
   await registerTranslatePendingRoute(app, ctx);
 
-  // --- Room Type <-> Catalog Item Links (Reference + Sparse Metadata Overrides) ---
-  app.get(
-    '/api/v1/room-blocks/:blockId/item-links',
-    { preHandler: requireRole('ops_lead', 'sys_admin') },
-    async (request) => {
-      const actor = getAuthUser(request);
-      const { blockId } = request.params as { blockId: string };
-      assertUuid(blockId, 'blockId');
-      const links = await ctx.repos.library.listRoomBlockItemLinks(actor.tenantId, [blockId]);
-      return { links };
-    },
-  );
-
-  app.put(
-    '/api/v1/room-blocks/:blockId/item-links',
-    { preHandler: requireRole('ops_lead', 'sys_admin') },
-    async (request) => {
-      const actor = getAuthUser(request);
-      const { blockId } = request.params as { blockId: string };
-      assertUuid(blockId, 'blockId');
-      const block = await ctx.repos.catalog.findRoomBlockById(actor.tenantId, blockId);
-      if (!block) throw notFound('Room block not found');
-      const body = parseOrThrow(setRoomBlockItemLinksSchema, request.body);
-      const links = await ctx.repos.library.setRoomBlockItemLinks(actor.tenantId, blockId, body.links);
-      return { links };
-    },
-  );
+  // --- Room Type <-> Catalog Item Links (Reference + Sparse Metadata Overrides + Inheritance) ---
+  await registerRoomBlockItemLinksRoutes(app, ctx);
 }

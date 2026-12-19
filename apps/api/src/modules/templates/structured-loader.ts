@@ -14,6 +14,7 @@ import {
 } from '@checklist/shared';
 import type { ApiRepos } from '../../types.js';
 import { toLocale } from '../jobs/snapshot.js';
+import { getAncestorRoomBlocks } from '../catalog/room-block-inheritance.js';
 
 export async function loadTemplateInheritanceLayers(
   repos: ApiRepos,
@@ -102,30 +103,38 @@ export async function resolveSiteStructuredEstimate(params: ResolveSiteContextPa
     ? await repos.master.findJobTypeById(tenantId, effectiveJobTypeId)
     : null;
 
-  const blockIds = Array.from(
-    new Set(templateLayers.flatMap((l) => l.blocks.map((b) => b.roomBlockId))),
-  );
-  const [blocksRaw, blockItemsRaw, addonItemsRaw] = await Promise.all([
+  const [blocksRaw, allBlockItemsRaw, addonItemsRaw] = await Promise.all([
     repos.catalog.listRoomBlocks(tenantId, true),
-    blockIds.length > 0 ? repos.catalog.listRoomBlockItems(tenantId, blockIds, true) : Promise.resolve([]),
+    repos.catalog.listRoomBlockItems(tenantId, undefined, true),
     allAddons.length > 0
       ? repos.catalog.listAddonItems(tenantId, allAddons.map((a) => a.id))
       : Promise.resolve([]),
   ]);
 
   const blockItemsByBlock = new Map<string, RoomBlockItemDto[]>();
-  for (const bi of blockItemsRaw) {
+  for (const bi of allBlockItemsRaw) {
     const arr = blockItemsByBlock.get(bi.roomBlockId) ?? [];
     arr.push({ ...bi, sourceLanguage: toLocale(bi.sourceLanguage) });
     blockItemsByBlock.set(bi.roomBlockId, arr);
   }
 
+  const rawById = new Map(blocksRaw.map((b) => [b.id, b]));
   const roomBlocksById = new Map<string, RoomBlockDto & { items: RoomBlockItemDto[] }>();
   for (const blk of blocksRaw) {
+    const ownItems = blockItemsByBlock.get(blk.id) ?? [];
+    const seenKeys = new Set(ownItems.map((i) => i.itemKey));
+    const mergedItems: RoomBlockItemDto[] = [...ownItems];
+    for (const anc of getAncestorRoomBlocks(blk.id, rawById)) {
+      for (const item of blockItemsByBlock.get(anc.id) ?? []) {
+        if (seenKeys.has(item.itemKey)) continue;
+        seenKeys.add(item.itemKey);
+        mergedItems.push(item);
+      }
+    }
     roomBlocksById.set(blk.id, {
       ...blk,
       sourceLanguage: toLocale(blk.sourceLanguage),
-      items: blockItemsByBlock.get(blk.id) ?? [],
+      items: mergedItems,
     });
   }
 

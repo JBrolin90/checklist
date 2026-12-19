@@ -5,6 +5,7 @@ import type {
   CreateCatalogItemRequest,
   CreateEmployeeRecordRequest,
   EmployeeRecordDto,
+  InheritedRoomBlockItemLinkDto,
   JobTypeDto,
   RoomBlockItemLinkDto,
   SanitizeCatalogPreviewResponse,
@@ -88,9 +89,10 @@ export const libraryApi = {
     }),
 
   listRoomBlockItemLinks: (blockId: string) =>
-    apiClient.request<{ links: RoomBlockItemLinkDto[] }>(
-      `/api/v1/room-blocks/${blockId}/item-links`,
-    ),
+    apiClient.request<{
+      links: RoomBlockItemLinkDto[];
+      inheritedLinks?: InheritedRoomBlockItemLinkDto[];
+    }>(`/api/v1/room-blocks/${blockId}/item-links`),
   setRoomBlockItemLinks: (blockId: string, body: SetRoomBlockItemLinksRequest) =>
     apiClient.request<{ links: RoomBlockItemLinkDto[] }>(
       `/api/v1/room-blocks/${blockId}/item-links`,

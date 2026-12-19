@@ -50,6 +50,7 @@ export const updateRoomBlockItemRequestSchema = z.object({
 export const createRoomBlockRequestSchema = z.object({
   code: catalogCodeSchema,
   name: z.string().trim().min(1).max(200),
+  parentRoomBlockId: z.string().uuid().nullable().optional(),
   sourceLanguage: supportedLocaleSchema.default('sv'),
   category: roomCategorySchema.default('residential'),
   description: optionalLongTextSchema,
@@ -62,6 +63,7 @@ export const createRoomBlockRequestSchema = z.object({
 
 export const updateRoomBlockRequestSchema = z.object({
   editingLanguage: supportedLocaleSchema.optional(),
+  parentRoomBlockId: z.string().uuid().nullable().optional(),
   name: z.string().trim().min(1).max(200).optional(),
   sourceLanguage: supportedLocaleSchema.optional(),
   category: roomCategorySchema.optional(),

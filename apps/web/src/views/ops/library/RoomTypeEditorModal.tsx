@@ -9,6 +9,7 @@ import { useLocale } from '../../../context/LocaleContext.js';
 
 export interface RoomTypeEditorModalProps {
   block: RoomBlockDto | null;
+  allBlocks: RoomBlockDto[];
   onClose: () => void;
   onSaved: (selectedId?: string) => Promise<void>;
   onError: (msg: string) => void;
@@ -16,6 +17,7 @@ export interface RoomTypeEditorModalProps {
 
 export function RoomTypeEditorModal({
   block,
+  allBlocks,
   onClose,
   onSaved,
   onError,
@@ -26,6 +28,7 @@ export function RoomTypeEditorModal({
 
   const [code, setCode] = useState(block?.code ?? '');
   const [name, setName] = useState(isEditing ? (block.translatedName ?? block.name) : '');
+  const [parentId, setParentId] = useState(block?.parentRoomBlockId ?? '');
   const [category, setCategory] = useState<RoomCategory>(block?.category ?? 'residential');
   const [baseMinutes, setBaseMinutes] = useState(block?.baseMinutes ?? 5);
   const [instructions, setInstructions] = useState(
@@ -44,6 +47,7 @@ export function RoomTypeEditorModal({
       if (isEditing) {
         await catalogApi.updateRoomBlock(block.id, {
           editingLanguage: locale,
+          parentRoomBlockId: parentId || null,
           name: name.trim(),
           category,
           baseMinutes,
@@ -54,6 +58,7 @@ export function RoomTypeEditorModal({
       } else {
         const res = await catalogApi.createRoomBlock({
           code: code.trim(),
+          parentRoomBlockId: parentId || null,
           name: name.trim(),
           category,
           baseMinutes,
@@ -128,6 +133,24 @@ export function RoomTypeEditorModal({
               {t('library.canonicalSource')}: {block.name}
             </span>
           )}
+        </label>
+
+        <label className="cl-stack" style={{ gap: 4 }}>
+          <span className="cl-label">{t('library.inheritsFrom')}</span>
+          <select
+            className="cl-select"
+            value={parentId}
+            onChange={(e) => setParentId(e.target.value)}
+          >
+            <option value="">{t('library.noParentRoom')}</option>
+            {allBlocks
+              .filter((b) => b.isActive && (!block || b.id !== block.id))
+              .map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.translatedName ?? b.name} ({b.code})
+                </option>
+              ))}
+          </select>
         </label>
 
         <div className="cl-grid-2">
