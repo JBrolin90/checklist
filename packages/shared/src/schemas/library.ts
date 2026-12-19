@@ -133,6 +133,30 @@ export const translatePendingItemsSchema = z.object({
   itemIds: z.array(z.string().uuid()).min(1).max(50),
 });
 
+export const sanitizeLibraryScopeSchema = z.enum(['room_types', 'premise_types', 'job_types']);
+
+export const sanitizeEntityActionTypeSchema = z.enum([
+  'keep',
+  'rename',
+  'recategorize',
+  'deactivate',
+  'split_note',
+  'inherit_note',
+]);
+
+export const applySanitizeEntityChangeSchema = z.object({
+  action: sanitizeEntityActionTypeSchema,
+  targetId: z.string().uuid(),
+  suggestedCode: catalogCodeSchema.nullable().optional(),
+  suggestedName: z.string().trim().min(1).max(200).nullable().optional(),
+  suggestedCategory: roomCategorySchema.nullable().optional(),
+  suggestedIsRutEligible: z.boolean().nullable().optional(),
+});
+
+export const applySanitizeEntitiesSchema = z.object({
+  changes: z.array(applySanitizeEntityChangeSchema).min(1).max(200),
+});
+
 export type CreateEmployeeRecordRequest = z.input<typeof createEmployeeRecordSchema>;
 export type UpdateEmployeeRecordRequest = z.infer<typeof updateEmployeeRecordSchema>;
 export type UpdateUserLinksRequest = z.infer<typeof updateUserLinksSchema>;
@@ -145,3 +169,4 @@ export type SanitizeProposalActionInput = z.input<typeof sanitizeProposalActionS
 export type ApplySanitizeCatalogRequest = z.input<typeof applySanitizeCatalogSchema>;
 export type SanitizeSingleItemRequest = z.input<typeof sanitizeSingleItemSchema>;
 export type TranslatePendingItemsRequest = z.input<typeof translatePendingItemsSchema>;
+export type ApplySanitizeEntitiesRequest = z.input<typeof applySanitizeEntitiesSchema>;

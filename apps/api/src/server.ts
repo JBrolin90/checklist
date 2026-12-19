@@ -51,6 +51,7 @@ import { registerAdminRoutes } from './modules/admin/routes.js';
 import { registerCatalogRoutes } from './modules/catalog/routes.js';
 import { registerLibraryRoutes } from './modules/library/routes.js';
 import { registerDeleteCatalogItemRoute } from './modules/library/delete-item-route.js';
+import { registerEntitySanitizeRoutes } from './modules/library/sanitize-entities-route.js';
 import { registerSiteStructureRoutes } from './modules/catalog/site-structure-routes.js';
 
 export interface BuildServerDeps {
@@ -249,6 +250,7 @@ export async function buildServer(deps: BuildServerDeps = {}): Promise<BuiltServ
   await registerCatalogRoutes(app, ctx);
   await registerLibraryRoutes(app, ctx);
   await registerDeleteCatalogItemRoute(app, ctx);
+  await registerEntitySanitizeRoutes(app, ctx);
   await registerSiteStructureRoutes(app, ctx);
   await registerJobRoutes(app, ctx);
   await registerMediaRoutes(app, ctx);

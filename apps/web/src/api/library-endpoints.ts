@@ -1,6 +1,8 @@
 import type {
   ApplySanitizeCatalogRequest,
   ApplySanitizeCatalogResponse,
+  ApplySanitizeEntitiesRequest,
+  ApplySanitizeEntitiesResponse,
   CatalogItemDto,
   CreateCatalogItemRequest,
   CreateEmployeeRecordRequest,
@@ -9,6 +11,8 @@ import type {
   JobTypeDto,
   RoomBlockItemLinkDto,
   SanitizeCatalogPreviewResponse,
+  SanitizeEntitiesPreviewResponse,
+  SanitizeLibraryScope,
   SanitizeSingleItemRequest,
   SanitizeSingleItemResponse,
   SetRoomBlockItemLinksRequest,
@@ -87,6 +91,16 @@ export const libraryApi = {
       method: 'POST',
       body,
     }),
+  previewSanitizeEntities: (scope: SanitizeLibraryScope) =>
+    apiClient.request<SanitizeEntitiesPreviewResponse>(
+      `/api/v1/library/sanitize/${scope}/preview`,
+      { method: 'POST' },
+    ),
+  applySanitizeEntities: (scope: SanitizeLibraryScope, body: ApplySanitizeEntitiesRequest) =>
+    apiClient.request<ApplySanitizeEntitiesResponse>(
+      `/api/v1/library/sanitize/${scope}/apply`,
+      { method: 'POST', body },
+    ),
 
   listRoomBlockItemLinks: (blockId: string) =>
     apiClient.request<{

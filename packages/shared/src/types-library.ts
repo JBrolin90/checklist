@@ -142,3 +142,39 @@ export interface TranslatePendingItemsResponse {
     translated: boolean;
   }>;
 }
+
+export type SanitizeLibraryScope = 'room_types' | 'premise_types' | 'job_types';
+
+export type SanitizeEntityActionType =
+  | 'keep'
+  | 'rename'
+  | 'recategorize'
+  | 'deactivate'
+  | 'split_note'
+  | 'inherit_note';
+
+export interface SanitizeEntitySuggestionDto {
+  id: string;
+  action: SanitizeEntityActionType;
+  targetId: string;
+  currentCode: string | null;
+  currentName: string;
+  currentCategory: string | null;
+  suggestedCode?: string | null;
+  suggestedName?: string | null;
+  suggestedCategory?: RoomCategory | null;
+  suggestedIsRutEligible?: boolean | null;
+  reason: string;
+}
+
+export interface SanitizeEntitiesPreviewResponse {
+  scope: SanitizeLibraryScope;
+  modelName: string;
+  usedFallback: boolean;
+  suggestions: SanitizeEntitySuggestionDto[];
+}
+
+export interface ApplySanitizeEntitiesResponse {
+  updatedCount: number;
+  deactivatedCount: number;
+}

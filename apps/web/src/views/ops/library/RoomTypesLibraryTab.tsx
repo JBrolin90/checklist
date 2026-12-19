@@ -10,6 +10,7 @@ import { libraryApi } from '../../../api/library-endpoints.js';
 import { useLocale } from '../../../context/LocaleContext.js';
 import { RoomTypeEditorModal } from './RoomTypeEditorModal.js';
 import { RoomTypeItemList } from './RoomTypeItemList.js';
+import { LibraryEntitySanitizeModal } from './LibraryEntitySanitizeModal.js';
 
 export interface RoomTypesLibraryTabProps {
   roomBlocks: RoomBlockDto[];
@@ -32,6 +33,7 @@ export function RoomTypesLibraryTab({
   const [pickItemId, setPickItemId] = useState('');
   const [addSearch, setAddSearch] = useState('');
   const [editorTarget, setEditorTarget] = useState<'new' | RoomBlockDto | null>(null);
+  const [showSanitize, setShowSanitize] = useState(false);
 
   const activeBlock = activeBlocks.find((b) => b.id === selectedId) ?? activeBlocks[0] ?? null;
   const itemById = new Map(catalogItems.map((i) => [i.id, i]));
@@ -128,13 +130,22 @@ export function RoomTypesLibraryTab({
       <div className="cl-card cl-tree-sidebar">
         <div className="cl-row-between">
           <strong>{t('library.roomTypes')}</strong>
-          <button
-            type="button"
-            className="cl-btn cl-btn-sm cl-btn-primary"
-            onClick={() => setEditorTarget('new')}
-          >
-            + {t('library.newRoomType')}
-          </button>
+          <div className="cl-row" style={{ gap: 4 }}>
+            <button
+              type="button"
+              className="cl-btn cl-btn-sm"
+              onClick={() => setShowSanitize(true)}
+            >
+              {t('library.sanitizeShort')}
+            </button>
+            <button
+              type="button"
+              className="cl-btn cl-btn-sm cl-btn-primary"
+              onClick={() => setEditorTarget('new')}
+            >
+              +
+            </button>
+          </div>
         </div>
         {ROOM_CATEGORIES.map((cat) => {
           const group = activeBlocks.filter((b) => b.category === cat);
@@ -240,6 +251,17 @@ export function RoomTypesLibraryTab({
           onSaved={async (nextId) => {
             await onChanged();
             if (nextId !== undefined) setSelectedId(nextId);
+          }}
+          onError={onError}
+        />
+      )}
+
+      {showSanitize && (
+        <LibraryEntitySanitizeModal
+          scope="room_types"
+          onClose={() => setShowSanitize(false)}
+          onApplied={async () => {
+            await onChanged();
           }}
           onError={onError}
         />

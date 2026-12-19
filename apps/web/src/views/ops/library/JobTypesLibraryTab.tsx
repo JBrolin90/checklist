@@ -10,6 +10,7 @@ import {
 import { api } from '../../../api/endpoints.js';
 import { libraryApi } from '../../../api/library-endpoints.js';
 import { useLocale } from '../../../context/LocaleContext.js';
+import { LibraryEntitySanitizeModal } from './LibraryEntitySanitizeModal.js';
 
 export interface JobTypesLibraryTabProps {
   jobTypes: JobTypeDto[];
@@ -21,6 +22,7 @@ export function JobTypesLibraryTab({ jobTypes, onChanged, onError }: JobTypesLib
   const { locale, t } = useLocale();
   const [showHidden, setShowHidden] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
+  const [showSanitize, setShowSanitize] = useState(false);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [cat, setCat] = useState<RoomCategory>('residential');
@@ -70,9 +72,14 @@ export function JobTypesLibraryTab({ jobTypes, onChanged, onError }: JobTypesLib
           <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />
           <span>Show hidden ({jobTypes.filter((j) => !j.isActive).length})</span>
         </label>
-        <button type="button" className="cl-btn cl-btn-primary" onClick={() => setShowCreate(true)}>
-          + {t('library.newJobType')}
-        </button>
+        <div className="cl-row">
+          <button type="button" className="cl-btn" onClick={() => setShowSanitize(true)}>
+            {t('library.sanitizeShort')}
+          </button>
+          <button type="button" className="cl-btn cl-btn-primary" onClick={() => setShowCreate(true)}>
+            + {t('library.newJobType')}
+          </button>
+        </div>
       </div>
 
       {showCreate && (
@@ -134,6 +141,17 @@ export function JobTypesLibraryTab({ jobTypes, onChanged, onError }: JobTypesLib
           </li>
         ))}
       </ul>
+
+      {showSanitize && (
+        <LibraryEntitySanitizeModal
+          scope="job_types"
+          onClose={() => setShowSanitize(false)}
+          onApplied={async () => {
+            await onChanged();
+          }}
+          onError={onError}
+        />
+      )}
     </div>
   );
 }

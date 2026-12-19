@@ -12,6 +12,7 @@ import { useLocale } from '../../../context/LocaleContext.js';
 import { TemplateImportCard } from '../TemplateImportCard.js';
 import { PremiseTypeDetailPane } from './PremiseTypeDetailPane.js';
 import { PremiseTypeEditorModal } from './PremiseTypeEditorModal.js';
+import { LibraryEntitySanitizeModal } from './LibraryEntitySanitizeModal.js';
 
 export interface PremiseTypesLibraryTabProps {
   templates: ChecklistTemplateDto[];
@@ -36,6 +37,7 @@ export function PremiseTypesLibraryTab({
   const [parentItems, setParentItems] = useState<TemplateItemDto[]>([]);
   const [editorTarget, setEditorTarget] = useState<'new' | ChecklistTemplateDto | null>(null);
   const [showImport, setShowImport] = useState(false);
+  const [showSanitize, setShowSanitize] = useState(false);
 
   const selected =
     activeTemplates.find((tpl) => tpl.id === selectedId) ?? activeTemplates[0] ?? null;
@@ -167,6 +169,13 @@ export function PremiseTypesLibraryTab({
             <button
               type="button"
               className="cl-btn cl-btn-sm"
+              onClick={() => setShowSanitize(true)}
+            >
+              {t('library.sanitizeShort')}
+            </button>
+            <button
+              type="button"
+              className="cl-btn cl-btn-sm"
               title={t('library.extractDocNote')}
               onClick={() => setShowImport(true)}
             >
@@ -260,6 +269,17 @@ export function PremiseTypesLibraryTab({
             />
           </div>
         </div>
+      )}
+
+      {showSanitize && (
+        <LibraryEntitySanitizeModal
+          scope="premise_types"
+          onClose={() => setShowSanitize(false)}
+          onApplied={async () => {
+            await onChanged();
+          }}
+          onError={onError}
+        />
       )}
     </div>
   );
