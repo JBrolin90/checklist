@@ -66,18 +66,6 @@ export function SiteChecklistCustomizer({
     void loadResolved();
   }, [loadResolved]);
 
-  const handleSetSiteBase = async (templateId: string) => {
-    if (!selectedSiteId) return;
-    setError(null);
-    try {
-      await api.updateSite(selectedSiteId, { baseTemplateId: templateId || null });
-      await onBaseChanged?.();
-      await loadResolved();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('error.unknownError'));
-    }
-  };
-
   const handleToggleBaseItem = async (baseItemId: string, subtractOverrideId?: string) => {
     if (!selectedSiteId || !resolved?.effectiveTemplate) return;
     setError(null);
@@ -137,6 +125,13 @@ export function SiteChecklistCustomizer({
           return scoped.length === 0 || scoped.some((id) => siteRoomBlockIds.has(id));
         });
 
+  const activeTemplates = templates.filter((tpl) => tpl.isActive);
+  const activeRoomBlocks = roomBlocks.filter((rb) => rb.isActive);
+  const activeTplName = resolved?.effectiveTemplate
+    ? (activeTemplates.find((tpl) => tpl.id === resolved.effectiveTemplate!.id)?.translatedName ??
+      resolved.effectiveTemplate.name)
+    : null;
+
   return (
     <div className="cl-card cl-stack">
       <div className="cl-row-between">
@@ -174,6 +169,7 @@ export function SiteChecklistCustomizer({
       {activeSite && (
         <SitePricingProfileForm
           site={activeSite}
+          templates={activeTemplates}
           customerType={activeCustomer?.customerType}
           customerIsRutEligible={activeCustomer?.isRutEligible}
           onSaved={async () => {
@@ -197,42 +193,28 @@ export function SiteChecklistCustomizer({
           <SiteRoomsEditor
             siteId={resolved.site.id}
             rooms={resolved.siteRooms ?? []}
-            roomBlocks={roomBlocks}
+            roomBlocks={activeRoomBlocks}
             onChanged={loadResolved}
             onError={setError}
           />
 
-          <div className="cl-grid-2">
-            <label className="cl-label">
-              {t('opsLead.baseChecklist')} (Site override)
-              <select
-                className="cl-select"
-                value={resolved.site.baseTemplateId ?? ''}
-                onChange={(e) => void handleSetSiteBase(e.target.value)}
-              >
-                <option value="">Inherit customer/job-type default</option>
-                {templates.map((tpl) => (
-                  <option key={tpl.id} value={tpl.id}>{tpl.name}</option>
-                ))}
-              </select>
-            </label>
-            <div className="cl-list-item cl-stack" style={{ gap: 2 }}>
-              <div className="cl-row-between">
-                <span className="cl-muted">{t('opsLead.resolvedPreview')}</span>
-                <span className="cl-badge cl-badge-accent">
-                  {t('opsLead.estimatedTime')}: {resolved.estimatedMinutes ?? 0} min
-                </span>
-              </div>
-              {(resolved.occupancyExtraMinutes ?? 0) > 0 && (
-                <span className="cl-muted">
-                  {t('opsLead.occupancyExtraMin')}: +{resolved.occupancyExtraMinutes} min
-                </span>
-              )}
-              <strong>
-                {resolved.effectiveTemplate
-                  ? `${resolved.effectiveTemplate.name} (${resolved.resolvedItems.length} active)`
-                  : t('common.empty')}
-              </strong>
+          <div className="cl-list-item cl-stack" style={{ gap: 2 }}>
+            <div className="cl-row-between">
+              <span className="cl-muted">{t('opsLead.resolvedPreview')}</span>
+              <span className="cl-badge cl-badge-accent">
+                {t('opsLead.estimatedTime')}: {resolved.estimatedMinutes ?? 0} min
+              </span>
+            </div>
+            {(resolved.occupancyExtraMinutes ?? 0) > 0 && (
+              <span className="cl-muted">
+                {t('opsLead.occupancyExtraMin')}: +{resolved.occupancyExtraMinutes} min
+              </span>
+            )}
+            <strong>
+              {activeTplName
+                ? `${activeTplName} (${resolved.resolvedItems.length})`
+                : t('common.empty')}
+            </strong>
               {resolved.priceEstimate && (
                 <div className="cl-row">
                   <span className="cl-badge">
@@ -249,7 +231,6 @@ export function SiteChecklistCustomizer({
                   </span>
                 </div>
               )}
-            </div>
           </div>
 
           {applicableAddons.length > 0 && (

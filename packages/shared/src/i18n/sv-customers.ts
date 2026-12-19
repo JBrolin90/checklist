@@ -102,4 +102,8 @@ export const svCustomersMessages = {
   'schedule.ord3': '3:e',
   'schedule.ord4': '4:e',
   'schedule.ordLast': 'Sista',
+
+  'site.inherit': 'Ärv',
+  'site.inheritPremiseDefault': 'Ärv kund- / uppdragstypsstandard',
+  'site.roomLabelPlaceholder': 'Rumsetikett (t.ex. Gäst-WC)',
 } as const;

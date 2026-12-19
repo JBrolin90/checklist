@@ -102,4 +102,8 @@ export const esCustomersMessages = {
   'schedule.ord3': '3.º',
   'schedule.ord4': '4.º',
   'schedule.ordLast': 'Último',
+
+  'site.inherit': 'Heredar',
+  'site.inheritPremiseDefault': 'Heredar predeterminado del cliente',
+  'site.roomLabelPlaceholder': 'Etiqueta (ej. Baño visitas)',
 } as const;

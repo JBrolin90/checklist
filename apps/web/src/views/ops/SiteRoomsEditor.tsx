@@ -30,7 +30,8 @@ export function SiteRoomsEditor({
   const [floor, setFloor] = useState(0);
   const [extraMin, setExtraMin] = useState(0);
 
-  const selectedBlockId = blockId || roomBlocks[0]?.id || '';
+  const activeBlocks = roomBlocks.filter((b) => b.isActive);
+  const selectedBlockId = blockId || activeBlocks[0]?.id || '';
 
   const handleAdd = async (e: FormEvent) => {
     e.preventDefault();
@@ -133,10 +134,10 @@ export function SiteRoomsEditor({
           ))}
         </ul>
       )}
-      {roomBlocks.length > 0 && (
+      {activeBlocks.length > 0 && (
         <form className="cl-row" onSubmit={(e) => void handleAdd(e)}>
           <select className="cl-select" value={selectedBlockId} onChange={(e) => setBlockId(e.target.value)} style={{ flex: 1 }}>
-            {roomBlocks.map((b) => (
+            {activeBlocks.map((b) => (
               <option key={b.id} value={b.id}>{b.translatedName ?? b.name}</option>
             ))}
           </select>
@@ -145,7 +146,7 @@ export function SiteRoomsEditor({
               <option key={f} value={f}>{formatFloorLabel(f, locale)}</option>
             ))}
           </select>
-          <input className="cl-input" placeholder="Room label (e.g. Gäst-WC)" value={label} onChange={(e) => setLabel(e.target.value)} style={{ flex: 1 }} />
+          <input className="cl-input" placeholder={t('site.roomLabelPlaceholder')} value={label} onChange={(e) => setLabel(e.target.value)} style={{ flex: 1 }} />
           <input type="number" className="cl-input" min={0} max={240} value={extraMin} onChange={(e) => setExtraMin(Number(e.target.value))} style={{ width: 80 }} title="+ min" />
           <button type="submit" className="cl-btn cl-btn-primary">{t('opsLead.addRoom')}</button>
         </form>

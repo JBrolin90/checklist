@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   DWELLING_TYPES,
+  ROOM_CATEGORIES,
   formatDwellingType,
   getDwellingTypeFieldLabel,
+  type ChecklistTemplateDto,
   type CustomerType,
   type DwellingType,
   type SiteDto,
@@ -12,6 +14,7 @@ import { useLocale } from '../../context/LocaleContext.js';
 
 export interface SitePricingProfileFormProps {
   site: SiteDto;
+  templates?: ChecklistTemplateDto[];
   customerType?: CustomerType | null;
   customerIsRutEligible?: boolean | null;
   onSaved: () => Promise<void>;
@@ -20,12 +23,14 @@ export interface SitePricingProfileFormProps {
 
 export function SitePricingProfileForm({
   site,
+  templates = [],
   customerType,
   customerIsRutEligible,
   onSaved,
   onError,
 }: SitePricingProfileFormProps) {
   const { locale, t } = useLocale();
+  const [baseTemplateId, setBaseTemplateId] = useState<string>(site.baseTemplateId ?? '');
   const [dwellingType, setDwellingType] = useState<string>(site.dwellingType ?? '');
   const [areaSqm, setAreaSqm] = useState(site.areaSqm ? String(site.areaSqm) : '');
   const [isRut, setIsRut] = useState<string>(
@@ -43,6 +48,7 @@ export function SitePricingProfileForm({
   const [petCount, setPetCount] = useState(String(site.petCount ?? 0));
 
   useEffect(() => {
+    setBaseTemplateId(site.baseTemplateId ?? '');
     setAreaSqm(site.areaSqm ? String(site.areaSqm) : '');
     setIsRut(
       site.isRutEligible === null || site.isRutEligible === undefined ? 'inherit' : site.isRutEligible ? 'yes' : 'no',
@@ -58,10 +64,23 @@ export function SitePricingProfileForm({
     setDwellingType(site.dwellingType ?? '');
   }, [site]);
 
+  const activeTemplates = templates.filter((tpl) => tpl.isActive);
+
+  const handlePremiseTypeChange = async (nextId: string) => {
+    setBaseTemplateId(nextId);
+    try {
+      await api.updateSite(site.id, { baseTemplateId: nextId || null });
+      await onSaved();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : t('error.unknownError'));
+    }
+  };
+
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     try {
       await api.updateSite(site.id, {
+        baseTemplateId: baseTemplateId || null,
         areaSqm: areaSqm.trim() ? Number(areaSqm) : null,
         isRutEligible: isRut === 'inherit' ? null : isRut === 'yes',
         hourlyRateOverrideOre: hourlySek.trim() ? Math.round(Number(hourlySek) * 100) : null,
@@ -90,6 +109,29 @@ export function SitePricingProfileForm({
       </div>
       <div className="cl-grid-2">
         <label className="cl-label">
+          {t('premise.premiseType')}
+          <select
+            className="cl-select"
+            value={baseTemplateId}
+            onChange={(e) => void handlePremiseTypeChange(e.target.value)}
+          >
+            <option value="">{t('site.inheritPremiseDefault')}</option>
+            {ROOM_CATEGORIES.map((cat) => {
+              const group = activeTemplates.filter((tpl) => (tpl.category ?? 'residential') === cat);
+              if (group.length === 0) return null;
+              return (
+                <optgroup key={cat} label={t(`roomCategory.${cat}`)}>
+                  {group.map((tpl) => (
+                    <option key={tpl.id} value={tpl.id}>
+                      {tpl.translatedName ?? tpl.name}
+                    </option>
+                  ))}
+                </optgroup>
+              );
+            })}
+          </select>
+        </label>
+        <label className="cl-label">
           {getDwellingTypeFieldLabel(locale)}
           <select
             className="cl-select"
@@ -111,7 +153,7 @@ export function SitePricingProfileForm({
         <label className="cl-label">
           {t('opsLead.rutEligible')}
           <select className="cl-select" value={isRut} onChange={(e) => setIsRut(e.target.value)} disabled={isCompany}>
-            <option value="inherit">Inherit</option>
+            <option value="inherit">{t('site.inherit')}</option>
             <option value="yes">{t('common.yes')}</option>
             <option value="no">{t('common.no')}</option>
           </select>
@@ -126,7 +168,7 @@ export function SitePricingProfileForm({
         </label>
         <label className="cl-label">
           {t('opsLead.hourlyRateSek')}
-          <input type="number" className="cl-input" min={0} placeholder="Default" value={hourlySek} onChange={(e) => setHourlySek(e.target.value)} />
+          <input type="number" className="cl-input" min={0} placeholder="—" value={hourlySek} onChange={(e) => setHourlySek(e.target.value)} />
         </label>
         <label className="cl-label">
           {t('opsLead.travelFeeSek')}
@@ -141,8 +183,10 @@ export function SitePricingProfileForm({
           <input type="number" className="cl-input" min={0} value={firstExtra} onChange={(e) => setFirstExtra(e.target.value)} />
         </label>
       </div>
-      <div>
-        <button type="submit" className="cl-btn cl-btn-primary">{t('common.save')}</button>
+      <div className="cl-row">
+        <button type="submit" className="cl-btn cl-btn-primary cl-btn-sm">
+          {t('common.save')}
+        </button>
       </div>
     </form>
   );

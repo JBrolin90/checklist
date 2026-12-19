@@ -102,4 +102,8 @@ export const enCustomersMessages = {
   'schedule.ord3': '3rd',
   'schedule.ord4': '4th',
   'schedule.ordLast': 'Last',
+
+  'site.inherit': 'Inherit',
+  'site.inheritPremiseDefault': 'Inherit customer / job-type default',
+  'site.roomLabelPlaceholder': 'Room label (e.g. Guest WC)',
 } as const;

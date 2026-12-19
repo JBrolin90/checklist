@@ -222,7 +222,14 @@ export function PremisesPanel({ initialCustomizeSiteId }: PremisesPanelProps) {
               <h3 style={{ margin: 0 }}>{sites.find((s) => s.id === customizingSiteId)?.name ?? t('premise.editPremise')}</h3>
               <button type="button" className="cl-btn cl-btn-sm" onClick={() => setCustomizingSiteId(null)}>{t('common.close')}</button>
             </div>
-            <SiteChecklistCustomizer customers={customers} sites={sites} templates={templates} roomBlocks={roomBlocks} initialSiteId={customizingSiteId} onBaseChanged={load} />
+            <SiteChecklistCustomizer
+              customers={customers}
+              sites={sites}
+              templates={templates.filter((tpl) => tpl.isActive)}
+              roomBlocks={roomBlocks.filter((rb) => rb.isActive)}
+              initialSiteId={customizingSiteId}
+              onBaseChanged={load}
+            />
           </div>
         </div>
       )}
