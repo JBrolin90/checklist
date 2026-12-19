@@ -3,16 +3,15 @@ import type {
   ChecklistTemplateDto,
   JobTypeDto,
   RoomBlockDto,
-  RoomCategory,
   TemplateBlockDto,
   TemplateItemDto,
 } from '@checklist/shared';
 import { catalogApi } from '../../../api/catalog-endpoints.js';
 import { api } from '../../../api/endpoints.js';
 import { useLocale } from '../../../context/LocaleContext.js';
-import { TemplateCreateForm } from '../TemplateCreateForm.js';
 import { TemplateImportCard } from '../TemplateImportCard.js';
 import { PremiseTypeDetailPane } from './PremiseTypeDetailPane.js';
+import { PremiseTypeEditorModal } from './PremiseTypeEditorModal.js';
 
 export interface PremiseTypesLibraryTabProps {
   templates: ChecklistTemplateDto[];
@@ -30,15 +29,16 @@ export function PremiseTypesLibraryTab({
   onError,
 }: PremiseTypesLibraryTabProps) {
   const { t } = useLocale();
-  const [selectedId, setSelectedId] = useState(templates[0]?.id ?? '');
+  const activeTemplates = templates.filter((tpl) => tpl.isActive);
+  const [selectedId, setSelectedId] = useState(activeTemplates[0]?.id ?? '');
   const [items, setItems] = useState<TemplateItemDto[]>([]);
   const [blocks, setBlocks] = useState<TemplateBlockDto[]>([]);
   const [parentItems, setParentItems] = useState<TemplateItemDto[]>([]);
-  const [showCreate, setShowCreate] = useState(false);
+  const [editorTarget, setEditorTarget] = useState<'new' | ChecklistTemplateDto | null>(null);
   const [showImport, setShowImport] = useState(false);
 
-  const selected = templates.find((tpl) => tpl.id === selectedId) ?? templates[0] ?? null;
-  const attachedBlockIds = new Set(blocks.map((b) => b.roomBlockId));
+  const selected =
+    activeTemplates.find((tpl) => tpl.id === selectedId) ?? activeTemplates[0] ?? null;
 
   const loadDetail = useCallback(async () => {
     if (!selected) {
@@ -106,21 +106,8 @@ export function PremiseTypesLibraryTab({
     }
   };
 
-  const handleToggleBlock = async (roomBlockId: string) => {
+  const handleSaveBlocks = async (next: TemplateBlockDto[]) => {
     if (!selected) return;
-    const next = attachedBlockIds.has(roomBlockId)
-      ? blocks.filter((b) => b.roomBlockId !== roomBlockId)
-      : [
-          ...blocks,
-          {
-            id: '',
-            templateId: selected.id,
-            roomBlockId,
-            defaultQuantity: 1,
-            sortOrder: (blocks.length + 1) * 10,
-            isActive: true,
-          },
-        ];
     try {
       await catalogApi.setTemplateBlocks(selected.id, {
         blocks: next.map((b, i) => ({
@@ -130,27 +117,46 @@ export function PremiseTypesLibraryTab({
           isActive: true,
         })),
       });
-      await loadDetail();
+      await Promise.all([loadDetail(), onChanged()]);
     } catch (err) {
       onError(err instanceof Error ? err.message : t('error.unknownError'));
     }
   };
 
-  const handleUpdateMeta = async (patch: {
-    category?: RoomCategory | null;
-    parentTemplateId?: string | null;
-  }) => {
-    if (!selected) return;
-    try {
-      await api.updateTemplate(selected.id, patch);
-      await onChanged();
-      await loadDetail();
-    } catch (err) {
-      onError(err instanceof Error ? err.message : t('error.unknownError'));
-    }
+  const renderGroupNodes = (group: ChecklistTemplateDto[]) => {
+    const groupIds = new Set(group.map((g) => g.id));
+    const roots = group.filter((g) => !g.parentTemplateId || !groupIds.has(g.parentTemplateId));
+    return roots.map((root) => {
+      const children = group.filter((c) => c.parentTemplateId === root.id);
+      return (
+        <div key={root.id}>
+          <button
+            type="button"
+            className={`cl-tree-item ${selected?.id === root.id ? 'cl-tree-item-active' : ''}`}
+            onClick={() => setSelectedId(root.id)}
+          >
+            <span>{root.translatedName ?? root.name}</span>
+            <span className="cl-badge">{root.blockCount ?? 0}</span>
+          </button>
+          {children.map((child) => (
+            <button
+              key={child.id}
+              type="button"
+              className={`cl-tree-item cl-tree-child ${selected?.id === child.id ? 'cl-tree-item-active' : ''}`}
+              onClick={() => setSelectedId(child.id)}
+            >
+              <span>↳ {child.translatedName ?? child.name}</span>
+              <span className="cl-badge">{child.blockCount ?? 0}</span>
+            </button>
+          ))}
+        </div>
+      );
+    });
   };
 
-  const rootTemplates = templates.filter((tpl) => !tpl.parentTemplateId);
+  const residential = activeTemplates.filter((tpl) => !tpl.category || tpl.category === 'residential');
+  const offices = activeTemplates.filter((tpl) => tpl.category === 'commercial');
+  const properties = activeTemplates.filter((tpl) => tpl.category === 'property');
 
   return (
     <div className="cl-master-detail">
@@ -158,84 +164,92 @@ export function PremiseTypesLibraryTab({
         <div className="cl-row-between">
           <strong>{t('library.premiseTypes')}</strong>
           <div className="cl-row" style={{ gap: 4 }}>
-            <button type="button" className="cl-btn cl-btn-sm" onClick={() => setShowImport(true)}>
-              Import
+            <button
+              type="button"
+              className="cl-btn cl-btn-sm"
+              title={t('library.extractDocNote')}
+              onClick={() => setShowImport(true)}
+            >
+              {t('library.extractDoc')}
             </button>
             <button
               type="button"
               className="cl-btn cl-btn-sm cl-btn-primary"
-              onClick={() => setShowCreate(true)}
+              onClick={() => setEditorTarget('new')}
             >
               +
             </button>
           </div>
         </div>
-        {rootTemplates.map((root) => {
-          const children = templates.filter((c) => c.parentTemplateId === root.id);
-          return (
-            <div key={root.id}>
-              <button
-                type="button"
-                className={`cl-tree-item ${selected?.id === root.id ? 'cl-tree-item-active' : ''}`}
-                onClick={() => setSelectedId(root.id)}
-              >
-                <span>{root.name}</span>
-                {root.category && <span className="cl-badge">{t(`roomCategory.${root.category}`)}</span>}
-              </button>
-              {children.map((child) => (
-                <button
-                  key={child.id}
-                  type="button"
-                  className={`cl-tree-item cl-tree-child ${selected?.id === child.id ? 'cl-tree-item-active' : ''}`}
-                  onClick={() => setSelectedId(child.id)}
-                >
-                  <span>↳ {child.name}</span>
-                </button>
-              ))}
+
+        <div className="cl-tree-group-title">{t('library.residentialGroup')}</div>
+        {residential.length === 0 ? (
+          <div className="cl-muted" style={{ padding: '0 8px' }}>—</div>
+        ) : (
+          renderGroupNodes(residential)
+        )}
+
+        <div className="cl-tree-group-title" style={{ marginTop: 8 }}>
+          {t('library.commercialGroup')}
+        </div>
+        {offices.length > 0 && (
+          <>
+            <div className="cl-muted" style={{ padding: '2px 8px', fontSize: '0.78rem' }}>
+              {t('library.officesSubgroup')}
             </div>
-          );
-        })}
+            {renderGroupNodes(offices)}
+          </>
+        )}
+        {properties.length > 0 && (
+          <>
+            <div className="cl-muted" style={{ padding: '2px 8px', fontSize: '0.78rem' }}>
+              {t('library.propertiesSubgroup')}
+            </div>
+            {renderGroupNodes(properties)}
+          </>
+        )}
+        {offices.length === 0 && properties.length === 0 && (
+          <div className="cl-muted" style={{ padding: '0 8px' }}>—</div>
+        )}
       </div>
 
       {selected && (
         <PremiseTypeDetailPane
           selected={selected}
-          templates={templates}
+          templates={activeTemplates}
           jobTypes={jobTypes}
           roomBlocks={roomBlocks}
           items={items}
           blocks={blocks}
           parentItems={parentItems}
+          onEdit={() => setEditorTarget(selected)}
           onSelectTemplate={setSelectedId}
-          onUpdateMeta={handleUpdateMeta}
           onLinkJobType={handleLinkJobType}
           onUnlinkJobType={handleUnlinkJobType}
           onToggleDefault={handleToggleDefault}
-          onToggleBlock={handleToggleBlock}
+          onSaveBlocks={handleSaveBlocks}
           onRefreshDetail={loadDetail}
           onError={onError}
         />
       )}
 
-      {showCreate && (
-        <div className="cl-modal-backdrop" onClick={() => setShowCreate(false)}>
-          <div className="cl-modal-card" onClick={(e) => e.stopPropagation()}>
-            <TemplateCreateForm
-              templates={templates}
-              onCreated={async (id) => {
-                setShowCreate(false);
-                await onChanged();
-                setSelectedId(id);
-              }}
-              onError={onError}
-            />
-          </div>
-        </div>
+      {editorTarget !== null && (
+        <PremiseTypeEditorModal
+          template={editorTarget === 'new' ? null : editorTarget}
+          allTemplates={activeTemplates}
+          onClose={() => setEditorTarget(null)}
+          onSaved={async (nextId) => {
+            await onChanged();
+            if (nextId !== undefined) setSelectedId(nextId);
+          }}
+          onError={onError}
+        />
       )}
 
       {showImport && (
         <div className="cl-modal-backdrop" onClick={() => setShowImport(false)}>
-          <div className="cl-modal-card" onClick={(e) => e.stopPropagation()}>
+          <div className="cl-modal-card cl-stack" onClick={(e) => e.stopPropagation()}>
+            <div className="cl-banner-info">{t('library.extractDocNote')}</div>
             <TemplateImportCard
               jobTypes={jobTypes}
               onImported={async (id) => {

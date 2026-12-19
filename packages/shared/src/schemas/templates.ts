@@ -60,6 +60,7 @@ export const createTemplateRequestSchema = z
   });
 
 export const updateTemplateRequestSchema = z.object({
+  editingLanguage: supportedLocaleSchema.optional(),
   name: z.string().trim().min(1).max(200).optional(),
   description: z.string().trim().max(1000).nullable().optional(),
   category: z.enum(['residential', 'commercial', 'property']).nullable().optional(),

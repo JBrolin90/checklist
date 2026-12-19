@@ -41,7 +41,7 @@ export function LibraryPanel() {
       const [ciRes, rbRes, tplRes, jtRes] = await Promise.all([
         libraryApi.listCatalogItems(locale, 'cache'),
         catalogApi.listRoomBlocks(locale),
-        api.listTemplates(),
+        api.listTemplates(locale),
         api.listJobTypes(locale),
       ]);
       if (token !== runTokenRef.current) return;
@@ -102,7 +102,7 @@ export function LibraryPanel() {
   const subTabs: Array<{ id: LibrarySubTab; label: string }> = [
     { id: 'items', label: `${t('library.items')} (${catalogItems.filter((i) => i.isActive).length})` },
     { id: 'rooms', label: `${t('library.roomTypes')} (${roomBlocks.filter((b) => b.isActive).length})` },
-    { id: 'premises', label: `${t('library.premiseTypes')} (${templates.length})` },
+    { id: 'premises', label: `${t('library.premiseTypes')} (${templates.filter((tpl) => tpl.isActive).length})` },
     { id: 'jobTypes', label: `${t('library.jobTypes')} (${jobTypes.length})` },
   ];
 

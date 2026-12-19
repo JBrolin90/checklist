@@ -66,13 +66,16 @@ export interface ChecklistTemplateDto {
   jobTypeId: string | null;
   parentTemplateId?: string | null;
   name: string;
+  translatedName?: string;
   description?: string | null;
+  translatedDescription?: string | null;
   category?: RoomCategory | null;
   defaultSourceLanguage?: SupportedLocale;
   version: number;
   isActive: boolean;
   jobTypes?: TemplateJobTypeLinkDto[];
   blocks?: TemplateBlockDto[];
+  blockCount?: number;
   itemCount?: number;
   items?: TemplateItemDto[];
 }

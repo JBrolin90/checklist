@@ -136,7 +136,10 @@ export const api = {
       { method: 'POST' },
     ),
 
-  listTemplates: () => apiClient.request<{ templates: ChecklistTemplateDto[] }>('/api/v1/templates'),
+  listTemplates: (lang?: SupportedLocale) =>
+    apiClient.request<{ templates: ChecklistTemplateDto[] }>('/api/v1/templates', {
+      query: lang ? { lang } : undefined,
+    }),
   getTemplate: (templateId: string) =>
     apiClient.request<TemplateDetailResponse>(`/api/v1/templates/${templateId}`),
   createTemplate: (body: CreateTemplateRequest) =>
@@ -146,6 +149,11 @@ export const api = {
       method: 'PATCH',
       body,
     }),
+  deleteTemplate: (templateId: string) =>
+    apiClient.request<{ deleted: boolean; templateId: string }>(
+      `/api/v1/templates/${templateId}`,
+      { method: 'DELETE' },
+    ),
   setTemplateJobTypes: (templateId: string, body: SetTemplateJobTypesRequest) =>
     apiClient.request<{ template: ChecklistTemplateDto; jobTypes: TemplateJobTypeLinkDto[] }>(
       `/api/v1/templates/${templateId}/job-types`,

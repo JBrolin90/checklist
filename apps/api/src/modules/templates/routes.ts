@@ -11,6 +11,13 @@ import { assertUuid, badRequest, notFound, parseOrThrow } from '../../http-error
 import { getAuthUser, requireRole } from '../auth/guard.js';
 import { registerTemplateImportRoute } from './import-route.js';
 import { registerSiteOverrideRoutes } from './overrides-route.js';
+import { resolveViewerLanguage } from '../translations/service.js';
+import {
+  buildTemplateManualTranslations,
+  getActiveTemplateBlockCounts,
+  hydrateTemplateTranslations,
+  registerDeleteTemplateRoute,
+} from './template-edit.js';
 
 async function assertValidParentTemplate(
   ctx: ApiContext,
@@ -53,28 +60,29 @@ export async function registerTemplateRoutes(
     { preHandler: requireRole('ops_lead', 'sys_admin') },
     async (request) => {
       const actor = getAuthUser(request);
-      const [templates, allLinks, allItems] = await Promise.all([
+      const query = (request.query ?? {}) as { lang?: string; locale?: string };
+      const viewerLang = resolveViewerLanguage(query.lang ?? query.locale, actor.preferredLanguage, request.headers['accept-language']);
+      const [templates, allLinks, allItems, blockCounts] = await Promise.all([
         ctx.repos.template.listTemplates(actor.tenantId),
         ctx.repos.template.listTemplateJobTypes(actor.tenantId),
         ctx.repos.template.listAllTemplateItems(actor.tenantId),
+        getActiveTemplateBlockCounts(ctx, actor.tenantId),
       ]);
-
+      const hydrated = await hydrateTemplateTranslations(ctx, actor.tenantId, viewerLang, templates);
       const linksByTpl = new Map<string, Array<{ jobTypeId: string; isDefault: boolean }>>();
       for (const link of allLinks) {
         const arr = linksByTpl.get(link.templateId) ?? [];
         arr.push({ jobTypeId: link.jobTypeId, isDefault: link.isDefault });
         linksByTpl.set(link.templateId, arr);
       }
-
       const countByTpl = new Map<string, number>();
-      for (const item of allItems) {
-        countByTpl.set(item.templateId, (countByTpl.get(item.templateId) ?? 0) + 1);
-      }
-
+      for (const item of allItems) countByTpl.set(item.templateId, (countByTpl.get(item.templateId) ?? 0) + 1);
       return {
-        templates: templates.map((tpl) => ({
+        viewerLanguage: viewerLang,
+        templates: hydrated.map((tpl) => ({
           ...tpl,
           jobTypes: linksByTpl.get(tpl.id) ?? [],
+          blockCount: blockCounts.get(tpl.id) ?? 0,
           itemCount: countByTpl.get(tpl.id) ?? 0,
         })),
       };
@@ -179,13 +187,17 @@ export async function registerTemplateRoutes(
         await ctx.repos.catalog.setTemplateBlocks(actor.tenantId, templateId, body.blocks);
       }
 
+      const isNonSourceEdit = Boolean(body.editingLanguage) && body.editingLanguage !== existing.defaultSourceLanguage;
+      if (isNonSourceEdit && body.editingLanguage) {
+        const entries = buildTemplateManualTranslations(existing, body.editingLanguage, { name: body.name, description: body.description });
+        if (entries.length > 0) await ctx.repos.translation.upsertBatch(actor.tenantId, entries);
+      }
       const updated = await ctx.repos.template.updateTemplate(actor.tenantId, templateId, {
-        ...(body.name !== undefined ? { name: body.name } : {}),
-        ...(body.description !== undefined ? { description: body.description } : {}),
+        ...(!isNonSourceEdit && body.name !== undefined ? { name: body.name } : {}),
+        ...(!isNonSourceEdit && body.description !== undefined ? { description: body.description } : {}),
+        ...(body.category !== undefined ? { category: body.category } : {}),
         ...(body.parentTemplateId !== undefined ? { parentTemplateId: body.parentTemplateId } : {}),
-        ...(body.defaultSourceLanguage !== undefined
-          ? { defaultSourceLanguage: body.defaultSourceLanguage }
-          : {}),
+        ...(body.defaultSourceLanguage !== undefined ? { defaultSourceLanguage: body.defaultSourceLanguage } : {}),
         ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
       });
 
@@ -271,4 +283,5 @@ export async function registerTemplateRoutes(
 
   await registerSiteOverrideRoutes(app, ctx);
   await registerTemplateImportRoute(app, ctx);
+  await registerDeleteTemplateRoute(app, ctx);
 }
