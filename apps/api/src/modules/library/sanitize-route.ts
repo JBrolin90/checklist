@@ -6,27 +6,9 @@ import type { ApiContext } from '../../types.js';
 import { badRequest, parseOrThrow } from '../../http-errors.js';
 import { getAuthUser, requireRole } from '../auth/guard.js';
 import { normalizeTaskKey } from './sanitize-dedupe.js';
+import { freeInactiveCode, pickUniqueCode } from './sanitize-codes.js';
 import { runCatalogSanitizationPreview, sanitizeCatalogCode } from './sanitize-service.js';
 import { checkSingleItemWithSanitizer } from './sanitize-single.js';
-
-function pickUniqueCode(desired: string, usedCodes: Set<string>, allowOwnCode?: string): string {
-  const base = sanitizeCatalogCode(desired, 'item');
-  if (base === allowOwnCode || !usedCodes.has(base)) {
-    usedCodes.add(base);
-    return base;
-  }
-  for (let n = 2; n < 1000; n += 1) {
-    const suffix = `_${n}`;
-    const candidate = `${base.slice(0, 64 - suffix.length)}${suffix}`;
-    if (!usedCodes.has(candidate)) {
-      usedCodes.add(candidate);
-      return candidate;
-    }
-  }
-  const fallback = `${base.slice(0, 55)}_${Date.now().toString(36).slice(-8)}`;
-  usedCodes.add(fallback);
-  return fallback;
-}
 
 export async function registerCatalogSanitizeRoutes(
   app: FastifyInstance,
@@ -66,6 +48,7 @@ export async function registerCatalogSanitizeRoutes(
           .from(catalogItems)
           .where(eq(catalogItems.tenantId, actor.tenantId));
         const itemsById = new Map(allItems.map((i) => [i.id, i]));
+        const itemsByCode = new Map(allItems.map((i) => [i.code, i]));
         const usedCodes = new Set(allItems.map((i) => i.code));
         const activeByCode = new Map(
           allItems.filter((i) => i.isActive).map((i) => [i.code, i]),
@@ -97,11 +80,23 @@ export async function registerCatalogSanitizeRoutes(
           const sourceIdSet = new Set(sourceItems.map((s) => s.id));
           const now = new Date();
 
-          if (action.action === 'rename' && sourceItems.length === 1 && action.resultItems.length === 1) {
-            const target = action.resultItems[0]!;
-            const nextCode = pickUniqueCode(target.code, usedCodes, primarySource.code);
+          const renameTarget =
+            action.action === 'rename' && sourceItems.length === 1 && action.resultItems.length === 1
+              ? action.resultItems[0]!
+              : null;
+          const renameDesiredCode = renameTarget ? sanitizeCatalogCode(renameTarget.code, 'item') : '';
+          const renameCollision = renameTarget
+            ? activeByCode.get(renameDesiredCode) ?? activeByText.get(normalizeTaskKey(renameTarget.sourceText))
+            : undefined;
+
+          if (renameTarget && (!renameCollision || renameCollision.id === primarySource.id)) {
+            if (renameDesiredCode !== primarySource.code) {
+              await freeInactiveCode(tx, actor.tenantId, renameDesiredCode, itemsByCode, usedCodes, now);
+            }
+            const nextCode = pickUniqueCode(renameDesiredCode, usedCodes, primarySource.code);
             if (nextCode !== primarySource.code) {
               usedCodes.delete(primarySource.code);
+              itemsByCode.delete(primarySource.code);
               activeByCode.delete(primarySource.code);
             }
             activeByText.delete(normalizeTaskKey(primarySource.sourceText));
@@ -109,26 +104,27 @@ export async function registerCatalogSanitizeRoutes(
               .update(catalogItems)
               .set({
                 code: nextCode,
-                sourceText: target.sourceText,
-                instructions: target.instructions !== undefined ? target.instructions : primarySource.instructions,
-                prerequisites: target.prerequisites !== undefined ? target.prerequisites : primarySource.prerequisites,
-                estimatedMinutes: target.estimatedMinutes ?? primarySource.estimatedMinutes,
-                frequencyType: target.frequencyType ?? primarySource.frequencyType,
-                cadenceInterval: target.cadenceInterval !== undefined ? target.cadenceInterval : primarySource.cadenceInterval,
-                cadenceOffset: target.cadenceOffset !== undefined ? target.cadenceOffset : primarySource.cadenceOffset,
-                calendarUnit: target.calendarUnit !== undefined ? target.calendarUnit : primarySource.calendarUnit,
-                pricingMode: target.pricingMode ?? primarySource.pricingMode,
-                defaultPriceOre: target.defaultPriceOre ?? primarySource.defaultPriceOre,
-                unitLabel: target.unitLabel !== undefined ? target.unitLabel : primarySource.unitLabel,
-                isRutEligible: target.isRutEligible ?? primarySource.isRutEligible,
-                customerBookable: target.customerBookable ?? primarySource.customerBookable,
+                sourceText: renameTarget.sourceText,
+                instructions: renameTarget.instructions !== undefined ? renameTarget.instructions : primarySource.instructions,
+                prerequisites: renameTarget.prerequisites !== undefined ? renameTarget.prerequisites : primarySource.prerequisites,
+                estimatedMinutes: renameTarget.estimatedMinutes ?? primarySource.estimatedMinutes,
+                frequencyType: renameTarget.frequencyType ?? primarySource.frequencyType,
+                cadenceInterval: renameTarget.cadenceInterval !== undefined ? renameTarget.cadenceInterval : primarySource.cadenceInterval,
+                cadenceOffset: renameTarget.cadenceOffset !== undefined ? renameTarget.cadenceOffset : primarySource.cadenceOffset,
+                calendarUnit: renameTarget.calendarUnit !== undefined ? renameTarget.calendarUnit : primarySource.calendarUnit,
+                pricingMode: renameTarget.pricingMode ?? primarySource.pricingMode,
+                defaultPriceOre: renameTarget.defaultPriceOre ?? primarySource.defaultPriceOre,
+                unitLabel: renameTarget.unitLabel !== undefined ? renameTarget.unitLabel : primarySource.unitLabel,
+                isRutEligible: renameTarget.isRutEligible ?? primarySource.isRutEligible,
+                customerBookable: renameTarget.customerBookable ?? primarySource.customerBookable,
                 updatedAt: now,
               })
               .where(and(eq(catalogItems.tenantId, actor.tenantId), eq(catalogItems.id, primarySource.id)));
             primarySource.code = nextCode;
-            primarySource.sourceText = target.sourceText;
+            primarySource.sourceText = renameTarget.sourceText;
+            itemsByCode.set(nextCode, primarySource);
             activeByCode.set(nextCode, primarySource);
-            activeByText.set(normalizeTaskKey(target.sourceText), primarySource);
+            activeByText.set(normalizeTaskKey(renameTarget.sourceText), primarySource);
             updatedCount += 1;
             continue;
           }
@@ -175,7 +171,8 @@ export async function registerCatalogSanitizeRoutes(
               continue;
             }
 
-            // 2. Otherwise insert a fresh canonical item
+            // 2. Otherwise insert a fresh canonical item (freeing any inactive legacy code collision first)
+            await freeInactiveCode(tx, actor.tenantId, sanitizedCode, itemsByCode, usedCodes, now);
             const code = pickUniqueCode(sanitizedCode, usedCodes);
             const [inserted] = await tx
               .insert(catalogItems)
@@ -200,6 +197,7 @@ export async function registerCatalogSanitizeRoutes(
               })
               .returning();
             itemsById.set(inserted!.id, inserted!);
+            itemsByCode.set(inserted!.code, inserted!);
             activeByCode.set(inserted!.code, inserted!);
             activeByText.set(normalizeTaskKey(inserted!.sourceText), inserted!);
             resultItemIds.push(inserted!.id);

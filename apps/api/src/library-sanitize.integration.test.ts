@@ -192,5 +192,58 @@ describe('Library sanitizer dedupe, single-item check, linkedRoomBlockIds & chun
     ).items.find((i) => i.id === drains[0]!.id);
     expect(afterDel?.isActive).toBe(false);
     expect(afterDel?.linkedRoomBlockIds).toEqual([]);
+
+    // Rename collision merges into the existing active item instead of creating `_2`/`_3`
+    const c1 = (
+      (await server.app.inject({
+        method: 'POST',
+        url: '/api/v1/catalog-items',
+        headers: { authorization: `Bearer ${admin.accessToken}` },
+        payload: { code: 'dammsug_old_a', sourceLanguage: 'sv', sourceText: 'Dammsugning rum A' },
+      })).json() as { item: { id: string } }
+    ).item.id;
+    const c2 = (
+      (await server.app.inject({
+        method: 'POST',
+        url: '/api/v1/catalog-items',
+        headers: { authorization: `Bearer ${admin.accessToken}` },
+        payload: { code: 'dammsug_old_b', sourceLanguage: 'sv', sourceText: 'Dammsugning rum B' },
+      })).json() as { item: { id: string } }
+    ).item.id;
+    await server.app.inject({
+      method: 'PUT',
+      url: `/api/v1/room-blocks/${bathId}/item-links`,
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: { links: [{ itemId: c1, sortOrder: 10 }, { itemId: c2, sortOrder: 20 }] },
+    });
+    const renameMergeRes = await server.app.inject({
+      method: 'POST',
+      url: '/api/v1/catalog-items/sanitize/apply',
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: {
+        actions: [
+          {
+            action: 'rename',
+            sourceItemIds: [c1],
+            resultItems: [{ code: 'dammsug_golvet_test', sourceText: 'Dammsug golvet test' }],
+          },
+          {
+            action: 'rename',
+            sourceItemIds: [c2],
+            resultItems: [{ code: 'dammsug_golvet_test', sourceText: 'Dammsug golvet test' }],
+          },
+        ],
+      },
+    });
+    expect(renameMergeRes.statusCode).toBe(200);
+    const mergedMatches = (
+      (await server.app.inject({
+        method: 'GET',
+        url: '/api/v1/catalog-items?hydrate=cache',
+        headers: { authorization: `Bearer ${admin.accessToken}` },
+      })).json() as { items: Array<{ id: string; code: string; isActive: boolean }> }
+    ).items.filter((i) => i.isActive && i.code.startsWith('dammsug_golvet_test'));
+    expect(mergedMatches).toHaveLength(1);
+    expect(mergedMatches[0]?.code).toBe('dammsug_golvet_test');
   });
 });

@@ -108,3 +108,7 @@ This log records architectural milestones, builds, live deployments, and wiki up
 ## 2026-12-19 — Soft-Delete Items (`DELETE /api/v1/catalog-items/:itemId`)
 - **Action:** Added `DELETE /api/v1/catalog-items/:itemId` (`delete-item-route.ts`, `ops_lead`/`sys_admin`) to transactionally soft-deactivate an item (`is_active = false`) and unlink any `room_block_item_links` referencing it; added confirmation-guarded **Delete Item** action (`ItemEditorDeleteAction.tsx`) inside `ItemEditorModal` with EN/SV/ES translations and RBAC/unlink integration assertions in `library-sanitize.integration.test.ts`.
 - **Docs Updated:** [docs/PRD.md](../docs/PRD.md), [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md), and [wiki/log.md](log.md).
+
+## 2026-12-19 — Sanitizer Rename-Collision Fix, Triplicate Cleanup & Spanish `"Secar"` Re-Translation
+- **Action:** Fixed `1 → 1` `rename` collisions in `sanitize-route.ts` / `sanitize-codes.ts` to merge into existing active items instead of creating `_2`/`_3` suffixes and to retire inactive legacy code owners (`__old_<id>`); cleaned up the live `dammsug_golv` triplicate (`dammsug_golvet` + `dammsug_mattorna`), `dammsug_och_torka_golv` → `torka_av_golvet`, `_2` dryer/washer codes, and `entran` → `entren` on `192.168.2.9`; purged literal Spanish `"Secar ..."` LLM cache rows and re-translated them with the idiomatic cleaning-domain prompt.
+- **Docs Updated:** [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [wiki/log.md](log.md).

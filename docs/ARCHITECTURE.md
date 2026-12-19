@@ -327,7 +327,7 @@ erDiagram
   - `POST /api/v1/catalog-items/sanitize/check-single` (`sanitize-single.ts`) validates newly created manual items deterministically and via LLM against existing active items (`ok` / `duplicate` / `suggestion`).
   - `GET /api/v1/catalog-items?hydrate=cache` returns cached translations immediately with `linkedRoomBlockIds` and `missingTranslationItemIds`; `POST /api/v1/catalog-items/translate-pending` (`translate-pending-route.ts`) translates chunks so Web renders a live `X / Y` progress bar.
   - `DELETE /api/v1/catalog-items/:itemId` (`delete-item-route.ts`, `ops_lead`/`sys_admin`) transactionally soft-deactivates the item (`is_active = false`, never hard-deleted) and unlinks all `room_block_item_links` referencing it.
-  - `POST /api/v1/catalog-items/sanitize/apply` (`sanitize-route.ts`) applies selected actions inside a PostgreSQL transaction: 1→1 `rename` updates in-place, `split`/`merge` reuse existing active items matching `code` or normalized `sourceText` (preventing `_2` duplicates), remap `room_block_item_links` deterministically, and soft-deactivate replaced source rows (`is_active = false`, never hard-deleted).
+  - `POST /api/v1/catalog-items/sanitize/apply` (`sanitize-route.ts`, `sanitize-codes.ts`) applies selected actions inside a PostgreSQL transaction: `rename` collisions merge into existing active items instead of appending `_2`/`_3`; inactive legacy code owners are retired to `<code>__old_<shortId>` so clean canonical codes stay available; `split`/`merge` reuse matching active items, remap `room_block_item_links` deterministically, and soft-deactivate replaced source rows (`is_active = false`, never hard-deleted).
 
 ### 5.3 Future Unified PostgreSQL ERP Evolution
 
