@@ -19,7 +19,7 @@ import type {
   ScheduleSource,
 } from '@checklist/shared';
 import { customers, jobTypes, sites, tenants } from './core.js';
-import { roomBlocks } from './catalog.js';
+import { roomBlocks, siteRooms } from './catalog.js';
 
 export const employees = pgTable(
   'employees',
@@ -159,5 +159,29 @@ export const siteSchedules = pgTable(
   (t) => [
     index('idx_site_schedules_tenant_site').on(t.tenantId, t.siteId),
     index('idx_site_schedules_employee').on(t.tenantId, t.defaultEmployeeId),
+  ],
+);
+
+export const siteRoomItemOverrides = pgTable(
+  'site_room_item_overrides',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    siteRoomId: uuid('site_room_id')
+      .notNull()
+      .references(() => siteRooms.id, { onDelete: 'cascade' }),
+    itemId: uuid('item_id').notNull().references(() => catalogItems.id, { onDelete: 'cascade' }),
+    action: text('action').$type<'exclude' | 'add' | 'modify'>().notNull(),
+    overrideEstimatedMinutes: integer('override_estimated_minutes'),
+    overrideFrequencyType: text('override_frequency_type').$type<FrequencyType>(),
+    overrideCadenceInterval: integer('override_cadence_interval'),
+    overrideInstructions: text('override_instructions'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('uq_site_room_item_overrides_pair').on(t.tenantId, t.siteRoomId, t.itemId),
+    index('idx_site_room_item_overrides_room').on(t.tenantId, t.siteRoomId),
   ],
 );

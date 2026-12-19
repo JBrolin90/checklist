@@ -168,6 +168,17 @@ export const applySanitizeEntitiesSchema = z.object({
   changes: z.array(applySanitizeEntityChangeSchema).min(1).max(200),
 });
 
+export const siteRoomItemOverrideActionSchema = z.enum(['exclude', 'add', 'modify']);
+
+export const upsertSiteRoomItemOverrideSchema = z.object({
+  action: siteRoomItemOverrideActionSchema,
+  overrideEstimatedMinutes: z.number().int().min(0).max(1440).nullable().optional(),
+  overrideFrequencyType: frequencyTypeSchema.nullable().optional(),
+  overrideCadenceInterval: z.number().int().min(1).max(365).nullable().optional(),
+  overrideInstructions: optionalLongTextSchema,
+  sortOrder: z.number().int().min(0).max(100_000).optional(),
+});
+
 export type CreateEmployeeRecordRequest = z.input<typeof createEmployeeRecordSchema>;
 export type UpdateEmployeeRecordRequest = z.infer<typeof updateEmployeeRecordSchema>;
 export type UpdateUserLinksRequest = z.infer<typeof updateUserLinksSchema>;
@@ -181,3 +192,4 @@ export type ApplySanitizeCatalogRequest = z.input<typeof applySanitizeCatalogSch
 export type SanitizeSingleItemRequest = z.input<typeof sanitizeSingleItemSchema>;
 export type TranslatePendingItemsRequest = z.input<typeof translatePendingItemsSchema>;
 export type ApplySanitizeEntitiesRequest = z.input<typeof applySanitizeEntitiesSchema>;
+export type UpsertSiteRoomItemOverrideRequest = z.input<typeof upsertSiteRoomItemOverrideSchema>;

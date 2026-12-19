@@ -10,6 +10,7 @@ import type { ApiContext } from '../../types.js';
 import { assertUuid, notFound, parseOrThrow } from '../../http-errors.js';
 import { getAuthUser, requireRole } from '../auth/guard.js';
 import { resolveViewerLanguage } from '../translations/service.js';
+import { registerSiteRoomItemsRoutes } from './site-room-items-route.js';
 
 export async function registerSiteStructureRoutes(
   app: FastifyInstance,
@@ -238,4 +239,6 @@ export async function registerSiteStructureRoutes(
       return { blocks };
     },
   );
+
+  await registerSiteRoomItemsRoutes(app, ctx);
 }

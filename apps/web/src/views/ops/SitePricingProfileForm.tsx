@@ -20,6 +20,7 @@ export interface SitePricingProfileFormProps {
   onSaved: () => Promise<void>;
   onPremiseTypeSelected?: (templateId: string) => Promise<void>;
   onError: (msg: string) => void;
+  hideHeader?: boolean;
 }
 
 export function SitePricingProfileForm({
@@ -30,6 +31,7 @@ export function SitePricingProfileForm({
   onSaved,
   onPremiseTypeSelected,
   onError,
+  hideHeader = false,
 }: SitePricingProfileFormProps) {
   const { locale, t } = useLocale();
   const [baseTemplateId, setBaseTemplateId] = useState<string>(site.baseTemplateId ?? '');
@@ -128,16 +130,23 @@ export function SitePricingProfileForm({
   const showOptGroups = relevantCategories.length > 1;
 
   return (
-    <form className="cl-list-item cl-stack" onSubmit={(e) => void handleSave(e)}>
-      <div className="cl-row-between">
-        <div className="cl-row" style={{ gap: 8 }}>
-          <strong>{t('opsLead.siteProfilePricing')}</strong>
-          {savedNotice && <span className="cl-badge cl-badge-accent">{t('site.savedBadge')}</span>}
+    <form className={hideHeader ? 'cl-stack' : 'cl-list-item cl-stack'} onSubmit={(e) => void handleSave(e)}>
+      {!hideHeader ? (
+        <div className="cl-row-between">
+          <div className="cl-row" style={{ gap: 8 }}>
+            <strong>{t('opsLead.siteProfilePricing')}</strong>
+            {savedNotice && <span className="cl-badge cl-badge-accent">{t('site.savedBadge')}</span>}
+          </div>
+          {isCompany && (
+            <span className="cl-badge">{t('opsLead.rutCompanyExcluded')}</span>
+          )}
         </div>
-        {isCompany && (
-          <span className="cl-badge">{t('opsLead.rutCompanyExcluded')}</span>
-        )}
-      </div>
+      ) : (savedNotice || isCompany) ? (
+        <div className="cl-row" style={{ gap: 8 }}>
+          {savedNotice && <span className="cl-badge cl-badge-accent">{t('site.savedBadge')}</span>}
+          {isCompany && <span className="cl-badge">{t('opsLead.rutCompanyExcluded')}</span>}
+        </div>
+      ) : null}
       <div className="cl-grid-2">
         <label className="cl-label">
           {getDwellingTypeFieldLabel(locale)}

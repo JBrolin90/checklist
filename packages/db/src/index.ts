@@ -145,6 +145,7 @@ export {
   employeeCustomerLinks,
   employees,
   roomBlockItemLinks,
+  siteRoomItemOverrides,
   siteSchedules,
 } from './schema/library.js';
 export {

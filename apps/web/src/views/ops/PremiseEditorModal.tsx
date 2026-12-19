@@ -9,6 +9,7 @@ import type {
 } from '@checklist/shared';
 import { catalogApi } from '../../api/catalog-endpoints.js';
 import { api } from '../../api/endpoints.js';
+import { CollapsibleSection } from '../../components/CollapsibleSection.js';
 import { useLocale } from '../../context/LocaleContext.js';
 import { SitePricingProfileForm } from './SitePricingProfileForm.js';
 import { SiteRoomsEditor } from './SiteRoomsEditor.js';
@@ -35,13 +36,16 @@ export function PremiseEditorModal({
 }: PremiseEditorModalProps) {
   const { locale, t } = useLocale();
   const [premiseName, setPremiseName] = useState(site.name);
+  const [address, setAddress] = useState(site.address ?? '');
   const [customerId, setCustomerId] = useState(site.customerId);
   const [headerSaved, setHeaderSaved] = useState(false);
   const [rooms, setRooms] = useState<SiteRoomDto[]>([]);
+  const [scheduleCount, setScheduleCount] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setPremiseName(site.name);
+    setAddress(site.address ?? '');
     setCustomerId(site.customerId);
     setHeaderSaved(false);
   }, [site.id]);
@@ -68,13 +72,16 @@ export function PremiseEditorModal({
   const activeTemplates = templates.filter((tpl) => tpl.isActive);
   const activeRoomBlocks = roomBlocks.filter((rb) => rb.isActive);
 
-  const handleSaveName = async (e: FormEvent) => {
+  const handleSaveInfo = async (e: FormEvent) => {
     e.preventDefault();
-    const trimmed = premiseName.trim();
-    if (!trimmed) return;
+    const trimmedName = premiseName.trim();
+    if (!trimmedName) return;
     setError(null);
     try {
-      await api.updateSite(site.id, { name: trimmed });
+      await api.updateSite(site.id, {
+        name: trimmedName,
+        address: address.trim() || null,
+      });
       await onChanged();
       flashHeaderSaved();
     } catch (err) {
@@ -95,6 +102,8 @@ export function PremiseEditorModal({
   };
 
   const nameDirty = premiseName.trim() !== site.name && premiseName.trim().length > 0;
+  const addressDirty = address.trim() !== (site.address ?? '').trim();
+  const infoDirty = nameDirty || addressDirty;
 
   return (
     <div className="cl-modal-backdrop" onClick={onClose}>
@@ -113,79 +122,115 @@ export function PremiseEditorModal({
           </button>
         </div>
 
-        <form className="cl-list-item cl-stack" style={{ gap: 8 }} onSubmit={(e) => void handleSaveName(e)}>
-          <div className="cl-row" style={{ gap: 8, alignItems: 'center' }}>
-            <span className="cl-label" style={{ minWidth: 110 }}>{t('premise.namePrefix')}</span>
-            <input
-              className="cl-input"
-              style={{ flex: 1 }}
-              required
-              value={premiseName}
-              onChange={(e) => setPremiseName(e.target.value)}
-            />
-            <button
-              type="submit"
-              className={`cl-btn cl-btn-sm ${nameDirty ? 'cl-btn-primary' : ''}`}
-              disabled={!nameDirty}
-            >
-              {t('common.save')}
-            </button>
-          </div>
-          <label className="cl-row" style={{ gap: 8, alignItems: 'center' }}>
-            <span className="cl-label" style={{ minWidth: 110 }}>{t('premise.customer')}</span>
-            <select
-              className="cl-select"
-              style={{ flex: 1 }}
-              value={customerId}
-              onChange={(e) => void handleCustomerChange(e.target.value)}
-            >
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-          </label>
-        </form>
-
         {error && <div className="cl-error">{error}</div>}
 
-        <SitePricingProfileForm
-          site={site}
-          templates={activeTemplates}
-          customerType={activeCustomer?.customerType}
-          customerIsRutEligible={activeCustomer?.isRutEligible}
-          onSaved={async () => {
-            await onChanged();
-            await loadRooms();
-          }}
-          onPremiseTypeSelected={async (templateId) => {
-            if (templateId && rooms.length === 0) {
-              await catalogApi.populateSiteRoomsFromTemplate(site.id, {
-                templateId,
-                replace: false,
-              });
-            }
-            await onChanged();
-            await loadRooms();
-          }}
-          onError={setError}
-        />
+        <CollapsibleSection
+          title={t('premise.infoSection')}
+          badge={headerSaved ? <span className="cl-badge cl-badge-accent">{t('site.savedBadge')}</span> : undefined}
+          defaultOpen
+        >
+          <form className="cl-stack" style={{ gap: 8 }} onSubmit={(e) => void handleSaveInfo(e)}>
+            <label className="cl-row" style={{ gap: 8, alignItems: 'center' }}>
+              <span className="cl-label" style={{ minWidth: 110 }}>{t('premise.namePrefix')}</span>
+              <input
+                className="cl-input"
+                style={{ flex: 1 }}
+                required
+                value={premiseName}
+                onChange={(e) => setPremiseName(e.target.value)}
+              />
+            </label>
+            <label className="cl-row" style={{ gap: 8, alignItems: 'center' }}>
+              <span className="cl-label" style={{ minWidth: 110 }}>{t('premise.address')}</span>
+              <input
+                className="cl-input"
+                style={{ flex: 1 }}
+                placeholder={t('premise.addressPlaceholder')}
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+              />
+            </label>
+            <label className="cl-row" style={{ gap: 8, alignItems: 'center' }}>
+              <span className="cl-label" style={{ minWidth: 110 }}>{t('premise.customer')}</span>
+              <select
+                className="cl-select"
+                style={{ flex: 1 }}
+                value={customerId}
+                onChange={(e) => void handleCustomerChange(e.target.value)}
+              >
+                {customers.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </label>
+            <div className="cl-row" style={{ justifyContent: 'flex-end' }}>
+              <button
+                type="submit"
+                className={`cl-btn cl-btn-sm ${infoDirty ? 'cl-btn-primary' : ''}`}
+                disabled={!infoDirty}
+              >
+                {t('common.save')}
+              </button>
+            </div>
+          </form>
+        </CollapsibleSection>
 
-        <SiteSchedulesEditor
-          siteId={site.id}
-          customerType={activeCustomer?.customerType}
-          jobTypes={jobTypes}
-          onChanged={onChanged}
-          onError={setError}
-        />
+        <CollapsibleSection title={t('opsLead.siteProfilePricing')} defaultOpen>
+          <SitePricingProfileForm
+            site={site}
+            templates={activeTemplates}
+            customerType={activeCustomer?.customerType}
+            customerIsRutEligible={activeCustomer?.isRutEligible}
+            hideHeader
+            onSaved={async () => {
+              await onChanged();
+              await loadRooms();
+            }}
+            onPremiseTypeSelected={async (templateId) => {
+              if (templateId && rooms.length === 0) {
+                await catalogApi.populateSiteRoomsFromTemplate(site.id, {
+                  templateId,
+                  replace: false,
+                });
+              }
+              await onChanged();
+              await loadRooms();
+            }}
+            onError={setError}
+          />
+        </CollapsibleSection>
 
-        <SiteRoomsEditor
-          siteId={site.id}
-          baseTemplateId={site.baseTemplateId}
-          rooms={rooms}
-          roomBlocks={activeRoomBlocks}
-          onChanged={loadRooms}
-          onError={setError}
-        />
+        <CollapsibleSection
+          title={t('schedule.sectionTitle')}
+          badge={scheduleCount > 0 ? <span className="cl-badge">{scheduleCount}</span> : undefined}
+          defaultOpen
+        >
+          <SiteSchedulesEditor
+            siteId={site.id}
+            customerType={activeCustomer?.customerType}
+            jobTypes={jobTypes}
+            hideHeader
+            onCountChange={setScheduleCount}
+            onChanged={onChanged}
+            onError={setError}
+          />
+        </CollapsibleSection>
+
+        <CollapsibleSection
+          title={t('opsLead.siteRooms')}
+          badge={<span className="cl-badge">{rooms.length}</span>}
+          defaultOpen
+        >
+          <SiteRoomsEditor
+            siteId={site.id}
+            baseTemplateId={site.baseTemplateId}
+            rooms={rooms}
+            roomBlocks={activeRoomBlocks}
+            hideHeader
+            onChanged={loadRooms}
+            onError={setError}
+          />
+        </CollapsibleSection>
       </div>
     </div>
   );

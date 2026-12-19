@@ -202,3 +202,24 @@ export interface ApplySanitizeEntitiesResponse {
   updatedCount: number;
   deactivatedCount: number;
 }
+
+export type SiteRoomItemOrigin = 'default' | 'inherited' | 'added';
+export type SiteRoomItemOverrideAction = 'exclude' | 'add' | 'modify';
+
+export interface SiteRoomItemDto {
+  itemId: string;
+  code: string;
+  sourceLanguage: SupportedLocale;
+  sourceText: string;
+  translatedText: string;
+  origin: SiteRoomItemOrigin;
+  sourceRoomBlockId: string | null;
+  sourceRoomBlockName: string | null;
+  overrideAction: SiteRoomItemOverrideAction | null;
+  excluded: boolean;
+  estimatedMinutes: number;
+  frequencyType: FrequencyType;
+  cadenceInterval: number | null;
+  instructions: string | null;
+  sortOrder: number;
+}

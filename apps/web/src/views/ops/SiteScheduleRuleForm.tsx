@@ -4,6 +4,7 @@ import {
   WEEKDAYS,
   WEEK_OF_MONTH_VALUES,
   formatScheduleRule,
+  type CustomerType,
   type EmployeeRecordDto,
   type JobTypeDto,
   type ScheduleKind,
@@ -11,10 +12,18 @@ import {
 } from '@checklist/shared';
 import { libraryApi } from '../../api/library-endpoints.js';
 import { useLocale } from '../../context/LocaleContext.js';
+import {
+  KIND_KEYS,
+  ONE_TIME_JOB_TYPE_CODES,
+  ORD_KEYS,
+  WEEKDAY_KEYS,
+  pickDefaultJobTypeId,
+} from './schedule-form-helpers.js';
 
 export interface SiteScheduleRuleFormProps {
   siteId: string;
   rule: SiteScheduleDto | null;
+  customerType?: CustomerType | null;
   employees: EmployeeRecordDto[];
   jobTypes?: JobTypeDto[];
   onSaved: () => Promise<void>;
@@ -22,35 +31,10 @@ export interface SiteScheduleRuleFormProps {
   onError: (msg: string) => void;
 }
 
-const WEEKDAY_KEYS = {
-  1: 'schedule.weekday1',
-  2: 'schedule.weekday2',
-  3: 'schedule.weekday3',
-  4: 'schedule.weekday4',
-  5: 'schedule.weekday5',
-  6: 'schedule.weekday6',
-  7: 'schedule.weekday7',
-} as const;
-
-const KIND_KEYS: Record<ScheduleKind, Parameters<ReturnType<typeof useLocale>['t']>[0]> = {
-  every_n_weeks: 'schedule.kindEveryNWeeks',
-  nth_weekday_of_month: 'schedule.kindNthWeekday',
-  x_of_y_weeks: 'schedule.kindXOfYWeeks',
-  day_of_month: 'schedule.kindDayOfMonth',
-  on_demand: 'schedule.kindOnDemand',
-};
-
-const ORD_KEYS = {
-  1: 'schedule.ord1',
-  2: 'schedule.ord2',
-  3: 'schedule.ord3',
-  4: 'schedule.ord4',
-  [-1]: 'schedule.ordLast',
-} as const;
-
 export function SiteScheduleRuleForm({
   siteId,
   rule,
+  customerType,
   employees,
   jobTypes = [],
   onSaved,
@@ -58,7 +42,9 @@ export function SiteScheduleRuleForm({
   onError,
 }: SiteScheduleRuleFormProps) {
   const { locale, t } = useLocale();
-  const [jobTypeId, setJobTypeId] = useState<string>(rule?.jobTypeId ?? '');
+  const [jobTypeId, setJobTypeId] = useState<string>(
+    rule?.jobTypeId ?? pickDefaultJobTypeId(jobTypes, customerType),
+  );
   const [kind, setKind] = useState<ScheduleKind>(rule?.scheduleKind ?? 'every_n_weeks');
   const [intervalValue, setIntervalValue] = useState(rule?.intervalValue ?? 2);
   const [visitsPerCycle, setVisitsPerCycle] = useState(rule?.visitsPerCycle ?? 3);
@@ -74,16 +60,25 @@ export function SiteScheduleRuleForm({
   const [label, setLabel] = useState(rule?.label ?? '');
   const [saving, setSaving] = useState(false);
 
+  const selectedJt = jobTypes.find((jt) => jt.id === jobTypeId);
+  const isOneTimeJobType = Boolean(selectedJt && ONE_TIME_JOB_TYPE_CODES.has(selectedJt.code));
+  const effectiveKind: ScheduleKind = isOneTimeJobType ? 'on_demand' : kind;
+
+  const handleJobTypeChange = (nextId: string) => {
+    setJobTypeId(nextId);
+    const nextJt = jobTypes.find((jt) => jt.id === nextId);
+    if (nextJt && ONE_TIME_JOB_TYPE_CODES.has(nextJt.code)) setKind('on_demand');
+    else if (kind === 'on_demand') setKind('every_n_weeks');
+  };
+
   const toggleWeekday = (day: number) => {
-    if (kind === 'nth_weekday_of_month') {
+    if (effectiveKind === 'nth_weekday_of_month') {
       setWeekdays([day]);
       return;
     }
     setWeekdays((prev) =>
       prev.includes(day)
-        ? prev.length > 1
-          ? prev.filter((d) => d !== day)
-          : prev
+        ? prev.length > 1 ? prev.filter((d) => d !== day) : prev
         : [...prev, day].sort((a, b) => a - b),
     );
   };
@@ -94,12 +89,12 @@ export function SiteScheduleRuleForm({
 
   const previewText = formatScheduleRule(
     {
-      scheduleKind: kind,
+      scheduleKind: effectiveKind,
       intervalValue: Math.max(1, intervalValue),
-      visitsPerCycle: kind === 'x_of_y_weeks' ? visitsPerCycle : null,
-      weekdays: kind === 'day_of_month' || kind === 'on_demand' ? [] : weekdays,
-      weekOfMonth: kind === 'nth_weekday_of_month' ? weekOfMonth : null,
-      dayOfMonth: kind === 'day_of_month' ? dayOfMonth : null,
+      visitsPerCycle: effectiveKind === 'x_of_y_weeks' ? visitsPerCycle : null,
+      weekdays: effectiveKind === 'day_of_month' || effectiveKind === 'on_demand' ? [] : weekdays,
+      weekOfMonth: effectiveKind === 'nth_weekday_of_month' ? weekOfMonth : null,
+      dayOfMonth: effectiveKind === 'day_of_month' ? dayOfMonth : null,
       defaultDurationMinutes: durationMinutes,
     },
     locale,
@@ -111,15 +106,12 @@ export function SiteScheduleRuleForm({
     try {
       const payload = {
         jobTypeId: jobTypeId || null,
-        scheduleKind: kind,
-        intervalValue: kind === 'on_demand' ? 1 : Math.max(1, intervalValue),
-        visitsPerCycle: kind === 'x_of_y_weeks' ? visitsPerCycle : null,
-        weekdays: kind === 'day_of_month' || kind === 'on_demand' ? [] : weekdays,
-        weekOfMonth:
-          kind === 'nth_weekday_of_month'
-            ? (weekOfMonth as 1 | 2 | 3 | 4 | -1)
-            : null,
-        dayOfMonth: kind === 'day_of_month' ? dayOfMonth : null,
+        scheduleKind: effectiveKind,
+        intervalValue: effectiveKind === 'on_demand' ? 1 : Math.max(1, intervalValue),
+        visitsPerCycle: effectiveKind === 'x_of_y_weeks' ? visitsPerCycle : null,
+        weekdays: effectiveKind === 'day_of_month' || effectiveKind === 'on_demand' ? [] : weekdays,
+        weekOfMonth: effectiveKind === 'nth_weekday_of_month' ? (weekOfMonth as 1 | 2 | 3 | 4 | -1) : null,
+        dayOfMonth: effectiveKind === 'day_of_month' ? dayOfMonth : null,
         anchorDate: anchorDate.trim() || null,
         defaultStartTime: startTime.trim() || null,
         defaultDurationMinutes: durationMinutes,
@@ -127,11 +119,8 @@ export function SiteScheduleRuleForm({
         label: label.trim() || null,
         isActive: true,
       };
-      if (rule) {
-        await libraryApi.updateSiteSchedule(rule.id, payload);
-      } else {
-        await libraryApi.createSiteSchedule(siteId, payload);
-      }
+      if (rule) await libraryApi.updateSiteSchedule(rule.id, payload);
+      else await libraryApi.createSiteSchedule(siteId, payload);
       await onSaved();
       onCancel();
     } catch (err) {
@@ -147,40 +136,39 @@ export function SiteScheduleRuleForm({
         <strong>{t('schedule.preview')}:</strong> {previewText}
       </div>
 
-      <div className="cl-grid-2">
-        <label className="cl-stack" style={{ gap: 4 }}>
-          <span className="cl-label">{t('schedule.jobType')}</span>
-          <select className="cl-select" value={jobTypeId} onChange={(e) => setJobTypeId(e.target.value)}>
+      <div className="cl-stack" style={{ gap: 4 }}>
+        <div className="cl-grid-2">
+          <span className="cl-label">{t('schedule.colJobType')}</span>
+          <span className="cl-label">{t('schedule.colSchedule')}</span>
+        </div>
+        <div className="cl-grid-2">
+          <select className="cl-select" aria-label={t('schedule.jobType')} value={jobTypeId} onChange={(e) => handleJobTypeChange(e.target.value)}>
             <option value="">—</option>
             {jobTypes.filter((jt) => jt.isActive).map((jt) => (
               <option key={jt.id} value={jt.id}>{jt.translatedName ?? jt.name}</option>
             ))}
           </select>
-        </label>
-        <label className="cl-stack" style={{ gap: 4 }}>
-          <span className="cl-label">{t('schedule.kind')}</span>
-          <select className="cl-select" value={kind} onChange={(e) => setKind(e.target.value as ScheduleKind)}>
-            {SCHEDULE_KINDS.map((k) => (
+          <select className="cl-select" aria-label={t('schedule.kind')} value={effectiveKind} disabled={isOneTimeJobType} onChange={(e) => setKind(e.target.value as ScheduleKind)}>
+            {SCHEDULE_KINDS.filter((k) => !isOneTimeJobType || k === 'on_demand').map((k) => (
               <option key={k} value={k}>{t(KIND_KEYS[k])}</option>
             ))}
           </select>
-        </label>
+        </div>
+      </div>
 
-        {kind === 'every_n_weeks' && (
+      <div className="cl-grid-2">
+        {effectiveKind === 'every_n_weeks' && (
           <label className="cl-stack" style={{ gap: 4 }}>
             <span className="cl-label">{t('schedule.everyNWeeks')}</span>
             <input type="number" min={1} max={12} className="cl-input" value={intervalValue} onChange={(e) => setIntervalValue(Number(e.target.value) || 1)} />
           </label>
         )}
-
-        {kind === 'nth_weekday_of_month' && (
+        {effectiveKind === 'nth_weekday_of_month' && (
           <>
             <label className="cl-stack" style={{ gap: 4 }}>
               <span className="cl-label">{t('schedule.weekOfMonth')}</span>
               <select className="cl-select" value={weekOfMonth} onChange={(e) => setWeekOfMonth(Number(e.target.value))}>
-                {WEEK_OF_MONTH_VALUES.map((v) => (
-                  <option key={v} value={v}>{t(ORD_KEYS[v])}</option>
-                ))}
+                {WEEK_OF_MONTH_VALUES.map((v) => <option key={v} value={v}>{t(ORD_KEYS[v])}</option>)}
               </select>
             </label>
             <label className="cl-stack" style={{ gap: 4 }}>
@@ -189,8 +177,7 @@ export function SiteScheduleRuleForm({
             </label>
           </>
         )}
-
-        {kind === 'x_of_y_weeks' && (
+        {effectiveKind === 'x_of_y_weeks' && (
           <>
             <label className="cl-stack" style={{ gap: 4 }}>
               <span className="cl-label">{t('schedule.visitsPerCycle')}</span>
@@ -202,8 +189,7 @@ export function SiteScheduleRuleForm({
             </label>
           </>
         )}
-
-        {kind === 'day_of_month' && (
+        {effectiveKind === 'day_of_month' && (
           <>
             <label className="cl-stack" style={{ gap: 4 }}>
               <span className="cl-label">{t('schedule.dayOfMonth')}</span>
@@ -217,23 +203,15 @@ export function SiteScheduleRuleForm({
         )}
       </div>
 
-      {(kind === 'every_n_weeks' || kind === 'nth_weekday_of_month' || kind === 'x_of_y_weeks') && (
+      {(effectiveKind === 'every_n_weeks' || effectiveKind === 'nth_weekday_of_month' || effectiveKind === 'x_of_y_weeks') && (
         <div className="cl-stack" style={{ gap: 4 }}>
           <span className="cl-label">{t('schedule.weekdays')}</span>
           <div className="cl-row" style={{ flexWrap: 'wrap', gap: 6 }}>
-            {WEEKDAYS.map((d) => {
-              const active = weekdays.includes(d);
-              return (
-                <button
-                  key={d}
-                  type="button"
-                  className={`cl-btn cl-btn-sm ${active ? 'cl-btn-primary' : ''}`}
-                  onClick={() => toggleWeekday(d)}
-                >
-                  {t(WEEKDAY_KEYS[d])}
-                </button>
-              );
-            })}
+            {WEEKDAYS.map((d) => (
+              <button key={d} type="button" className={`cl-btn cl-btn-sm ${weekdays.includes(d) ? 'cl-btn-primary' : ''}`} onClick={() => toggleWeekday(d)}>
+                {t(WEEKDAY_KEYS[d])}
+              </button>
+            ))}
           </div>
         </div>
       )}
@@ -247,9 +225,7 @@ export function SiteScheduleRuleForm({
           <span className="cl-label">{t('schedule.defaultEmployee')}</span>
           <select className="cl-select" value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
             <option value="">—</option>
-            {employees.map((emp) => (
-              <option key={emp.id} value={emp.id}>{emp.displayName}</option>
-            ))}
+            {employees.map((emp) => <option key={emp.id} value={emp.id}>{emp.displayName}</option>)}
           </select>
         </label>
         <label className="cl-stack" style={{ gap: 4 }}>

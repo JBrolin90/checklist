@@ -9,6 +9,7 @@ import type {
   SetTemplateBlocksRequest,
   SiteAddonConfigDto,
   SiteRoomDto,
+  SiteRoomItemDto,
   SupportedLocale,
   TemplateBlockDto,
   TenantDurationSettingsDto,
@@ -16,6 +17,7 @@ import type {
   UpdateRoomBlockRequest,
   UpdateSiteRoomRequest,
   UpsertSiteAddonConfigRequest,
+  UpsertSiteRoomItemOverrideRequest,
 } from '@checklist/shared';
 import { apiClient } from './client.js';
 
@@ -89,6 +91,26 @@ export const catalogApi = {
     apiClient.request<{ room: SiteRoomDto }>(`/api/v1/sites/${siteId}/rooms/${roomId}`, {
       method: 'DELETE',
     }),
+  listSiteRoomItems: (siteId: string, roomId: string, lang?: SupportedLocale) =>
+    apiClient.request<{ items: SiteRoomItemDto[] }>(
+      `/api/v1/sites/${siteId}/rooms/${roomId}/items`,
+      { query: lang ? { lang } : undefined },
+    ),
+  upsertSiteRoomItemOverride: (
+    siteId: string,
+    roomId: string,
+    itemId: string,
+    body: UpsertSiteRoomItemOverrideRequest,
+  ) =>
+    apiClient.request<{ override: Record<string, unknown> }>(
+      `/api/v1/sites/${siteId}/rooms/${roomId}/items/${itemId}`,
+      { method: 'PUT', body },
+    ),
+  deleteSiteRoomItemOverride: (siteId: string, roomId: string, itemId: string) =>
+    apiClient.request<{ override: Record<string, unknown> }>(
+      `/api/v1/sites/${siteId}/rooms/${roomId}/items/${itemId}`,
+      { method: 'DELETE' },
+    ),
   populateSiteRoomsFromTemplate: (
     siteId: string,
     body: { templateId: string; replace?: boolean },

@@ -200,7 +200,6 @@ export function PremisesPanel({ initialCustomizeSiteId }: PremisesPanelProps) {
               <li key={s.id} className="cl-list-item" style={{ display: 'grid', gridTemplateColumns: GRID_COLS, gap: 'var(--cl-space-2)', alignItems: 'center' }}>
                 <div className="cl-stack" style={{ gap: 2, minWidth: 0 }}>
                   <button type="button" style={{ ...headerBtn, fontWeight: 600 }} onClick={() => setCustomizingSiteId(s.id)}>{s.name}</button>
-                  <span className="cl-muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.address || '—'}</span>
                 </div>
                 <span className="cl-muted">{cust?.name ?? '—'}</span>
                 <span>{typeForm}</span>
