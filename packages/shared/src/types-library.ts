@@ -44,6 +44,7 @@ export interface CatalogItemDto {
   isRutEligible: boolean;
   customerBookable: boolean;
   applicableRoomBlockIds: string[];
+  linkedRoomBlockIds: string[];
   isActive: boolean;
   translated?: boolean;
 }
@@ -114,4 +115,25 @@ export interface ApplySanitizeCatalogResponse {
   updatedCount: number;
   deactivatedCount: number;
   remappedLinksCount: number;
+}
+
+export interface SanitizeSingleItemResponse {
+  status: 'ok' | 'duplicate' | 'suggestion';
+  modelName: string;
+  usedFallback: boolean;
+  reason?: string;
+  existingDuplicates: SanitizeSourceRefDto[];
+  suggestedItems: SanitizeCandidateItemDto[];
+}
+
+export interface TranslatePendingItemsResponse {
+  viewerLanguage: SupportedLocale;
+  translatedItems: Array<{
+    id: string;
+    translatedText: string;
+    translatedInstructions: string | null;
+    translatedPrerequisites: string | null;
+    translatedUnitLabel: string | null;
+    translated: boolean;
+  }>;
 }

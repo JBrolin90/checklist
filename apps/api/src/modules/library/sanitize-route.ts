@@ -1,11 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { and, eq } from 'drizzle-orm';
 import { catalogItems, roomBlockItemLinks } from '@checklist/db';
-import { applySanitizeCatalogSchema } from '@checklist/shared';
+import { applySanitizeCatalogSchema, sanitizeSingleItemSchema } from '@checklist/shared';
 import type { ApiContext } from '../../types.js';
 import { badRequest, parseOrThrow } from '../../http-errors.js';
-import { requireRole, getAuthUser } from '../auth/guard.js';
+import { getAuthUser, requireRole } from '../auth/guard.js';
+import { normalizeTaskKey } from './sanitize-dedupe.js';
 import { runCatalogSanitizationPreview, sanitizeCatalogCode } from './sanitize-service.js';
+import { checkSingleItemWithSanitizer } from './sanitize-single.js';
 
 function pickUniqueCode(desired: string, usedCodes: Set<string>, allowOwnCode?: string): string {
   const base = sanitizeCatalogCode(desired, 'item');
@@ -31,6 +33,17 @@ export async function registerCatalogSanitizeRoutes(
   ctx: ApiContext,
 ): Promise<void> {
   app.post(
+    '/api/v1/catalog-items/sanitize/check-single',
+    { preHandler: requireRole('ops_lead', 'sys_admin') },
+    async (request) => {
+      const actor = getAuthUser(request);
+      const body = parseOrThrow(sanitizeSingleItemSchema, request.body);
+      const activeItems = await ctx.repos.library.listCatalogItems(actor.tenantId, true);
+      return checkSingleItemWithSanitizer(ctx.config, body, activeItems);
+    },
+  );
+
+  app.post(
     '/api/v1/catalog-items/sanitize/preview',
     { preHandler: requireRole('ops_lead', 'sys_admin') },
     async (request) => {
@@ -54,6 +67,12 @@ export async function registerCatalogSanitizeRoutes(
           .where(eq(catalogItems.tenantId, actor.tenantId));
         const itemsById = new Map(allItems.map((i) => [i.id, i]));
         const usedCodes = new Set(allItems.map((i) => i.code));
+        const activeByCode = new Map(
+          allItems.filter((i) => i.isActive).map((i) => [i.code, i]),
+        );
+        const activeByText = new Map(
+          allItems.filter((i) => i.isActive).map((i) => [normalizeTaskKey(i.sourceText), i]),
+        );
 
         const allLinks = await tx
           .select()
@@ -78,11 +97,14 @@ export async function registerCatalogSanitizeRoutes(
           const sourceIdSet = new Set(sourceItems.map((s) => s.id));
           const now = new Date();
 
-          // 1 -> 1 rename updates in-place so UUID & links stay untouched
           if (action.action === 'rename' && sourceItems.length === 1 && action.resultItems.length === 1) {
             const target = action.resultItems[0]!;
             const nextCode = pickUniqueCode(target.code, usedCodes, primarySource.code);
-            if (nextCode !== primarySource.code) usedCodes.delete(primarySource.code);
+            if (nextCode !== primarySource.code) {
+              usedCodes.delete(primarySource.code);
+              activeByCode.delete(primarySource.code);
+            }
+            activeByText.delete(normalizeTaskKey(primarySource.sourceText));
             await tx
               .update(catalogItems)
               .set({
@@ -104,73 +126,86 @@ export async function registerCatalogSanitizeRoutes(
               })
               .where(and(eq(catalogItems.tenantId, actor.tenantId), eq(catalogItems.id, primarySource.id)));
             primarySource.code = nextCode;
+            primarySource.sourceText = target.sourceText;
+            activeByCode.set(nextCode, primarySource);
+            activeByText.set(normalizeTaskKey(target.sourceText), primarySource);
             updatedCount += 1;
             continue;
           }
 
-          // Split / merge: reuse any source row whose code matches a result item; create the rest; deactivate un-reused sources
           const reusedIds = new Set<string>();
           const resultItemIds: string[] = [];
 
           for (const res of action.resultItems) {
             const sanitizedCode = sanitizeCatalogCode(res.code, 'item');
-            const reusable = sourceItems.find((s) => !reusedIds.has(s.id) && s.code === sanitizedCode);
+            const textKey = normalizeTaskKey(res.sourceText);
 
-            if (reusable) {
-              reusedIds.add(reusable.id);
-              await tx
-                .update(catalogItems)
-                .set({
-                  sourceText: res.sourceText,
-                  instructions: res.instructions !== undefined ? res.instructions : reusable.instructions,
-                  prerequisites: res.prerequisites !== undefined ? res.prerequisites : reusable.prerequisites,
-                  estimatedMinutes: res.estimatedMinutes ?? reusable.estimatedMinutes,
-                  frequencyType: res.frequencyType ?? reusable.frequencyType,
-                  cadenceInterval: res.cadenceInterval !== undefined ? res.cadenceInterval : reusable.cadenceInterval,
-                  cadenceOffset: res.cadenceOffset !== undefined ? res.cadenceOffset : reusable.cadenceOffset,
-                  calendarUnit: res.calendarUnit !== undefined ? res.calendarUnit : reusable.calendarUnit,
-                  pricingMode: res.pricingMode ?? reusable.pricingMode,
-                  defaultPriceOre: res.defaultPriceOre ?? reusable.defaultPriceOre,
-                  unitLabel: res.unitLabel !== undefined ? res.unitLabel : reusable.unitLabel,
-                  isRutEligible: res.isRutEligible ?? reusable.isRutEligible,
-                  customerBookable: res.customerBookable ?? reusable.customerBookable,
-                  isActive: true,
-                  updatedAt: now,
-                })
-                .where(and(eq(catalogItems.tenantId, actor.tenantId), eq(catalogItems.id, reusable.id)));
-              resultItemIds.push(reusable.id);
-              updatedCount += 1;
-            } else {
-              const code = pickUniqueCode(sanitizedCode, usedCodes);
-              const [inserted] = await tx
-                .insert(catalogItems)
-                .values({
-                  tenantId: actor.tenantId,
-                  code,
-                  sourceLanguage: primarySource.sourceLanguage,
-                  sourceText: res.sourceText,
-                  instructions: res.instructions !== undefined ? res.instructions : null,
-                  prerequisites: res.prerequisites !== undefined ? res.prerequisites : primarySource.prerequisites,
-                  frequencyType: res.frequencyType ?? primarySource.frequencyType,
-                  cadenceInterval: res.cadenceInterval !== undefined ? res.cadenceInterval : primarySource.cadenceInterval,
-                  cadenceOffset: res.cadenceOffset !== undefined ? res.cadenceOffset : primarySource.cadenceOffset,
-                  calendarUnit: res.calendarUnit !== undefined ? res.calendarUnit : primarySource.calendarUnit,
-                  estimatedMinutes: res.estimatedMinutes ?? primarySource.estimatedMinutes,
-                  pricingMode: res.pricingMode ?? primarySource.pricingMode,
-                  defaultPriceOre: res.defaultPriceOre ?? primarySource.defaultPriceOre,
-                  unitLabel: res.unitLabel !== undefined ? res.unitLabel : primarySource.unitLabel,
-                  isRutEligible: res.isRutEligible ?? primarySource.isRutEligible,
-                  customerBookable: res.customerBookable ?? primarySource.customerBookable,
-                  isActive: true,
-                })
-                .returning();
-              itemsById.set(inserted!.id, inserted!);
-              resultItemIds.push(inserted!.id);
-              createdCount += 1;
+            // 1. Reuse an existing active item matching code or normalized sourceText (no `_2` bloat!)
+            const existingWinner =
+              activeByCode.get(sanitizedCode) ?? activeByText.get(textKey);
+            if (existingWinner && (!sourceIdSet.has(existingWinner.id) || !reusedIds.has(existingWinner.id))) {
+              if (sourceIdSet.has(existingWinner.id)) {
+                reusedIds.add(existingWinner.id);
+              }
+              const nextInstr = res.instructions ?? existingWinner.instructions;
+              const nextPrereq = res.prerequisites ?? existingWinner.prerequisites;
+              if (
+                sourceIdSet.has(existingWinner.id) ||
+                nextInstr !== existingWinner.instructions ||
+                nextPrereq !== existingWinner.prerequisites
+              ) {
+                await tx
+                  .update(catalogItems)
+                  .set({
+                    sourceText: res.sourceText,
+                    instructions: nextInstr,
+                    prerequisites: nextPrereq,
+                    estimatedMinutes: res.estimatedMinutes ?? existingWinner.estimatedMinutes,
+                    isActive: true,
+                    updatedAt: now,
+                  })
+                  .where(and(eq(catalogItems.tenantId, actor.tenantId), eq(catalogItems.id, existingWinner.id)));
+                existingWinner.instructions = nextInstr;
+                existingWinner.prerequisites = nextPrereq;
+                updatedCount += 1;
+              }
+              if (!resultItemIds.includes(existingWinner.id)) {
+                resultItemIds.push(existingWinner.id);
+              }
+              continue;
             }
+
+            // 2. Otherwise insert a fresh canonical item
+            const code = pickUniqueCode(sanitizedCode, usedCodes);
+            const [inserted] = await tx
+              .insert(catalogItems)
+              .values({
+                tenantId: actor.tenantId,
+                code,
+                sourceLanguage: primarySource.sourceLanguage,
+                sourceText: res.sourceText,
+                instructions: res.instructions !== undefined ? res.instructions : null,
+                prerequisites: res.prerequisites !== undefined ? res.prerequisites : primarySource.prerequisites,
+                frequencyType: res.frequencyType ?? primarySource.frequencyType,
+                cadenceInterval: res.cadenceInterval !== undefined ? res.cadenceInterval : primarySource.cadenceInterval,
+                cadenceOffset: res.cadenceOffset !== undefined ? res.cadenceOffset : primarySource.cadenceOffset,
+                calendarUnit: res.calendarUnit !== undefined ? res.calendarUnit : primarySource.calendarUnit,
+                estimatedMinutes: res.estimatedMinutes ?? primarySource.estimatedMinutes,
+                pricingMode: res.pricingMode ?? primarySource.pricingMode,
+                defaultPriceOre: res.defaultPriceOre ?? primarySource.defaultPriceOre,
+                unitLabel: res.unitLabel !== undefined ? res.unitLabel : primarySource.unitLabel,
+                isRutEligible: res.isRutEligible ?? primarySource.isRutEligible,
+                customerBookable: res.customerBookable ?? primarySource.customerBookable,
+                isActive: true,
+              })
+              .returning();
+            itemsById.set(inserted!.id, inserted!);
+            activeByCode.set(inserted!.code, inserted!);
+            activeByText.set(normalizeTaskKey(inserted!.sourceText), inserted!);
+            resultItemIds.push(inserted!.id);
+            createdCount += 1;
           }
 
-          // Remap room_block_item_links from replaced sources to every resultItemId
           const affectedLinks = allLinks.filter((l) => sourceIdSet.has(l.itemId));
           const byBlock = new Map<string, typeof affectedLinks>();
           for (const link of affectedLinks) {
@@ -204,9 +239,8 @@ export async function registerCatalogSanitizeRoutes(
               remappedLinksCount += 1;
             }
 
-            // Delete links pointing to deactivated source items
             for (const oldLink of blockSourceLinks) {
-              if (reusedIds.has(oldLink.itemId)) continue;
+              if (reusedIds.has(oldLink.itemId) || resultItemIds.includes(oldLink.itemId)) continue;
               await tx
                 .delete(roomBlockItemLinks)
                 .where(and(eq(roomBlockItemLinks.tenantId, actor.tenantId), eq(roomBlockItemLinks.id, oldLink.id)));
@@ -215,14 +249,17 @@ export async function registerCatalogSanitizeRoutes(
             }
           }
 
-          // Soft-deactivate replaced source items (never hard-delete)
           for (const src of sourceItems) {
-            if (reusedIds.has(src.id)) continue;
+            if (reusedIds.has(src.id) || resultItemIds.includes(src.id)) continue;
             await tx
               .update(catalogItems)
               .set({ isActive: false, updatedAt: now })
               .where(and(eq(catalogItems.tenantId, actor.tenantId), eq(catalogItems.id, src.id)));
             src.isActive = false;
+            activeByCode.delete(src.code);
+            if (activeByText.get(normalizeTaskKey(src.sourceText))?.id === src.id) {
+              activeByText.delete(normalizeTaskKey(src.sourceText));
+            }
             deactivatedCount += 1;
           }
         }

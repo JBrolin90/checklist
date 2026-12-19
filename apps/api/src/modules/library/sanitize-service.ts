@@ -9,6 +9,7 @@ import type {
   SanitizeProposalActionDto,
 } from '@checklist/shared';
 import type { ApiConfig } from '../../config.js';
+import { dedupeExactProposalActions } from './sanitize-dedupe.js';
 import {
   STAGE1_BATCH_SIZE,
   STAGE1_SYSTEM_PROMPT,
@@ -167,7 +168,7 @@ export async function runCatalogSanitizationPreview(
     }
   }
 
-  const finalActions = await runStage2Dedupe(
+  const stage2Actions = await runStage2Dedupe(
     primary,
     fallback,
     config.llmMaxTokens,
@@ -178,8 +179,18 @@ export async function runCatalogSanitizationPreview(
     },
   );
 
-  const totalAfter = finalActions.reduce((acc, a) => acc + a.resultItems.length, 0);
-  return { modelName, usedFallback, totalBefore: items.length, totalAfter, actions: finalActions };
+  const finalActions = dedupeExactProposalActions(stage2Actions);
+  const uniqueCodes = new Set<string>();
+  for (const act of finalActions) {
+    for (const res of act.resultItems) uniqueCodes.add(res.code);
+  }
+  return {
+    modelName,
+    usedFallback,
+    totalBefore: items.length,
+    totalAfter: uniqueCodes.size,
+    actions: finalActions,
+  };
 }
 
 async function runStage2Dedupe(
@@ -189,10 +200,15 @@ async function runStage2Dedupe(
   stage1Actions: SanitizeProposalActionDto[],
   onResp: (r: { modelName: string; usedFallback: boolean }) => void,
 ): Promise<SanitizeProposalActionDto[]> {
-  const candidates: Array<{ refId: string; actionIdx: number; item: SanitizeCandidateItemDto }> = [];
+  const candidates: Array<{
+    refId: string;
+    actionIdx: number;
+    itemIdx: number;
+    item: SanitizeCandidateItemDto;
+  }> = [];
   stage1Actions.forEach((act, actionIdx) => {
-    act.resultItems.forEach((item) => {
-      candidates.push({ refId: `c${candidates.length + 1}`, actionIdx, item });
+    act.resultItems.forEach((item, itemIdx) => {
+      candidates.push({ refId: `c${candidates.length + 1}`, actionIdx, itemIdx, item });
     });
   });
   if (candidates.length < 2) return stage1Actions;
@@ -222,39 +238,43 @@ async function runStage2Dedupe(
   const merges = Array.isArray(parsed.merges) ? parsed.merges : [];
   if (merges.length === 0) return stage1Actions;
 
+  const working = stage1Actions.map((a) => ({
+    ...a,
+    resultItems: a.resultItems.map((r) => ({ ...r })),
+  }));
   const byRef = new Map(candidates.map((c) => [c.refId, c]));
-  const consumedActionIdx = new Set<number>();
-  const extraMergeActions: SanitizeProposalActionDto[] = [];
 
   for (const merge of merges) {
     const refs = (Array.isArray(merge.refIds) ? merge.refIds : [])
       .filter((r): r is string => typeof r === 'string' && byRef.has(r))
       .map((r) => byRef.get(r)!);
     if (refs.length < 2) continue;
-    const actionIndices = Array.from(new Set(refs.map((r) => r.actionIdx)));
-    if (actionIndices.some((idx) => consumedActionIdx.has(idx))) continue;
-    if (actionIndices.some((idx) => stage1Actions[idx]!.resultItems.length > 1)) continue;
-
-    for (const idx of actionIndices) consumedActionIdx.add(idx);
-    const sourceMap = new Map<string, { id: string; code: string; sourceText: string }>();
-    for (const idx of actionIndices) {
-      for (const s of stage1Actions[idx]!.sourceItems) sourceMap.set(s.id, s);
-    }
     const first = refs[0]!.item;
-    extraMergeActions.push({
-      id: `s2-merge-${extraMergeActions.length + 1}`,
-      action: 'merge',
-      sourceItemIds: Array.from(sourceMap.keys()),
-      sourceItems: Array.from(sourceMap.values()),
-      resultItems: [
-        toCandidateItem(merge.mergedItem, first.code, first.sourceText, first.estimatedMinutes ?? 5),
-      ],
-      reason: toNullableStr(merge.reason) ?? 'Merged cross-batch duplicate',
-    });
+    const merged = toCandidateItem(
+      merge.mergedItem,
+      first.code,
+      first.sourceText,
+      first.estimatedMinutes ?? 5,
+    );
+    // Preserve most specific instructions across all merged candidates
+    if (!merged.instructions) {
+      merged.instructions = refs.map((r) => r.item.instructions).find(Boolean) ?? null;
+    }
+    if (!merged.prerequisites) {
+      merged.prerequisites = refs.map((r) => r.item.prerequisites).find(Boolean) ?? null;
+    }
+    // Rewrite every matched candidate (including split siblings!) to the unified canonical item;
+    // dedupeExactProposalActions then collapses 1-result merges and apply reuses one ID for splits.
+    for (const ref of refs) {
+      working[ref.actionIdx]!.resultItems[ref.itemIdx] = { ...merged };
+      if (working[ref.actionIdx]!.action === 'keep') {
+        working[ref.actionIdx]!.action = 'rename';
+      }
+      if (!working[ref.actionIdx]!.reason) {
+        working[ref.actionIdx]!.reason = toNullableStr(merge.reason) ?? 'Merged duplicate';
+      }
+    }
   }
 
-  return [
-    ...stage1Actions.filter((_, idx) => !consumedActionIdx.has(idx)),
-    ...extraMergeActions,
-  ];
+  return working;
 }

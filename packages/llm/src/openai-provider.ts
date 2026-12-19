@@ -100,6 +100,10 @@ function buildMessages(
   const systemContent = [
     `You are a concise, accurate translator for ${contextDescriptions[context]}.`,
     `Translate every item into target language "${targetLanguage}".`,
+    'Use idiomatic cleaning-industry phrasing (not overly literal translations):',
+    'e.g. Swedish "Torka av" means "Wipe" in English and "Limpiar" or "Pasar un paño por" in Spanish (NEVER "Secar" / "dry");',
+    '"fryslister" means "freezer gaskets" / "juntas del congelador";',
+    '"golvbrunn" means "floor drain" / "sumidero del suelo".',
     'Preserve formatting placeholders if present. Do not add commentary.',
     'Return ONLY a valid JSON object mapping each input "key" to its translated string.',
   ].join(' ');

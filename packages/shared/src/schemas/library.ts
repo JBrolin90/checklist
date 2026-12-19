@@ -119,6 +119,20 @@ export const applySanitizeCatalogSchema = z.object({
   actions: z.array(sanitizeProposalActionSchema).min(1).max(200),
 });
 
+export const sanitizeSingleItemSchema = z.object({
+  code: z.string().trim().max(64).optional(),
+  sourceLanguage: supportedLocaleSchema.default('sv'),
+  sourceText: z.string().trim().min(1).max(500),
+  instructions: optionalLongTextSchema,
+  prerequisites: optionalLongTextSchema,
+  estimatedMinutes: z.number().int().min(0).max(1440).default(10),
+});
+
+export const translatePendingItemsSchema = z.object({
+  lang: supportedLocaleSchema,
+  itemIds: z.array(z.string().uuid()).min(1).max(50),
+});
+
 export type CreateEmployeeRecordRequest = z.input<typeof createEmployeeRecordSchema>;
 export type UpdateEmployeeRecordRequest = z.infer<typeof updateEmployeeRecordSchema>;
 export type UpdateUserLinksRequest = z.infer<typeof updateUserLinksSchema>;
@@ -129,3 +143,5 @@ export type SetRoomBlockItemLinksRequest = z.input<typeof setRoomBlockItemLinksS
 export type SanitizeCandidateItemInput = z.input<typeof sanitizeCandidateItemSchema>;
 export type SanitizeProposalActionInput = z.input<typeof sanitizeProposalActionSchema>;
 export type ApplySanitizeCatalogRequest = z.input<typeof applySanitizeCatalogSchema>;
+export type SanitizeSingleItemRequest = z.input<typeof sanitizeSingleItemSchema>;
+export type TranslatePendingItemsRequest = z.input<typeof translatePendingItemsSchema>;

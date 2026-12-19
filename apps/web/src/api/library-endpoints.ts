@@ -8,8 +8,12 @@ import type {
   JobTypeDto,
   RoomBlockItemLinkDto,
   SanitizeCatalogPreviewResponse,
+  SanitizeSingleItemRequest,
+  SanitizeSingleItemResponse,
   SetRoomBlockItemLinksRequest,
   SupportedLocale,
+  TranslatePendingItemsRequest,
+  TranslatePendingItemsResponse,
   UpdateCatalogItemRequest,
   UpdateEmployeeRecordRequest,
   UpdateJobTypeRequest,
@@ -38,9 +42,20 @@ export const libraryApi = {
       body,
     }),
 
-  listCatalogItems: (lang?: SupportedLocale) =>
-    apiClient.request<{ items: CatalogItemDto[] }>('/api/v1/catalog-items', {
-      query: lang ? { lang } : undefined,
+  listCatalogItems: (lang?: SupportedLocale, hydrate?: 'cache' | 'full') =>
+    apiClient.request<{
+      items: CatalogItemDto[];
+      missingTranslationItemIds?: string[];
+    }>('/api/v1/catalog-items', {
+      query: {
+        ...(lang ? { lang } : {}),
+        ...(hydrate ? { hydrate } : {}),
+      },
+    }),
+  translatePendingItems: (body: TranslatePendingItemsRequest) =>
+    apiClient.request<TranslatePendingItemsResponse>('/api/v1/catalog-items/translate-pending', {
+      method: 'POST',
+      body,
     }),
   createCatalogItem: (body: CreateCatalogItemRequest) =>
     apiClient.request<{ item: CatalogItemDto }>('/api/v1/catalog-items', {
@@ -58,6 +73,11 @@ export const libraryApi = {
     }),
   applySanitizeItems: (body: ApplySanitizeCatalogRequest) =>
     apiClient.request<ApplySanitizeCatalogResponse>('/api/v1/catalog-items/sanitize/apply', {
+      method: 'POST',
+      body,
+    }),
+  checkSingleSanitizeItem: (body: SanitizeSingleItemRequest) =>
+    apiClient.request<SanitizeSingleItemResponse>('/api/v1/catalog-items/sanitize/check-single', {
       method: 'POST',
       body,
     }),

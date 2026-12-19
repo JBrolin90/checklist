@@ -14,10 +14,15 @@ import { resolveViewerLanguage } from '../translations/service.js';
 import { toLocale } from '../jobs/snapshot.js';
 import { buildManualTranslationEntries } from './edit-language.js';
 import { registerCatalogSanitizeRoutes } from './sanitize-route.js';
+import {
+  lookupCatalogItemsCacheOnly,
+  registerTranslatePendingRoute,
+} from './translate-pending-route.js';
 
 const langQuerySchema = z.object({
   lang: z.string().optional(),
   locale: z.string().optional(),
+  hydrate: z.enum(['cache', 'full']).optional(),
 });
 
 export async function registerLibraryRoutes(
@@ -93,8 +98,58 @@ export async function registerLibraryRoutes(
       );
       const items = await ctx.repos.library.listCatalogItems(actor.tenantId, false);
       const ids = items.map((i) => i.id);
-      const [links, trText, trInstr, trPre, trUnit] = await Promise.all([
+      const [legacyLinks, roomLinks] = await Promise.all([
         ids.length > 0 ? ctx.repos.library.listCatalogItemRoomBlocks(actor.tenantId, ids) : [],
+        ctx.repos.library.listRoomBlockItemLinks(actor.tenantId),
+      ]);
+
+      const blocksByItem = new Map<string, string[]>();
+      for (const l of legacyLinks) {
+        const arr = blocksByItem.get(l.itemId) ?? [];
+        arr.push(l.roomBlockId);
+        blocksByItem.set(l.itemId, arr);
+      }
+      const linkedBlocksByItem = new Map<string, string[]>();
+      for (const l of roomLinks) {
+        if (!l.isActive) continue;
+        const arr = linkedBlocksByItem.get(l.itemId) ?? [];
+        if (!arr.includes(l.roomBlockId)) arr.push(l.roomBlockId);
+        linkedBlocksByItem.set(l.itemId, arr);
+      }
+
+      if (query.hydrate === 'cache') {
+        const cached = await lookupCatalogItemsCacheOnly(ctx, actor.tenantId, viewerLang, items);
+        return {
+          viewerLanguage: viewerLang,
+          missingTranslationItemIds: cached.missingItemIds,
+          items: items.map((i) => ({
+            ...i,
+            sourceLanguage: toLocale(i.sourceLanguage),
+            translatedText:
+              i.sourceLanguage === viewerLang ? i.sourceText : (cached.textMap.get(i.id) ?? i.sourceText),
+            translatedInstructions: i.instructions
+              ? i.sourceLanguage === viewerLang
+                ? i.instructions
+                : (cached.instrMap.get(i.id) ?? i.instructions)
+              : null,
+            translatedPrerequisites: i.prerequisites
+              ? i.sourceLanguage === viewerLang
+                ? i.prerequisites
+                : (cached.preMap.get(i.id) ?? i.prerequisites)
+              : null,
+            translatedUnitLabel: i.unitLabel
+              ? i.sourceLanguage === viewerLang
+                ? i.unitLabel
+                : (cached.unitMap.get(i.id) ?? i.unitLabel)
+              : null,
+            translated: i.sourceLanguage === viewerLang || cached.textMap.has(i.id),
+            applicableRoomBlockIds: blocksByItem.get(i.id) ?? [],
+            linkedRoomBlockIds: linkedBlocksByItem.get(i.id) ?? [],
+          })),
+        };
+      }
+
+      const [trText, trInstr, trPre, trUnit] = await Promise.all([
         ctx.translationOrchestrator.translateEntries(
           actor.tenantId,
           'checklist_item',
@@ -127,15 +182,9 @@ export async function registerLibraryRoutes(
         ),
       ]);
 
-      const blocksByItem = new Map<string, string[]>();
-      for (const l of links) {
-        const arr = blocksByItem.get(l.itemId) ?? [];
-        arr.push(l.roomBlockId);
-        blocksByItem.set(l.itemId, arr);
-      }
-
       return {
         viewerLanguage: viewerLang,
+        missingTranslationItemIds: [],
         items: items.map((i) => ({
           ...i,
           sourceLanguage: toLocale(i.sourceLanguage),
@@ -145,6 +194,7 @@ export async function registerLibraryRoutes(
           translatedUnitLabel: i.unitLabel ? (trUnit.get(i.id)?.translatedText ?? i.unitLabel) : null,
           translated: trText.get(i.id)?.translated ?? false,
           applicableRoomBlockIds: blocksByItem.get(i.id) ?? [],
+          linkedRoomBlockIds: linkedBlocksByItem.get(i.id) ?? [],
         })),
       };
     },
@@ -216,6 +266,7 @@ export async function registerLibraryRoutes(
   );
 
   await registerCatalogSanitizeRoutes(app, ctx);
+  await registerTranslatePendingRoute(app, ctx);
 
   // --- Room Type <-> Catalog Item Links (Reference + Sparse Metadata Overrides) ---
   app.get(

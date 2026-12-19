@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   userHasRole,
   type CatalogItemDto,
@@ -28,26 +28,56 @@ export function LibraryPanel() {
   const [jobTypes, setJobTypes] = useState<JobTypeDto[]>([]);
   const [seedInfo, setSeedInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [translateProgress, setTranslateProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const runTokenRef = useRef(0);
 
   const loadAll = useCallback(async () => {
+    const token = ++runTokenRef.current;
     setError(null);
     setLoading(true);
+    setTranslateProgress(null);
     try {
       const [ciRes, rbRes, tplRes, jtRes] = await Promise.all([
-        libraryApi.listCatalogItems(locale),
+        libraryApi.listCatalogItems(locale, 'cache'),
         catalogApi.listRoomBlocks(locale),
         api.listTemplates(),
         api.listJobTypes(locale),
       ]);
+      if (token !== runTokenRef.current) return;
       setCatalogItems(ciRes.items);
       setRoomBlocks(rbRes.roomBlocks);
       setTemplates(tplRes.templates);
       setJobTypes(jtRes.jobTypes);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('error.unknownError'));
-    } finally {
       setLoading(false);
+
+      const missingIds = ciRes.missingTranslationItemIds ?? [];
+      if (missingIds.length === 0) return;
+
+      const chunkSize = 10;
+      let done = 0;
+      setTranslateProgress({ done: 0, total: missingIds.length });
+      for (let i = 0; i < missingIds.length; i += chunkSize) {
+        if (token !== runTokenRef.current) return;
+        const chunk = missingIds.slice(i, i + chunkSize);
+        const trRes = await libraryApi.translatePendingItems({ lang: locale, itemIds: chunk });
+        if (token !== runTokenRef.current) return;
+        const byId = new Map(trRes.translatedItems.map((tItem) => [tItem.id, tItem]));
+        setCatalogItems((prev) =>
+          prev.map((item) => {
+            const hit = byId.get(item.id);
+            return hit ? { ...item, ...hit } : item;
+          }),
+        );
+        done += chunk.length;
+        setTranslateProgress({ done: Math.min(done, missingIds.length), total: missingIds.length });
+      }
+      if (token === runTokenRef.current) setTranslateProgress(null);
+    } catch (err) {
+      if (token !== runTokenRef.current) return;
+      setError(err instanceof Error ? err.message : t('error.unknownError'));
+      setLoading(false);
+      setTranslateProgress(null);
     }
   }, [locale, t]);
 
@@ -109,7 +139,13 @@ export function LibraryPanel() {
       {seedInfo && <div className="cl-banner-info cl-mono">{seedInfo}</div>}
 
       {subTab === 'items' && (
-        <ItemsLibraryTab items={catalogItems} onChanged={loadAll} onError={setError} />
+        <ItemsLibraryTab
+          items={catalogItems}
+          roomBlocks={roomBlocks}
+          translateProgress={translateProgress}
+          onChanged={loadAll}
+          onError={setError}
+        />
       )}
       {subTab === 'rooms' && (
         <RoomTypesLibraryTab roomBlocks={roomBlocks} catalogItems={catalogItems} onChanged={loadAll} onError={setError} />

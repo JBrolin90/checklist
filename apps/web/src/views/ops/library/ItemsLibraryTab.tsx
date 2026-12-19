@@ -1,27 +1,39 @@
 import { useState } from 'react';
-import type { CatalogItemDto } from '@checklist/shared';
+import type { CatalogItemDto, RoomBlockDto } from '@checklist/shared';
 import { useLocale } from '../../../context/LocaleContext.js';
 import { ItemEditorModal } from './ItemEditorModal.js';
 import { ItemSanitizeModal } from './ItemSanitizeModal.js';
 
 export interface ItemsLibraryTabProps {
   items: CatalogItemDto[];
+  roomBlocks: RoomBlockDto[];
+  translateProgress: { done: number; total: number } | null;
   onChanged: () => Promise<void>;
   onError: (msg: string) => void;
 }
 
-export function ItemsLibraryTab({ items, onChanged, onError }: ItemsLibraryTabProps) {
+export function ItemsLibraryTab({
+  items,
+  roomBlocks,
+  translateProgress,
+  onChanged,
+  onError,
+}: ItemsLibraryTabProps) {
   const { t } = useLocale();
-  const [filter, setFilter] = useState<'all' | 'bookable' | 'standard'>('all');
+  const [filter, setFilter] = useState<'all' | 'linked' | 'unlinked'>('all');
   const [search, setSearch] = useState('');
   const [editorTarget, setEditorTarget] = useState<'new' | CatalogItemDto | null>(null);
   const [showSanitize, setShowSanitize] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  const visible = items.filter((item) => {
-    if (!item.isActive) return false;
-    if (filter === 'bookable' && !item.customerBookable) return false;
-    if (filter === 'standard' && item.customerBookable) return false;
+  const activeItems = items.filter((i) => i.isActive);
+  const linkedCount = activeItems.filter((i) => (i.linkedRoomBlockIds ?? []).length > 0).length;
+  const unlinkedCount = activeItems.length - linkedCount;
+
+  const visible = activeItems.filter((item) => {
+    const isLinked = (item.linkedRoomBlockIds ?? []).length > 0;
+    if (filter === 'linked' && !isLinked) return false;
+    if (filter === 'unlinked' && isLinked) return false;
     if (!search.trim()) return true;
     const q = search.trim().toLowerCase();
     return (
@@ -30,8 +42,6 @@ export function ItemsLibraryTab({ items, onChanged, onError }: ItemsLibraryTabPr
       item.code.toLowerCase().includes(q)
     );
   });
-
-  const activeCount = items.filter((i) => i.isActive).length;
 
   return (
     <div className="cl-card cl-stack">
@@ -48,11 +58,15 @@ export function ItemsLibraryTab({ items, onChanged, onError }: ItemsLibraryTabPr
             className="cl-select"
             style={{ width: 'auto' }}
             value={filter}
-            onChange={(e) => setFilter(e.target.value as 'all' | 'bookable' | 'standard')}
+            onChange={(e) => setFilter(e.target.value as 'all' | 'linked' | 'unlinked')}
           >
-            <option value="all">All ({activeCount})</option>
-            <option value="bookable">{t('library.customerBookable')}</option>
-            <option value="standard">Standard Tasks</option>
+            <option value="all">All ({activeItems.length})</option>
+            <option value="linked">
+              {t('library.inBuildingBlocks')} ({linkedCount})
+            </option>
+            <option value="unlinked">
+              {t('library.notInBuildingBlock')} ({unlinkedCount})
+            </option>
           </select>
         </div>
         <div className="cl-row">
@@ -65,15 +79,51 @@ export function ItemsLibraryTab({ items, onChanged, onError }: ItemsLibraryTabPr
         </div>
       </div>
 
+      {translateProgress && (
+        <div className="cl-banner-info cl-stack" style={{ gap: 6 }} role="status" aria-live="polite">
+          <span>
+            {t('library.translatingProgress')}: {translateProgress.done} / {translateProgress.total}
+          </span>
+          <progress
+            value={translateProgress.done}
+            max={translateProgress.total}
+            style={{ width: '100%', accentColor: 'var(--cl-color-accent-primary)' }}
+          />
+        </div>
+      )}
+
       {statusMsg && <div className="cl-banner-info">{statusMsg}</div>}
+
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'minmax(180px, 280px) 1fr auto',
+          gap: 'var(--cl-space-3)',
+          padding: '0 var(--cl-space-3)',
+          alignItems: 'center',
+        }}
+      >
+        <span className="cl-label">{t('library.colId')}</span>
+        <span className="cl-label">{t('library.colItem')}</span>
+        <span className="cl-label">{t('library.colActions')}</span>
+      </div>
 
       <ul className="cl-list">
         {visible.map((item) => (
-          <li key={item.id} className="cl-list-item cl-row-between">
-            <div className="cl-row" style={{ gap: 'var(--cl-space-3)', minWidth: 0 }}>
-              <span className="cl-mono cl-muted">{item.code}</span>
-              <strong>{item.translatedText ?? item.sourceText}</strong>
-            </div>
+          <li
+            key={item.id}
+            className="cl-list-item"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'minmax(180px, 280px) 1fr auto',
+              gap: 'var(--cl-space-3)',
+              alignItems: 'center',
+            }}
+          >
+            <span className="cl-mono cl-muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {item.code}
+            </span>
+            <strong>{item.translatedText ?? item.sourceText}</strong>
             <button
               type="button"
               className="cl-btn cl-btn-sm"
@@ -88,6 +138,7 @@ export function ItemsLibraryTab({ items, onChanged, onError }: ItemsLibraryTabPr
       {editorTarget !== null && (
         <ItemEditorModal
           item={editorTarget === 'new' ? null : editorTarget}
+          roomBlocks={roomBlocks}
           onClose={() => setEditorTarget(null)}
           onSaved={onChanged}
           onError={onError}
