@@ -5,6 +5,7 @@ import {
   numeric,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -14,8 +15,10 @@ import type {
   AddonPricingMode,
   CalendarUnit,
   FrequencyType,
+  ScheduleKind,
+  ScheduleSource,
 } from '@checklist/shared';
-import { customers, tenants } from './core.js';
+import { customers, sites, tenants } from './core.js';
 import { roomBlocks } from './catalog.js';
 
 export const employees = pgTable(
@@ -125,5 +128,35 @@ export const employeeCustomerLinks = pgTable(
     uniqueIndex('uq_emp_cust_links_pair').on(t.tenantId, t.employeeId, t.customerId),
     index('idx_emp_cust_links_employee').on(t.tenantId, t.employeeId),
     index('idx_emp_cust_links_customer').on(t.tenantId, t.customerId),
+  ],
+);
+
+export const siteSchedules = pgTable(
+  'site_schedules',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    siteId: uuid('site_id').notNull().references(() => sites.id, { onDelete: 'cascade' }),
+    scheduleKind: text('schedule_kind').$type<ScheduleKind>().notNull(),
+    intervalValue: integer('interval_value').notNull().default(1),
+    visitsPerCycle: integer('visits_per_cycle'),
+    weekdays: smallint('weekdays').array().notNull().default([]),
+    weekOfMonth: smallint('week_of_month'),
+    dayOfMonth: smallint('day_of_month'),
+    anchorDate: text('anchor_date'),
+    defaultStartTime: text('default_start_time'),
+    defaultDurationMinutes: integer('default_duration_minutes'),
+    defaultEmployeeId: uuid('default_employee_id').references(() => employees.id, {
+      onDelete: 'set null',
+    }),
+    label: text('label'),
+    source: text('source').$type<ScheduleSource>().notNull().default('manual'),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_site_schedules_tenant_site').on(t.tenantId, t.siteId),
+    index('idx_site_schedules_employee').on(t.tenantId, t.defaultEmployeeId),
   ],
 );

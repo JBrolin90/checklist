@@ -1,3 +1,5 @@
+import { esCustomersMessages } from './es-customers.js';
+
 export const esExtMessages = {
   'app.documentTitle': 'Checklist — Gestión de servicios de campo',
   'translation.inProgress': 'Traduciendo contenido...',
@@ -73,4 +75,5 @@ export const esExtMessages = {
   'jobType.rutDefaultLabel': 'Elegible RUT por defecto (particulares)',
   'jobType.description': 'Descripción',
   'jobType.confirmDelete': 'Confirmar eliminación',
+  ...esCustomersMessages,
 } as const;

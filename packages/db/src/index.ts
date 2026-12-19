@@ -145,6 +145,7 @@ export {
   employeeCustomerLinks,
   employees,
   roomBlockItemLinks,
+  siteSchedules,
 } from './schema/library.js';
 export {
   createLibraryRepo,

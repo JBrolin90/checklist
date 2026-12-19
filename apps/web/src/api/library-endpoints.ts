@@ -6,6 +6,7 @@ import type {
   CatalogItemDto,
   CreateCatalogItemRequest,
   CreateEmployeeRecordRequest,
+  CreateSiteScheduleRequest,
   EmployeeCustomerSummaryDto,
   EmployeeRecordDto,
   InheritedRoomBlockItemLinkDto,
@@ -17,12 +18,14 @@ import type {
   SanitizeSingleItemRequest,
   SanitizeSingleItemResponse,
   SetRoomBlockItemLinksRequest,
+  SiteScheduleDto,
   SupportedLocale,
   TranslatePendingItemsRequest,
   TranslatePendingItemsResponse,
   UpdateCatalogItemRequest,
   UpdateEmployeeRecordRequest,
   UpdateJobTypeRequest,
+  UpdateSiteScheduleRequest,
   UpdateUserLinksRequest,
   UserDto,
 } from '@checklist/shared';
@@ -127,4 +130,24 @@ export const libraryApi = {
     apiClient.request<{ deleted: boolean; jobTypeId: string }>(`/api/v1/job-types/${jobTypeId}`, {
       method: 'DELETE',
     }),
+
+  listSiteSchedules: () =>
+    apiClient.request<{ schedules: SiteScheduleDto[] }>('/api/v1/site-schedules'),
+  listSiteSchedulesForSite: (siteId: string) =>
+    apiClient.request<{ schedules: SiteScheduleDto[] }>(`/api/v1/sites/${siteId}/schedules`),
+  createSiteSchedule: (siteId: string, body: CreateSiteScheduleRequest) =>
+    apiClient.request<{ schedule: SiteScheduleDto }>(`/api/v1/sites/${siteId}/schedules`, {
+      method: 'POST',
+      body,
+    }),
+  updateSiteSchedule: (scheduleId: string, body: UpdateSiteScheduleRequest) =>
+    apiClient.request<{ schedule: SiteScheduleDto }>(`/api/v1/site-schedules/${scheduleId}`, {
+      method: 'PATCH',
+      body,
+    }),
+  deleteSiteSchedule: (scheduleId: string) =>
+    apiClient.request<{ deleted: boolean; scheduleId: string }>(
+      `/api/v1/site-schedules/${scheduleId}`,
+      { method: 'DELETE' },
+    ),
 };

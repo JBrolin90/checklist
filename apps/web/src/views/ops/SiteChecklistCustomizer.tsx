@@ -14,6 +14,7 @@ import { SiteAddItemForm } from './SiteAddItemForm.js';
 import { SiteChecklistItemsList } from './SiteChecklistItemsList.js';
 import { SitePricingProfileForm } from './SitePricingProfileForm.js';
 import { SiteRoomsEditor } from './SiteRoomsEditor.js';
+import { SiteSchedulesEditor } from './SiteSchedulesEditor.js';
 
 export interface SiteChecklistCustomizerProps {
   customers: CustomerDto[];
@@ -179,6 +180,14 @@ export function SiteChecklistCustomizer({
             await onBaseChanged?.();
             await loadResolved();
           }}
+          onError={setError}
+        />
+      )}
+
+      {selectedSiteId && (
+        <SiteSchedulesEditor
+          siteId={selectedSiteId}
+          onChanged={onBaseChanged}
           onError={setError}
         />
       )}

@@ -1,3 +1,5 @@
+import { svCustomersMessages } from './sv-customers.js';
+
 export const svExtMessages = {
   'app.documentTitle': 'Checklist — Fältservicehantering',
   'translation.inProgress': 'Översätter innehåll...',
@@ -73,4 +75,5 @@ export const svExtMessages = {
   'jobType.rutDefaultLabel': 'RUT-berättigad som standard (privatpersoner)',
   'jobType.description': 'Beskrivning',
   'jobType.confirmDelete': 'Bekräfta borttagning',
+  ...svCustomersMessages,
 } as const;

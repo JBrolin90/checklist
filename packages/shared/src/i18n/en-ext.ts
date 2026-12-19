@@ -1,3 +1,5 @@
+import { enCustomersMessages } from './en-customers.js';
+
 export const enExtMessages = {
   'app.documentTitle': 'Checklist — Field Service Management',
   'translation.inProgress': 'Translating content...',
@@ -73,4 +75,5 @@ export const enExtMessages = {
   'jobType.rutDefaultLabel': 'RUT-eligible by default (private households)',
   'jobType.description': 'Description',
   'jobType.confirmDelete': 'Confirm Delete',
+  ...enCustomersMessages,
 } as const;

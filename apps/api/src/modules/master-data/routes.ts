@@ -11,6 +11,7 @@ import type { ApiContext } from '../../types.js';
 import { assertUuid, forbidden, notFound, parseOrThrow } from '../../http-errors.js';
 import { getAuthUser, hasRole, requireRole } from '../auth/guard.js';
 import { registerJobTypeRoutes } from './job-type-routes.js';
+import { registerSiteScheduleRoutes } from './schedule-routes.js';
 import { registerMasterDataUserRoutes } from './user-routes.js';
 
 const customerListQuerySchema = z.object({ status: z.enum(CUSTOMER_STATUSES).optional() });
@@ -252,5 +253,6 @@ export async function registerMasterDataRoutes(
   );
 
   await registerJobTypeRoutes(app, ctx);
+  await registerSiteScheduleRoutes(app, ctx);
   await registerMasterDataUserRoutes(app, ctx);
 }
