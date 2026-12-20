@@ -131,7 +131,7 @@ export interface HemsEconSyncProviderDeps {
 
 /**
  * Read-only master-data synchronizer from SQL Server `HEMS_Econ` into PostgreSQL.
- * - Upserts `job_types`, `customers` (+ default `sites` row for 1:N Customer -> Site), and `users` (role='employee').
+ * - Upserts `job_types`, `customers` (+ default `sites` row for 1:N Customer -> Site), and `employees` (never auto-creating `users` login accounts).
  * - Strictly excludes sensitive PII/payroll/financial columns.
  * - Never hard-deletes PostgreSQL records and logs every run (including dryRun) to `sync_runs`.
  */

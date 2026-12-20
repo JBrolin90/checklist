@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Pool } from 'pg';
-import { createDbPool, resetTestSchema, runMigrations } from '@checklist/db';
+import { createDb, createDbPool, resetTestSchema, runMigrations } from '@checklist/db';
+import { createDrizzleSyncPersistence } from '@checklist/hems-sync';
 import { buildServer, type BuiltServer } from './server.js';
 import {
   loadTestDatabaseUrl,
@@ -169,5 +170,68 @@ describe('User profile, unique employee account & user deletion (0017)', () => {
       },
     });
     expect(invFresh.statusCode).toBe(201);
+
+    // HEMS_Econ sync upserts employees WITHOUT creating users rows,
+    // and updates display fields on already-linked users when present.
+    const persistence = createDrizzleSyncPersistence(createDb(pool));
+    const tenantRow = await pool.query<{ id: string }>(
+      `SELECT id FROM ${SCHEMA}.tenants WHERE slug = 'ua-co' LIMIT 1`,
+    );
+    const tenantId = tenantRow.rows[0]!.id;
+    const beforeUsers = await pool.query<{ cnt: string }>(
+      `SELECT count(*) AS cnt FROM ${SCHEMA}.users WHERE tenant_id = $1`,
+      [tenantId],
+    );
+
+    await persistence.upsertEmployee(tenantId, {
+      externalSource: 'hems_econ',
+      externalId: '991',
+      username: 'new-hems-991',
+      displayName: 'New Hems Employee',
+      givenName: 'New',
+      familyName: 'Hems',
+      email: 'new.hems@example.se',
+      isActive: true,
+      lastJobDate: null,
+      hoursPerMonth: 12.5,
+    });
+
+    const afterUsers = await pool.query<{ cnt: string }>(
+      `SELECT count(*) AS cnt FROM ${SCHEMA}.users WHERE tenant_id = $1`,
+      [tenantId],
+    );
+    expect(afterUsers.rows[0]!.cnt).toBe(beforeUsers.rows[0]!.cnt);
+    const empRow = await pool.query<{ display_name: string }>(
+      `SELECT display_name FROM ${SCHEMA}.employees WHERE tenant_id = $1 AND external_id = '991'`,
+      [tenantId],
+    );
+    expect(empRow.rows[0]?.display_name).toBe('New Hems Employee');
+
+    // Link external_id=991 to sofia.fresh's employee record and confirm linked user updates cleanly
+    await pool.query(
+      `UPDATE ${SCHEMA}.employees SET external_source = 'hems_econ', external_id = '992' WHERE id = $1`,
+      [empId],
+    );
+    await persistence.upsertEmployee(tenantId, {
+      externalSource: 'hems_econ',
+      externalId: '992',
+      username: 'sofia-hems-992',
+      displayName: 'Sofia Berg Synced',
+      givenName: 'Sofia',
+      familyName: 'Berg',
+      email: 'sofia.synced@example.se',
+      isActive: true,
+      lastJobDate: null,
+      hoursPerMonth: 20,
+    });
+    const linkedCheck = await pool.query<{ display_name: string; username: string }>(
+      `SELECT display_name, username FROM ${SCHEMA}.users WHERE employee_id = $1`,
+      [empId],
+    );
+    expect(linkedCheck.rows).toHaveLength(1);
+    expect(linkedCheck.rows[0]).toEqual({
+      display_name: 'Sofia Berg Synced',
+      username: 'sofia.fresh',
+    });
   });
 });

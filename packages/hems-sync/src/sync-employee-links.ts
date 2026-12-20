@@ -64,39 +64,8 @@ export async function upsertHemsEmployeeRecord(
           updatedAt: now,
         })
         .where(and(eq(users.tenantId, tenantId), eq(users.id, existingLinked.id)));
-      return;
     }
   }
-
-  await db
-    .insert(users)
-    .values({
-      tenantId,
-      username: input.username,
-      displayName: input.displayName,
-      givenName: input.givenName,
-      familyName: input.familyName,
-      role: 'employee',
-      roles: ['employee'],
-      employeeId: empRecord?.id ?? null,
-      email: input.email,
-      isActive: input.isActive,
-      externalSource: input.externalSource,
-      externalId: input.externalId,
-    })
-    .onConflictDoUpdate({
-      target: [users.tenantId, users.externalSource, users.externalId],
-      set: {
-        displayName: input.displayName,
-        givenName: input.givenName,
-        familyName: input.familyName,
-        employeeId: sql`COALESCE(${users.employeeId}, ${empRecord?.id ?? null})`,
-        roles: sql`CASE WHEN 'employee' = ANY(${users.roles}) THEN ${users.roles} ELSE array_append(${users.roles}, 'employee') END`,
-        email: input.email,
-        isActive: input.isActive,
-        updatedAt: now,
-      },
-    });
 }
 
 export async function upsertHemsEmployeeCustomerLinks(
