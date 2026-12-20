@@ -6,7 +6,7 @@ export const enExtMessages = {
   'translation.progressCount': 'Translating: {{done}} / {{total}} ({{pct}}%)',
 
   'employee.showingCount': 'Showing {{visible}} of {{total}} ({{active}} active)',
-  'employee.searchPlaceholder': 'Search name, email, phone, @user...',
+  'employee.searchPlaceholder': 'Search name, email, phone, username...',
   'employee.statusFilter': 'Status filter',
   'employee.statusActiveOnly': 'Active only',
   'employee.statusAll': 'All statuses',

@@ -113,6 +113,16 @@ export const updateOwnProfileRequestSchema = z.object({
   preferredLanguage: supportedLocaleSchema.nullable().optional(),
 });
 
+export const adminUpdateUserRequestSchema = z.object({
+  displayName: z.string().trim().min(1).max(120).optional(),
+  preferredLanguage: supportedLocaleSchema.nullable().optional(),
+  isActive: z.boolean().optional(),
+});
+
+export const adminSetPasswordRequestSchema = z.object({
+  newPassword: passwordSchema,
+});
+
 export const userSummarySchema = z.object({
   id: z.string().uuid(),
   tenantId: z.string().uuid(),
@@ -153,5 +163,7 @@ export type RefreshTokenRequest = z.infer<typeof refreshTokenRequestSchema>;
 export type LogoutRequest = z.infer<typeof logoutRequestSchema>;
 export type UpdatePreferencesRequest = z.infer<typeof updatePreferencesRequestSchema>;
 export type UpdateOwnProfileRequest = z.infer<typeof updateOwnProfileRequestSchema>;
+export type AdminUpdateUserRequest = z.infer<typeof adminUpdateUserRequestSchema>;
+export type AdminSetPasswordRequest = z.infer<typeof adminSetPasswordRequestSchema>;
 export type AuthTokensResponse = z.infer<typeof authTokensResponseSchema>;
 export type SseTicketResponse = z.infer<typeof sseTicketResponseSchema>;

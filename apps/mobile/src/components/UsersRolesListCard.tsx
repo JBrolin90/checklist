@@ -94,7 +94,7 @@ export function UsersRolesListCard({
                 <View style={styles.identityBlock}>
                   <Text style={styles.userName}>{u.displayName}</Text>
                   <Text style={styles.username}>
-                    @{u.username}
+                    {u.username}
                     {!u.isActive ? ` (${t(locale, 'status.inactive')})` : ''}
                   </Text>
                 </View>

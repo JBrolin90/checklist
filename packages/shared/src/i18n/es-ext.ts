@@ -6,7 +6,7 @@ export const esExtMessages = {
   'translation.progressCount': 'Traduciendo: {{done}} / {{total}} ({{pct}}%)',
 
   'employee.showingCount': 'Mostrando {{visible}} de {{total}} ({{active}} activos)',
-  'employee.searchPlaceholder': 'Buscar nombre, correo, teléfono, @usuario...',
+  'employee.searchPlaceholder': 'Buscar nombre, correo, teléfono, usuario...',
   'employee.statusFilter': 'Filtro de estado',
   'employee.statusActiveOnly': 'Solo activos',
   'employee.statusAll': 'Todos los estados',

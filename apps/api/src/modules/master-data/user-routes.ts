@@ -12,6 +12,7 @@ import type { users } from '@checklist/db';
 import type { ApiContext } from '../../types.js';
 import { assertUuid, badRequest, conflict, forbidden, notFound, parseOrThrow } from '../../http-errors.js';
 import { getAuthUser, hasRole, requireRole } from '../auth/guard.js';
+import { registerMasterDataUserAdminRoutes } from './user-admin-routes.js';
 
 const userListQuerySchema = z.object({ role: z.enum(USER_ROLES).optional() });
 
@@ -128,6 +129,10 @@ export async function registerMasterDataUserRoutes(
       const body = parseOrThrow(updateUserLinksSchema, request.body);
       const existing = await ctx.repos.auth.findUserById(actor.tenantId, userId);
       if (!existing) throw notFound('User not found');
+      const targetIsAdmin = existing.roles.includes('sys_admin') || existing.role === 'sys_admin';
+      if (targetIsAdmin && !hasRole(actor, 'sys_admin')) {
+        throw forbidden('Only sys_admin may modify links of a sys_admin user');
+      }
       if (body.customerId) {
         const customer = await ctx.repos.master.findCustomerById(actor.tenantId, body.customerId);
         if (!customer) throw notFound('Customer not found');
@@ -235,4 +240,6 @@ export async function registerMasterDataUserRoutes(
     if (!updated) throw notFound('User not found');
     return { preferredLanguage: updated.preferredLanguage };
   });
+
+  await registerMasterDataUserAdminRoutes(app, ctx, serializeUserRow);
 }

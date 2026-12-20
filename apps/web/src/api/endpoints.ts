@@ -1,5 +1,7 @@
 import type {
   ActivateAccountRequest,
+  AdminSetPasswordRequest,
+  AdminUpdateUserRequest,
   AuthTokensResponse,
   CreateCustomerRequest,
   CreateJobNoteRequest,
@@ -91,10 +93,12 @@ export const api = {
     }>('/api/v1/auth/me'),
   updateMyProfile: (body: UpdateOwnProfileRequest) =>
     apiClient.request<{ user: UserDto }>('/api/v1/users/me/profile', { method: 'PATCH', body }),
+  updateUser: (userId: string, body: AdminUpdateUserRequest) =>
+    apiClient.request<{ user: UserDto }>(`/api/v1/users/${userId}`, { method: 'PATCH', body }),
+  setUserPassword: (userId: string, body: AdminSetPasswordRequest) =>
+    apiClient.request<{ updated: boolean; userId: string }>(`/api/v1/users/${userId}/password`, { method: 'PATCH', body }),
   deleteUser: (userId: string) =>
-    apiClient.request<{ deleted: boolean; userId: string }>(`/api/v1/users/${userId}`, {
-      method: 'DELETE',
-    }),
+    apiClient.request<{ deleted: boolean; userId: string }>(`/api/v1/users/${userId}`, { method: 'DELETE' }),
   inviteUser: (body: InviteUserRequest) =>
     apiClient.request<InviteUserResponse>('/api/v1/auth/invite', { method: 'POST', body }),
   updateMyLanguage: (preferredLanguage: SupportedLocale) =>

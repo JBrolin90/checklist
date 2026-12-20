@@ -233,5 +233,60 @@ describe('User profile, unique employee account & user deletion (0017)', () => {
       display_name: 'Sofia Berg Synced',
       username: 'sofia.fresh',
     });
+
+    // Admin PATCH /api/v1/users/:userId & password reset
+    const ol = await seedTenantAndLogin(server, 'ua-co', 'uaopslead', 'ops_lead');
+    const olEditAdmin = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/users/${admin.userId}`,
+      headers: { authorization: `Bearer ${ol.accessToken}` },
+      payload: { displayName: 'Hijack' },
+    });
+    expect(olEditAdmin.statusCode).toBe(403);
+
+    const selfDeact = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/users/${admin.userId}`,
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: { isActive: false },
+    });
+    expect(selfDeact.statusCode).toBe(400);
+
+    const editUser = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/users/${otherEmp.userId}`,
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: { displayName: 'Other Renamed', preferredLanguage: 'es' },
+    });
+    expect(editUser.statusCode).toBe(200);
+    expect((editUser.json() as { user: { displayName: string; preferredLanguage: string } }).user).toMatchObject({
+      displayName: 'Other Renamed',
+      preferredLanguage: 'es',
+    });
+
+    // Password change guard & login check
+    const olPwAdmin = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/users/${admin.userId}/password`,
+      headers: { authorization: `Bearer ${ol.accessToken}` },
+      payload: { newPassword: 'NewPassword99!' },
+    });
+    expect(olPwAdmin.statusCode).toBe(403);
+
+    const resetPw = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/users/${otherEmp.userId}/password`,
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+      payload: { newPassword: 'NewPassword99!' },
+    });
+    expect(resetPw.statusCode).toBe(200);
+
+    const loginNew = await server.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      headers: { 'x-tenant-slug': 'ua-co' },
+      payload: { username: 'otheremp', password: 'NewPassword99!' },
+    });
+    expect(loginNew.statusCode).toBe(200);
   });
 });

@@ -62,8 +62,8 @@ export function InviteAccountSection({
 
   const unlinkableUsers = useMemo(() => {
     const already = new Set(linkedUsers.map((u) => u.id));
-    return users.filter((u) => !already.has(u.id));
-  }, [linkedUsers, users]);
+    return users.filter((u) => !already.has(u.id) && (mode === 'employee' ? !u.employeeId : !u.customerId));
+  }, [linkedUsers, mode, users]);
 
   const employeeLimitReached = mode === 'employee' && linkedUsers.length >= 1;
 
@@ -184,7 +184,7 @@ export function InviteAccountSection({
               return (
                 <li key={u.id} className="cl-list-item cl-row-between" style={{ gap: 8, flexWrap: 'wrap' }}>
                   <div className="cl-row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                    <strong className="cl-mono">@{u.username}</strong>
+                    <strong className="cl-mono">{u.username}</strong>
                     {uRoles.map((r) => <RoleBadge key={r} role={r} />)}
                     <span className={`cl-badge ${u.activatedAt ? 'cl-badge-accent' : ''}`}>
                       {t(u.activatedAt ? 'invite.activated' : 'invite.pendingActivation')}
@@ -238,7 +238,7 @@ export function InviteAccountSection({
             >
               <option value="">{t('invite.linkExisting')}</option>
               {unlinkableUsers.map((u) => (
-                <option key={u.id} value={u.id}>@{u.username} ({u.displayName})</option>
+                <option key={u.id} value={u.id}>{u.username}</option>
               ))}
             </select>
           )}

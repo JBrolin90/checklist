@@ -6,7 +6,7 @@ export const svExtMessages = {
   'translation.progressCount': 'Översätter: {{done}} / {{total}} ({{pct}}%)',
 
   'employee.showingCount': 'Visar {{visible}} av {{total}} ({{active}} aktiva)',
-  'employee.searchPlaceholder': 'Sök namn, e-post, telefon, @användare...',
+  'employee.searchPlaceholder': 'Sök namn, e-post, telefon, användarnamn...',
   'employee.statusFilter': 'Statusfilter',
   'employee.statusActiveOnly': 'Endast aktiva',
   'employee.statusAll': 'Alla statusar',

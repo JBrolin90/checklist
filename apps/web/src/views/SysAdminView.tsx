@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { EmployeeRecordDto } from '@checklist/shared';
 import { api } from '../api/endpoints.js';
+import { libraryApi } from '../api/library-endpoints.js';
 import type {
   AdminOverviewResponse,
   CustomerDto,
@@ -19,6 +21,7 @@ export function SysAdminView() {
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [users, setUsers] = useState<UserDto[]>([]);
   const [customers, setCustomers] = useState<CustomerDto[]>([]);
+  const [employees, setEmployees] = useState<EmployeeRecordDto[]>([]);
   const [syncRuns, setSyncRuns] = useState<SyncRunDto[]>([]);
   const [retentionResult, setRetentionResult] = useState<RetentionRunSummary | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -27,12 +30,13 @@ export function SysAdminView() {
   const loadAll = useCallback(async () => {
     setError(null);
     try {
-      const [h, r, ov, u, c, sr] = await Promise.all([
+      const [h, r, ov, u, c, e, sr] = await Promise.all([
         api.health().catch(() => ({ status: 'not_ready' as const })),
         api.ready().catch(() => ({ status: 'not_ready' as const })),
         api.adminOverview(),
         api.listUsers(),
         api.listCustomers(),
+        libraryApi.listEmployeeRecords(),
         api.listSyncRuns(),
       ]);
       setHealth(h);
@@ -40,6 +44,7 @@ export function SysAdminView() {
       setOverview(ov);
       setUsers(u.users);
       setCustomers(c.customers);
+      setEmployees(e.employees);
       setSyncRuns(sr.runs);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
@@ -198,6 +203,7 @@ export function SysAdminView() {
       <SysAdminUsersCard
         users={users}
         customers={customers}
+        employees={employees}
         busyAction={busyAction}
         onDeactivate={handleDeactivate}
         onRefresh={loadAll}
