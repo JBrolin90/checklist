@@ -14,6 +14,32 @@ export interface SyncOptions {
   activeWindowDays?: number;
 }
 
+export interface SyncFieldDiff {
+  field: string;
+  from: string | null;
+  to: string | null;
+}
+
+export interface SyncChangeItem {
+  externalId: string;
+  name: string;
+  action: 'create' | 'update';
+  fields?: SyncFieldDiff[];
+}
+
+export interface SyncGroupChanges {
+  created: SyncChangeItem[];
+  updated: SyncChangeItem[];
+  unchangedCount: number;
+}
+
+export interface SyncChangesReport {
+  jobTypes: SyncGroupChanges;
+  customers: SyncGroupChanges;
+  sites: SyncGroupChanges;
+  employees: SyncGroupChanges;
+}
+
 export interface SyncSummary {
   source: 'hems_econ';
   dryRun: boolean;
@@ -37,6 +63,7 @@ export interface SyncSummary {
     upserted: number;
     customerLinksUpserted?: number;
   };
+  changes?: SyncChangesReport;
 }
 
 export interface MasterDataSyncProvider {

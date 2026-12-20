@@ -16,6 +16,16 @@ import {
   type MappedJobType,
 } from './mappers.js';
 import { upsertHemsEmployeeCustomerLinks, upsertHemsEmployeeRecord } from './sync-employee-links.js';
+import {
+  createEmptyChangesReport,
+  diffCustomer,
+  diffEmployee,
+  diffJobType,
+  diffSite,
+  loadExistingSyncSnapshot,
+  recordGroupDiff,
+  type ExistingSyncSnapshot,
+} from './sync-diff.js';
 import type {
   HemsDataReader,
   HemsEmployeeCustomerRow,
@@ -36,6 +46,7 @@ export interface SyncPersistence {
   upsertCustomerAndDefaultSite(tenantId: string, input: MappedCustomerAndSite): Promise<void>;
   upsertEmployee(tenantId: string, input: MappedEmployee): Promise<void>;
   upsertEmployeeCustomerLinks?(tenantId: string, rows: HemsEmployeeCustomerRow[]): Promise<number>;
+  loadExistingSnapshot?(tenantId: string): Promise<ExistingSyncSnapshot>;
 }
 
 export function createDrizzleSyncPersistence(db: ChecklistDb): SyncPersistence {
@@ -119,6 +130,10 @@ export function createDrizzleSyncPersistence(db: ChecklistDb): SyncPersistence {
     upsertEmployeeCustomerLinks(tenantId, rows) {
       return upsertHemsEmployeeCustomerLinks(db, tenantId, rows);
     },
+
+    loadExistingSnapshot(tenantId) {
+      return loadExistingSyncSnapshot(db, tenantId);
+    },
   };
 }
 
@@ -188,8 +203,16 @@ export class HemsEconSyncProvider implements MasterDataSyncProvider {
         employees: { total: dataset.employees.length, active: 0, inactive: 0, upserted: 0 },
       };
 
+      const snapshot = this.persistence.loadExistingSnapshot
+        ? await this.persistence.loadExistingSnapshot(tenantId)
+        : null;
+      const changes = snapshot ? createEmptyChangesReport() : undefined;
+
       for (const jobRow of dataset.jobs) {
         const mapped = mapHemsJobRow(jobRow);
+        if (snapshot && changes) {
+          recordGroupDiff(changes.jobTypes, diffJobType(snapshot.jobTypes.get(mapped.externalId), mapped));
+        }
         if (!dryRun) {
           await this.persistence.upsertJobType(tenantId, mapped);
         }
@@ -198,6 +221,10 @@ export class HemsEconSyncProvider implements MasterDataSyncProvider {
 
       for (const customerRow of dataset.customers) {
         const mapped = mapHemsCustomerRow(customerRow, cutoffMs);
+        if (snapshot && changes) {
+          recordGroupDiff(changes.customers, diffCustomer(snapshot.customers.get(mapped.customer.externalId), mapped.customer));
+          recordGroupDiff(changes.sites, diffSite(snapshot.sites.get(mapped.defaultSite.externalId), mapped.defaultSite));
+        }
         if (mapped.isActive) summary.customers.active++;
         else summary.customers.inactive++;
         if (mapped.customer.customerType === 'private') {
@@ -216,6 +243,9 @@ export class HemsEconSyncProvider implements MasterDataSyncProvider {
 
       for (const empRow of dataset.employees) {
         const mapped = mapHemsEmployeeRow(empRow, cutoffMs);
+        if (snapshot && changes) {
+          recordGroupDiff(changes.employees, diffEmployee(snapshot.employees.get(mapped.externalId), mapped));
+        }
         if (mapped.isActive) summary.employees.active++;
         else summary.employees.inactive++;
         if (!dryRun) {
@@ -223,6 +253,8 @@ export class HemsEconSyncProvider implements MasterDataSyncProvider {
         }
         summary.employees.upserted++;
       }
+
+      if (changes) summary.changes = changes;
 
       if (!dryRun && dataset.employeeCustomers && this.persistence.upsertEmployeeCustomerLinks) {
         summary.employees.customerLinksUpserted = await this.persistence.upsertEmployeeCustomerLinks(

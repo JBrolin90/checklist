@@ -6,6 +6,10 @@ export type {
   HemsJobRow,
   HemsSqlConfig,
   MasterDataSyncProvider,
+  SyncChangeItem,
+  SyncChangesReport,
+  SyncFieldDiff,
+  SyncGroupChanges,
   SyncOptions,
   SyncSummary,
 } from './types.js';
@@ -35,3 +39,12 @@ export {
   type HemsEconSyncProviderDeps,
   type SyncPersistence,
 } from './hems-econ-provider.js';
+
+export {
+  createEmptyChangesReport,
+  diffCustomer,
+  diffEmployee,
+  diffJobType,
+  diffSite,
+  type ExistingSyncSnapshot,
+} from './sync-diff.js';

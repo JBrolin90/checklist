@@ -1,5 +1,6 @@
 import type { SyncRunDto } from '../api/types.js';
 import { useLocale } from '../context/LocaleContext.js';
+import { SyncChangesList } from './SyncChangesList.js';
 
 export interface SyncReportModalProps {
   run: SyncRunDto;
@@ -14,7 +15,7 @@ export function SyncReportModal({ run, onClose }: SyncReportModalProps) {
     <div className="cl-modal-backdrop" onClick={onClose}>
       <div
         className="cl-card cl-modal-card cl-stack"
-        style={{ maxWidth: 680, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}
+        style={{ maxWidth: 760, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="cl-row-between" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -88,6 +89,8 @@ export function SyncReportModal({ run, onClose }: SyncReportModalProps) {
             </div>
           </div>
         )}
+
+        {s?.changes && <SyncChangesList changes={s.changes} dryRun={run.dryRun} />}
       </div>
     </div>
   );

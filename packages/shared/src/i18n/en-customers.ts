@@ -245,4 +245,11 @@ export const enCustomersMessages = {
   'admin.syncSummaryLinks': 'Customer links',
   'admin.syncLatestDate': 'Latest HEMS schedule date',
   'admin.syncNoDetails': 'No detailed summary recorded for this run.',
+  'admin.syncPlannedChanges': 'Planned Changes (Dry Run)',
+  'admin.syncAppliedChanges': 'Applied Changes',
+  'admin.syncNoChanges': 'No changes detected — PostgreSQL is already up to date with HEMS_Econ.',
+  'admin.syncActionNew': 'New',
+  'admin.syncActionUpdated': 'Updated',
+  'admin.syncUnchangedCount': '{{count}} unchanged',
+  'admin.syncGroupStats': '{{created}} new · {{updated}} updated · {{unchanged}} unchanged',
 } as const;

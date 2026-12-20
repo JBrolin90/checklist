@@ -245,4 +245,11 @@ export const svCustomersMessages = {
   'admin.syncSummaryLinks': 'Kundkopplingar',
   'admin.syncLatestDate': 'Senaste HEMS-schemadatum',
   'admin.syncNoDetails': 'Ingen detaljerad sammanfattning sparades för denna körning.',
+  'admin.syncPlannedChanges': 'Planerade ändringar (torrkörning)',
+  'admin.syncAppliedChanges': 'Genomförda ändringar',
+  'admin.syncNoChanges': 'Inga ändringar upptäcktes — PostgreSQL är redan synkroniserad med HEMS_Econ.',
+  'admin.syncActionNew': 'Ny',
+  'admin.syncActionUpdated': 'Uppdaterad',
+  'admin.syncUnchangedCount': '{{count}} oförändrade',
+  'admin.syncGroupStats': '{{created}} nya · {{updated}} uppdaterade · {{unchanged}} oförändrade',
 } as const;

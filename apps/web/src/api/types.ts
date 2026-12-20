@@ -49,6 +49,32 @@ export interface NotificationDto {
   createdAt: string;
 }
 
+export interface SyncFieldDiffDto {
+  field: string;
+  from: string | null;
+  to: string | null;
+}
+
+export interface SyncChangeItemDto {
+  externalId: string;
+  name: string;
+  action: 'create' | 'update';
+  fields?: SyncFieldDiffDto[];
+}
+
+export interface SyncGroupChangesDto {
+  created: SyncChangeItemDto[];
+  updated: SyncChangeItemDto[];
+  unchangedCount: number;
+}
+
+export interface SyncChangesReportDto {
+  jobTypes: SyncGroupChangesDto;
+  customers: SyncGroupChangesDto;
+  sites: SyncGroupChangesDto;
+  employees: SyncGroupChangesDto;
+}
+
 export interface SyncSummaryDto {
   source?: string;
   dryRun?: boolean;
@@ -72,6 +98,7 @@ export interface SyncSummaryDto {
     upserted: number;
     customerLinksUpserted?: number;
   };
+  changes?: SyncChangesReportDto;
 }
 
 export interface SyncRunDto {

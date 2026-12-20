@@ -199,6 +199,10 @@ export function SysAdminHemsSyncCard({
               const counts = s
                 ? ` · ${s.customers?.total ?? 0}c / ${s.employees?.total ?? 0}e / ${s.jobTypes?.total ?? 0}jt`
                 : '';
+              const ch = s?.changes;
+              const totalNew = ch ? ch.jobTypes.created.length + ch.customers.created.length + ch.sites.created.length + ch.employees.created.length : 0;
+              const totalUpd = ch ? ch.jobTypes.updated.length + ch.customers.updated.length + ch.sites.updated.length + ch.employees.updated.length : 0;
+              const delta = ch ? ` · Δ +${totalNew} / ~${totalUpd}` : '';
               return (
                 <li key={run.id} className="cl-list-item" style={{ padding: 0 }}>
                   <button
@@ -217,7 +221,7 @@ export function SysAdminHemsSyncCard({
                     onClick={() => setSelectedRun(run)}
                   >
                     <span>
-                      <strong>{run.source || run.externalSource || 'hems_econ'}</strong> ({t(run.dryRun ? 'admin.syncModeDry' : 'admin.syncModeLive')}) — {run.status}{counts}
+                      <strong>{run.source || run.externalSource || 'hems_econ'}</strong> ({t(run.dryRun ? 'admin.syncModeDry' : 'admin.syncModeLive')}) — {run.status}{counts}{delta}
                     </span>
                     <span className="cl-muted">{new Date(run.startedAt).toLocaleString()}</span>
                   </button>
