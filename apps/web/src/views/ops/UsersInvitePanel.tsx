@@ -155,7 +155,17 @@ export function UsersInvitePanel() {
                 className="cl-list-item"
                 style={{ display: 'grid', gridTemplateColumns: USER_GRID_COLS, gap: 'var(--cl-space-2)', alignItems: 'center' }}
               >
-                <strong className="cl-mono">{u.username}</strong>
+                {canEdit ? (
+                  <button
+                    type="button"
+                    style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', textAlign: 'left' }}
+                    onClick={() => setEditingUserId(u.id)}
+                  >
+                    <strong className="cl-mono">{u.username}</strong>
+                  </button>
+                ) : (
+                  <strong className="cl-mono">{u.username}</strong>
+                )}
                 <div className="cl-row" style={{ gap: 4, flexWrap: 'wrap' }}>
                   {uRoles.map((r) => <RoleBadge key={r} role={r} />)}
                 </div>

@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { ChecklistDb } from '../client.js';
-import { users } from '../schema/core.js';
+import { tenants, users } from '../schema/core.js';
 
 export interface UpdateUserProfilePatch {
   displayName?: string;
@@ -78,6 +78,39 @@ export function createUserAccountRepo(db: ChecklistDb) {
           updatedAt: new Date(),
         })
         .where(and(eq(users.tenantId, tenantId), eq(users.id, userId)))
+        .returning();
+      return row ?? null;
+    },
+
+    async updateTenantHemsConfig(
+      tenantId: string,
+      patch: {
+        hemsSqlHost?: string | null;
+        hemsSqlPort?: number | null;
+        hemsSqlDatabase?: string | null;
+        hemsSqlUser?: string | null;
+        hemsSqlPasswordEnc?: string | null;
+        hemsSqlTrustCert?: boolean | null;
+      },
+    ) {
+      const [row] = await db
+        .update(tenants)
+        .set({
+          ...(patch.hemsSqlHost !== undefined ? { hemsSqlHost: patch.hemsSqlHost } : {}),
+          ...(patch.hemsSqlPort !== undefined ? { hemsSqlPort: patch.hemsSqlPort } : {}),
+          ...(patch.hemsSqlDatabase !== undefined
+            ? { hemsSqlDatabase: patch.hemsSqlDatabase }
+            : {}),
+          ...(patch.hemsSqlUser !== undefined ? { hemsSqlUser: patch.hemsSqlUser } : {}),
+          ...(patch.hemsSqlPasswordEnc !== undefined
+            ? { hemsSqlPasswordEnc: patch.hemsSqlPasswordEnc }
+            : {}),
+          ...(patch.hemsSqlTrustCert !== undefined
+            ? { hemsSqlTrustCert: patch.hemsSqlTrustCert }
+            : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(tenants.id, tenantId))
         .returning();
       return row ?? null;
     },

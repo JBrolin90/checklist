@@ -22,6 +22,12 @@ export const tenants = pgTable('tenants', {
   baselineOccupants: integer('baseline_occupants').notNull().default(2),
   extraMinutesPerOccupant: integer('extra_minutes_per_occupant').notNull().default(5),
   extraMinutesPerPet: integer('extra_minutes_per_pet').notNull().default(10),
+  hemsSqlHost: text('hems_sql_host'),
+  hemsSqlPort: integer('hems_sql_port'),
+  hemsSqlDatabase: text('hems_sql_database'),
+  hemsSqlUser: text('hems_sql_user'),
+  hemsSqlPasswordEnc: text('hems_sql_password_enc'),
+  hemsSqlTrustCert: boolean('hems_sql_trust_cert'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

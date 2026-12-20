@@ -92,10 +92,38 @@ export const HEMS_QUERIES = {
   `,
 } as const;
 
+export async function testHemsConnection(
+  config: HemsSqlConfig,
+): Promise<{ ok: true; database: string } | { ok: false; error: string }> {
+  const pool = new sql.ConnectionPool({
+    server: config.host,
+    port: config.port,
+    database: config.database,
+    user: config.user,
+    password: config.password,
+    options: {
+      encrypt: true,
+      trustServerCertificate: config.trustServerCertificate,
+    },
+    connectionTimeout: 8_000,
+    requestTimeout: 8_000,
+  });
+
+  try {
+    await pool.connect();
+    const res = await pool.request().query<{ dbName: string }>('SELECT DB_NAME() AS dbName');
+    return { ok: true, database: res.recordset[0]?.dbName ?? config.database };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  } finally {
+    await pool.close().catch(() => undefined);
+  }
+}
+
 export function createMssqlHemsReader(config: HemsSqlConfig): HemsDataReader {
   return {
     async readDataset(): Promise<HemsDataset> {
-      const pool = await sql.connect({
+      const pool = new sql.ConnectionPool({
         server: config.host,
         port: config.port,
         database: config.database,
@@ -107,6 +135,7 @@ export function createMssqlHemsReader(config: HemsSqlConfig): HemsDataReader {
         },
         requestTimeout: config.requestTimeoutMs ?? 30_000,
       });
+      await pool.connect();
 
       try {
         const [jobsRes, customersRes, employeesRes, empCustRes, latestRes] = await Promise.all([

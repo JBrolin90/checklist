@@ -27,7 +27,7 @@ export {
   type MappedJobType,
 } from './mappers.js';
 
-export { HEMS_QUERIES, createMssqlHemsReader } from './hems-sql-reader.js';
+export { HEMS_QUERIES, createMssqlHemsReader, testHemsConnection } from './hems-sql-reader.js';
 
 export {
   HemsEconSyncProvider,

@@ -12,6 +12,7 @@ import type {
 } from '../api/types.js';
 import { useLocale } from '../context/LocaleContext.js';
 import { SysAdminDurationSettingsCard } from './SysAdminDurationSettingsCard.js';
+import { SysAdminHemsSyncCard } from './SysAdminHemsSyncCard.js';
 import { SysAdminUsersCard } from './SysAdminUsersCard.js';
 
 export function SysAdminView() {
@@ -82,14 +83,18 @@ export function SysAdminView() {
     }
   };
 
-  const handleHemsSync = async (dryRun: boolean) => {
+  const handleHemsSync = async (dryRun: boolean): Promise<SyncRunDto | null> => {
     setBusyAction(dryRun ? 'sync-dry' : 'sync-live');
     setError(null);
     try {
       await api.triggerHemsSync(dryRun);
+      const sr = await api.listSyncRuns();
+      setSyncRuns(sr.runs);
       await loadAll();
+      return sr.runs[0] ?? null;
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.unknownError'));
+      return null;
     } finally {
       setBusyAction(null);
     }
@@ -125,7 +130,21 @@ export function SysAdminView() {
           </div>
           <div className="cl-list-item">
             <div className="cl-muted">{t('nav.customers')}</div>
-            <strong>{overview?.counts.customers ?? '...'}</strong>
+            <strong>
+              {overview ? `${overview.counts.customers}/${overview.counts.connectedCustomers}` : '...'}
+            </strong>
+            <div className="cl-muted" style={{ fontSize: 'var(--cl-font-size-xs)' }}>
+              {t('admin.totalConnectedHint')}
+            </div>
+          </div>
+          <div className="cl-list-item">
+            <div className="cl-muted">{t('nav.employees')}</div>
+            <strong>
+              {overview ? `${overview.counts.employees}/${overview.counts.connectedEmployees}` : '...'}
+            </strong>
+            <div className="cl-muted" style={{ fontSize: 'var(--cl-font-size-xs)' }}>
+              {t('admin.totalConnectedHint')}
+            </div>
           </div>
           <div className="cl-list-item">
             <div className="cl-muted">{t('nav.templates')}</div>
@@ -165,37 +184,12 @@ export function SysAdminView() {
           )}
         </div>
 
-        <div className="cl-card cl-stack">
-          <h3 style={{ margin: 0 }}>{t('opsLead.triggerHemsSync')}</h3>
-          <div className="cl-row">
-            <button
-              type="button"
-              className="cl-btn"
-              disabled={busyAction !== null}
-              onClick={() => void handleHemsSync(true)}
-            >
-              {t('opsLead.dryRun')}
-            </button>
-            <button
-              type="button"
-              className="cl-btn cl-btn-primary"
-              disabled={busyAction !== null}
-              onClick={() => void handleHemsSync(false)}
-            >
-              {t('opsLead.triggerHemsSync')}
-            </button>
-          </div>
-          <ul className="cl-list">
-            {syncRuns.slice(0, 5).map((run) => (
-              <li key={run.id} className="cl-list-item cl-row-between">
-                <span>
-                  {run.source} ({run.dryRun ? 'dry' : 'live'}) — {run.status}
-                </span>
-                <span className="cl-muted">{new Date(run.startedAt).toLocaleString()}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <SysAdminHemsSyncCard
+          syncRuns={syncRuns}
+          busyAction={busyAction}
+          onSync={handleHemsSync}
+          onError={setError}
+        />
       </div>
 
       <SysAdminDurationSettingsCard onError={setError} />

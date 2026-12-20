@@ -123,6 +123,15 @@ export const adminSetPasswordRequestSchema = z.object({
   newPassword: passwordSchema,
 });
 
+export const updateHemsConnectionSettingsSchema = z.object({
+  host: z.string().trim().min(1).max(255),
+  port: z.number().int().min(1).max(65535).default(1433),
+  database: z.string().trim().min(1).max(128).default('HEMS_Econ'),
+  user: z.string().trim().min(1).max(128),
+  password: z.string().max(256).optional(),
+  trustServerCertificate: z.boolean().default(true),
+});
+
 export const userSummarySchema = z.object({
   id: z.string().uuid(),
   tenantId: z.string().uuid(),
@@ -165,5 +174,6 @@ export type UpdatePreferencesRequest = z.infer<typeof updatePreferencesRequestSc
 export type UpdateOwnProfileRequest = z.infer<typeof updateOwnProfileRequestSchema>;
 export type AdminUpdateUserRequest = z.infer<typeof adminUpdateUserRequestSchema>;
 export type AdminSetPasswordRequest = z.infer<typeof adminSetPasswordRequestSchema>;
+export type UpdateHemsConnectionSettings = z.infer<typeof updateHemsConnectionSettingsSchema>;
 export type AuthTokensResponse = z.infer<typeof authTokensResponseSchema>;
 export type SseTicketResponse = z.infer<typeof sseTicketResponseSchema>;

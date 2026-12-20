@@ -14,6 +14,9 @@ import { useAuth } from '../context/AuthContext.js';
 import { useLocale } from '../context/LocaleContext.js';
 import { UserEditorModal } from './ops/UserEditorModal.js';
 
+const USER_GRID_COLS = 'minmax(160px, 1.1fr) minmax(150px, 1fr) minmax(160px, 1.2fr) 86px 190px';
+const LINK_BTN_STYLE = { background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', textAlign: 'left' as const };
+
 export interface SysAdminUsersCardProps {
   users: UserDto[];
   customers: CustomerDto[];
@@ -117,6 +120,13 @@ export function SysAdminUsersCard({
         )}
       </form>
 
+      <div style={{ display: 'grid', gridTemplateColumns: USER_GRID_COLS, gap: 'var(--cl-space-2)', padding: '0 var(--cl-space-3)' }}>
+        <span className="cl-label">{t('users.colUsername')}</span>
+        <span className="cl-label">{t('users.roles')}</span>
+        <span className="cl-label">{t('users.colConnected')}</span>
+        <span className="cl-label">{t('profile.status')}</span>
+        <span className="cl-label" style={{ textAlign: 'right' }}>{t('employee.colActions')}</span>
+      </div>
       <ul className="cl-list">
         {users.map((u) => {
           const uRoles = u.roles?.length ? u.roles : [u.role];
@@ -125,14 +135,20 @@ export function SysAdminUsersCard({
             u.customerId ? custById.get(u.customerId)?.name : null,
           ].filter(Boolean).join(', ');
           return (
-            <li key={u.id} className="cl-list-item cl-row-between" style={{ gap: 'var(--cl-space-2)', flexWrap: 'wrap' }}>
-              <div className="cl-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <li
+              key={u.id}
+              className="cl-list-item"
+              style={{ display: 'grid', gridTemplateColumns: USER_GRID_COLS, gap: 'var(--cl-space-2)', alignItems: 'center' }}
+            >
+              <button type="button" style={LINK_BTN_STYLE} onClick={() => setEditingUserId(u.id)}>
                 <strong className="cl-mono">{u.username}</strong>
+              </button>
+              <div className="cl-row" style={{ gap: 4, flexWrap: 'wrap' }}>
                 {uRoles.map((r) => <RoleBadge key={r} role={r} />)}
-                {connected && <span className="cl-muted">· {connected}</span>}
-                {!u.isActive && <span className="cl-muted">({t('status.inactive')})</span>}
               </div>
-              <div className="cl-row" style={{ gap: 6 }}>
+              <span className="cl-muted">{connected || '—'}</span>
+              <span className="cl-muted">{u.isActive ? t('status.active') : t('status.inactive')}</span>
+              <div className="cl-row" style={{ justifyContent: 'flex-end', gap: 6 }}>
                 <button type="button" className="cl-btn cl-btn-sm" onClick={() => setEditingUserId(u.id)}>
                   {t('common.edit')}
                 </button>

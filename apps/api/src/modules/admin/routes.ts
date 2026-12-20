@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { seedSwedishCatalog } from '@checklist/db';
+import { seedSwedishCatalog, type syncRuns } from '@checklist/db';
+import { HemsEconSyncProvider } from '@checklist/hems-sync';
 import {
   triggerSyncRequestSchema,
   updateTenantDurationSettingsSchema,
@@ -8,6 +9,22 @@ import {
 import type { ApiContext } from '../../types.js';
 import { parseOrThrow, serviceUnavailable } from '../../http-errors.js';
 import { getAuthUser, requireRole } from '../auth/guard.js';
+import { registerAdminHemsRoutes, resolveTenantHemsConfig } from './hems-config.js';
+
+function serializeSyncRun(r: typeof syncRuns.$inferSelect) {
+  return {
+    id: r.id,
+    tenantId: r.tenantId,
+    source: r.externalSource,
+    externalSource: r.externalSource,
+    dryRun: r.dryRun,
+    status: r.status,
+    summary: r.summary ?? null,
+    errorMessage: r.errorMessage ?? null,
+    startedAt: r.startedAt.toISOString(),
+    finishedAt: r.finishedAt?.toISOString() ?? null,
+  };
+}
 
 export async function registerAdminRoutes(app: FastifyInstance, ctx: ApiContext): Promise<void> {
   app.get(
@@ -15,14 +32,26 @@ export async function registerAdminRoutes(app: FastifyInstance, ctx: ApiContext)
     { preHandler: requireRole('sys_admin') },
     async (request) => {
       const actor = getAuthUser(request);
-      const [users, customers, sites, jobTypes, templates, syncRuns] = await Promise.all([
-        ctx.repos.auth.listUsers(actor.tenantId),
-        ctx.repos.master.listCustomers(actor.tenantId),
-        ctx.repos.master.listSites(actor.tenantId),
-        ctx.repos.master.listJobTypes(actor.tenantId),
-        ctx.repos.template.listTemplates(actor.tenantId),
-        ctx.repos.sync.listSyncRuns(actor.tenantId, 10),
-      ]);
+      const [users, customers, employees, sites, jobTypes, templates, runs, hemsResolved] =
+        await Promise.all([
+          ctx.repos.auth.listUsers(actor.tenantId),
+          ctx.repos.master.listCustomers(actor.tenantId),
+          ctx.repos.library.listEmployeeRecords(actor.tenantId),
+          ctx.repos.master.listSites(actor.tenantId),
+          ctx.repos.master.listJobTypes(actor.tenantId),
+          ctx.repos.template.listTemplates(actor.tenantId),
+          ctx.repos.sync.listSyncRuns(actor.tenantId, 10),
+          resolveTenantHemsConfig(ctx, actor.tenantId),
+        ]);
+
+      const customerIds = new Set(customers.map((c) => c.id));
+      const employeeIds = new Set(employees.map((e) => e.id));
+      const connectedCustomers = new Set(
+        users.filter((u) => u.customerId && customerIds.has(u.customerId)).map((u) => u.customerId!),
+      ).size;
+      const connectedEmployees = new Set(
+        users.filter((u) => u.employeeId && employeeIds.has(u.employeeId)).map((u) => u.employeeId!),
+      ).size;
 
       return {
         tenantId: actor.tenantId,
@@ -31,12 +60,15 @@ export async function registerAdminRoutes(app: FastifyInstance, ctx: ApiContext)
           users: users.length,
           activeUsers: users.filter((u) => u.isActive).length,
           customers: customers.length,
+          connectedCustomers,
+          employees: employees.length,
+          connectedEmployees,
           sites: sites.length,
           jobTypes: jobTypes.length,
           templates: templates.length,
         },
-        hemsSyncConfigured: Boolean(ctx.masterDataSyncProvider),
-        recentSyncRuns: syncRuns,
+        hemsSyncConfigured: Boolean(hemsResolved.config || ctx.masterDataSyncProvider),
+        recentSyncRuns: runs.map(serializeSyncRun),
       };
     },
   );
@@ -46,16 +78,40 @@ export async function registerAdminRoutes(app: FastifyInstance, ctx: ApiContext)
     { preHandler: requireRole('ops_lead', 'sys_admin') },
     async (request) => {
       const actor = getAuthUser(request);
-      if (!ctx.masterDataSyncProvider) {
-        throw serviceUnavailable('HEMS master-data sync provider is not configured');
+      const body = parseOrThrow(triggerSyncRequestSchema, request.body ?? {});
+      const resolved = await resolveTenantHemsConfig(ctx, actor.tenantId);
+
+      if (resolved.source === 'db' && resolved.config) {
+        const provider = new HemsEconSyncProvider({ db: ctx.db, hemsConfig: resolved.config });
+        const summary = await provider.sync(actor.tenantId, {
+          dryRun: body.dryRun,
+          activeWindowDays: body.activeWindowDays,
+        });
+        return {
+          result: { dryRun: summary.dryRun, summary: summary as unknown as Record<string, unknown> },
+        };
       }
 
-      const body = parseOrThrow(triggerSyncRequestSchema, request.body ?? {});
-      const result = await ctx.masterDataSyncProvider.sync(actor.tenantId, {
-        dryRun: body.dryRun,
-        activeWindowDays: body.activeWindowDays,
-      });
-      return { result };
+      if (ctx.masterDataSyncProvider) {
+        const result = await ctx.masterDataSyncProvider.sync(actor.tenantId, {
+          dryRun: body.dryRun,
+          activeWindowDays: body.activeWindowDays,
+        });
+        return { result };
+      }
+
+      if (resolved.config) {
+        const provider = new HemsEconSyncProvider({ db: ctx.db, hemsConfig: resolved.config });
+        const summary = await provider.sync(actor.tenantId, {
+          dryRun: body.dryRun,
+          activeWindowDays: body.activeWindowDays,
+        });
+        return {
+          result: { dryRun: summary.dryRun, summary: summary as unknown as Record<string, unknown> },
+        };
+      }
+
+      throw serviceUnavailable('HEMS master-data sync provider is not configured');
     },
   );
 
@@ -65,7 +121,7 @@ export async function registerAdminRoutes(app: FastifyInstance, ctx: ApiContext)
     async (request) => {
       const actor = getAuthUser(request);
       const runs = await ctx.repos.sync.listSyncRuns(actor.tenantId, 50);
-      return { runs };
+      return { runs: runs.map(serializeSyncRun) };
     },
   );
 
@@ -112,4 +168,6 @@ export async function registerAdminRoutes(app: FastifyInstance, ctx: ApiContext)
       };
     },
   );
+
+  await registerAdminHemsRoutes(app, ctx);
 }

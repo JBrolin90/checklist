@@ -49,19 +49,52 @@ export interface NotificationDto {
   createdAt: string;
 }
 
+export interface SyncSummaryDto {
+  source?: string;
+  dryRun?: boolean;
+  activeWindowDays?: number;
+  latestScheduleDate?: string | null;
+  jobTypes?: { total: number; upserted: number };
+  customers?: {
+    total: number;
+    active: number;
+    inactive: number;
+    upserted: number;
+    classifiedPrivate?: number;
+    classifiedCompany?: number;
+    unclassified?: number;
+  };
+  sites?: { total: number; upserted: number };
+  employees?: {
+    total: number;
+    active: number;
+    inactive: number;
+    upserted: number;
+    customerLinksUpserted?: number;
+  };
+}
+
 export interface SyncRunDto {
   id: string;
   tenantId: string;
   source: string;
+  externalSource?: string;
   dryRun: boolean;
   status: string;
+  summary?: SyncSummaryDto | null;
   startedAt: string;
   finishedAt: string | null;
-  customersSynced?: number;
-  sitesSynced?: number;
-  employeesSynced?: number;
-  jobTypesSynced?: number;
   errorMessage?: string | null;
+}
+
+export interface HemsConnectionSettingsDto {
+  host: string;
+  port: number;
+  database: string;
+  user: string;
+  hasPassword: boolean;
+  trustServerCertificate: boolean;
+  source: 'db' | 'env' | 'none';
 }
 
 export interface AdminOverviewResponse {
@@ -71,6 +104,9 @@ export interface AdminOverviewResponse {
     users: number;
     activeUsers: number;
     customers: number;
+    connectedCustomers: number;
+    employees: number;
+    connectedEmployees: number;
     sites: number;
     jobTypes: number;
     templates: number;
