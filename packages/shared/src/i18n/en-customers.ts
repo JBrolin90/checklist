@@ -204,4 +204,6 @@ export const enCustomersMessages = {
   'jobs.duplicateWarning': 'An active job is already scheduled for this premise, job type, date, and start time.',
   'jobs.confirmDelete': 'Delete this scheduled job?',
   'jobs.noActiveEmployees': 'No active employees found.',
+  'jobs.noAccountClickHint': 'No user account connected — cannot be dispatched yet. Click to create or link a user account.',
+  'jobs.connectAccountTitle': 'Connect User Account — {{name}}',
 } as const;

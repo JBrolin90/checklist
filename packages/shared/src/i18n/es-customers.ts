@@ -204,4 +204,6 @@ export const esCustomersMessages = {
   'jobs.duplicateWarning': 'Ya existe un trabajo activo para este local, tipo, fecha y hora de inicio.',
   'jobs.confirmDelete': '¿Eliminar este trabajo programado?',
   'jobs.noActiveEmployees': 'No se encontraron empleados activos.',
+  'jobs.noAccountClickHint': 'Sin cuenta de usuario vinculada — aún no se puede asignar. Haz clic para crear o vincular una cuenta.',
+  'jobs.connectAccountTitle': 'Vincular cuenta de usuario — {{name}}',
 } as const;

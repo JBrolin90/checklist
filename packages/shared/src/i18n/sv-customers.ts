@@ -204,4 +204,6 @@ export const svCustomersMessages = {
   'jobs.duplicateWarning': 'Ett aktivt uppdrag finns redan för denna lokal, uppdragstyp, datum och starttid.',
   'jobs.confirmDelete': 'Ta bort detta schemalagda uppdrag?',
   'jobs.noActiveEmployees': 'Inga aktiva medarbetare hittades.',
+  'jobs.noAccountClickHint': 'Inget användarkonto kopplat — kan inte tilldelas uppdrag ännu. Klicka för att skapa eller koppla ett användarkonto.',
+  'jobs.connectAccountTitle': 'Koppla användarkonto — {{name}}',
 } as const;

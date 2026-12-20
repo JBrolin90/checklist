@@ -11,6 +11,7 @@ import { libraryApi } from '../../api/library-endpoints.js';
 import type { CustomerDto, JobDto, JobTypeDto, SiteDto, UserDto } from '../../api/types.js';
 import { useLocale } from '../../context/LocaleContext.js';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh.js';
+import { EmployeeAccountConnectModal } from './EmployeeAccountConnectModal.js';
 import { JobChecklistModal } from './JobChecklistModal.js';
 import { JobCrewPicker } from './JobCrewPicker.js';
 import { JobsLiveMonitorCard } from './JobsLiveMonitorCard.js';
@@ -30,12 +31,11 @@ export function JobsDispatchPanel() {
   const [customers, setCustomers] = useState<CustomerDto[]>([]);
   const [jobTypes, setJobTypes] = useState<JobTypeDto[]>([]);
   const [addons, setAddons] = useState<ChecklistAddonDto[]>([]);
-  const [employees, setEmployees] = useState<UserDto[]>([]);
+  const [allUsers, setAllUsers] = useState<UserDto[]>([]);
   const [employeeRecords, setEmployeeRecords] = useState<EmployeeRecordDto[]>([]);
   const [schedules, setSchedules] = useState<SiteScheduleDto[]>([]);
   const [hints, setHints] = useState<SiteDispatchHintDto[]>([]);
   const [jobs, setJobs] = useState<JobDto[]>([]);
-
   const [siteId, setSiteId] = useState('');
   const [jobTypeId, setJobTypeId] = useState('');
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
@@ -44,6 +44,7 @@ export function JobsDispatchPanel() {
   const [monitorScope, setMonitorScope] = useState<'active' | 'date'>('active');
   const [monitorDate, setMonitorDate] = useState(() => localIsoDate());
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [connectingEmployeeId, setConnectingEmployeeId] = useState<string | null>(null);
   const [selectedCrew, setSelectedCrew] = useState<string[]>([]);
   const [proposal, setProposal] = useState<CrewProposal>({ userIds: [], source: null, uninvitedCleanerName: null });
   const [signoffOverride, setSignoffOverride] = useState<'default' | 'yes' | 'no'>('default');
@@ -52,24 +53,26 @@ export function JobsDispatchPanel() {
 
   const todayIso = useMemo(() => localIsoDate(), []);
   const nowHm = useMemo(() => localHmTime(), []);
-  const rankedSites = useMemo(() => rankSitesByClosestSchedule(sites, customers, schedules, todayIso, nowHm), [customers, nowHm, schedules, sites, todayIso]);
-  const crewCandidates = useMemo(() => buildCrewCandidates(employeeRecords, employees), [employeeRecords, employees]);
-  const hasDuplicateJob = useMemo(
-    () => hasActiveDuplicateJob(jobs, siteId, jobTypeId, scheduledDate, scheduledStartTime),
-    [jobTypeId, jobs, scheduledDate, scheduledStartTime, siteId],
+  const activeEmpUsers = useMemo(
+    () => allUsers.filter((u) => u.isActive && (u.roles?.includes('employee') || u.role === 'employee' || Boolean(u.employeeId))),
+    [allUsers],
   );
+  const rankedSites = useMemo(() => rankSitesByClosestSchedule(sites, customers, schedules, todayIso, nowHm), [customers, nowHm, schedules, sites, todayIso]);
+  const crewCandidates = useMemo(() => buildCrewCandidates(employeeRecords, activeEmpUsers), [employeeRecords, activeEmpUsers]);
+  const hasDuplicateJob = useMemo(() => hasActiveDuplicateJob(jobs, siteId, jobTypeId, scheduledDate, scheduledStartTime), [jobTypeId, jobs, scheduledDate, scheduledStartTime, siteId]);
   const hintBySite = useMemo(() => new Map(hints.map((h) => [h.siteId, h])), [hints]);
   const siteById = useMemo(() => new Map(sites.map((s) => [s.id, s])), [sites]);
   const customerById = useMemo(() => new Map(customers.map((c) => [c.id, c])), [customers]);
-  const employeeById = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
+  const employeeById = useMemo(() => new Map(activeEmpUsers.map((e) => [e.id, e])), [activeEmpUsers]);
   const jtById = useMemo(() => new Map(jobTypes.map((jt) => [jt.id, jt])), [jobTypes]);
+  const connectingEmployee = connectingEmployeeId ? (employeeRecords.find((e) => e.id === connectingEmployeeId) ?? null) : null;
 
   const applyProposalForSite = (
     nextSiteId: string,
     rankedList = rankedSites,
     custList = customers,
     jtList = jobTypes,
-    empList = employees,
+    empList = activeEmpUsers,
     empRecList = employeeRecords,
     hintMap = hintBySite,
   ) => {
@@ -90,35 +93,32 @@ export function JobsDispatchPanel() {
   const applyProposalRef = useRef(applyProposalForSite);
   applyProposalRef.current = applyProposalForSite;
 
-  const loadMaster = useCallback(async () => {
+  const loadMaster = useCallback(async (selectEmpId?: string) => {
     try {
       const [sRes, cRes, jtRes, adRes, uRes, schRes, empRecRes, hintRes] = await Promise.all([
-        api.listSites(),
-        api.listCustomers(),
-        api.listJobTypes(locale),
-        catalogApi.listAddons(locale),
-        api.listUsers('employee'),
-        libraryApi.listSiteSchedules(),
-        libraryApi.listEmployeeRecords(),
-        api.listSiteDispatchHints(),
+        api.listSites(), api.listCustomers(), api.listJobTypes(locale), catalogApi.listAddons(locale),
+        api.listUsers(), libraryApi.listSiteSchedules(), libraryApi.listEmployeeRecords(), api.listSiteDispatchHints(),
       ]);
-      const activeEmpUsers = uRes.users.filter((u) => u.isActive);
+      const nextActiveEmpUsers = uRes.users.filter((u) => u.isActive && (u.roles?.includes('employee') || u.role === 'employee' || Boolean(u.employeeId)));
       const activeSchedules = schRes.schedules.filter((r) => r.isActive);
       setSites(sRes.sites);
       setCustomers(cRes.customers);
       setJobTypes(jtRes.jobTypes);
       setAddons(adRes.addons);
-      setEmployees(activeEmpUsers);
+      setAllUsers(uRes.users);
       setEmployeeRecords(empRecRes.employees);
       setSchedules(activeSchedules);
       setHints(hintRes.hints);
-
+      if (selectEmpId) {
+        const linked = nextActiveEmpUsers.find((u) => u.employeeId === selectEmpId);
+        if (linked) setSelectedCrew((prev) => (prev.includes(linked.id) ? prev : [...prev, linked.id]));
+      }
       if (!initializedRef.current) {
         const nextRanked = rankSitesByClosestSchedule(sRes.sites, cRes.customers, activeSchedules, todayIso, nowHm);
         if (nextRanked[0]) {
           initializedRef.current = true;
           const nextHintMap = new Map(hintRes.hints.map((h) => [h.siteId, h]));
-          applyProposalRef.current(nextRanked[0].site.id, nextRanked, cRes.customers, jtRes.jobTypes, activeEmpUsers, empRecRes.employees, nextHintMap);
+          applyProposalRef.current(nextRanked[0].site.id, nextRanked, cRes.customers, jtRes.jobTypes, nextActiveEmpUsers, empRecRes.employees, nextHintMap);
         }
       }
     } catch (err) {
@@ -231,7 +231,7 @@ export function JobsDispatchPanel() {
           </label>
         </div>
 
-        <JobCrewPicker candidates={crewCandidates} selectedCrew={selectedCrew} proposedSet={proposedSet} proposal={proposal} onToggle={toggleEmployee} />
+        <JobCrewPicker candidates={crewCandidates} selectedCrew={selectedCrew} proposedSet={proposedSet} proposal={proposal} onToggle={toggleEmployee} onConnectAccount={(emp) => setConnectingEmployeeId(emp.id)} />
 
         {addons.length > 0 && (
           <div className="cl-stack" style={{ gap: 'var(--cl-space-1)' }}>
@@ -277,17 +277,17 @@ export function JobsDispatchPanel() {
         const site = job ? siteById.get(job.siteId) : undefined;
         const cust = site?.customerId ? customerById.get(site.customerId) : undefined;
         const jt = job ? jtById.get(job.jobTypeId) : undefined;
-        return (
-          <JobChecklistModal
-            jobId={selectedJobId}
-            siteName={site?.name}
-            customerName={cust?.name}
-            jobTypeName={jt?.translatedName ?? jt?.name}
-            usersById={employeeById}
-            onClose={() => setSelectedJobId(null)}
-          />
-        );
+        return <JobChecklistModal jobId={selectedJobId} siteName={site?.name} customerName={cust?.name} jobTypeName={jt?.translatedName ?? jt?.name} usersById={employeeById} onClose={() => setSelectedJobId(null)} />;
       })()}
+      {connectingEmployee && (
+        <EmployeeAccountConnectModal
+          employee={connectingEmployee}
+          users={allUsers}
+          onChanged={() => loadMaster(connectingEmployee.id)}
+          onError={setError}
+          onClose={() => setConnectingEmployeeId(null)}
+        />
+      )}
     </div>
   );
 }
