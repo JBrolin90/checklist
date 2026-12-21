@@ -46,11 +46,124 @@ export interface ApiNotification {
   id: string;
   tenantId: string;
   recipientRole: string;
-  customerId: string | null;
-  type: string;
-  message: string;
-  isRead: boolean;
+  kind?: string;
+  title?: string;
+  body?: string;
+  entityType?: string | null;
+  entityId?: string | null;
+  readAt?: string | null;
+  customerId?: string | null;
+  type?: string;
+  message?: string;
+  isRead?: boolean;
   createdAt: string;
+}
+
+export interface HealthResponse {
+  status: 'ok' | 'ready' | 'not_ready';
+  timestamp?: string;
+  error?: string;
+}
+
+export interface SyncFieldDiffDto {
+  field: string;
+  from: string | null;
+  to: string | null;
+}
+
+export interface SyncChangeItemDto {
+  externalId: string;
+  name: string;
+  action: 'create' | 'update';
+  fields?: SyncFieldDiffDto[];
+}
+
+export interface SyncGroupChangesDto {
+  created: SyncChangeItemDto[];
+  updated: SyncChangeItemDto[];
+  unchangedCount: number;
+}
+
+export interface SyncChangesReportDto {
+  jobTypes: SyncGroupChangesDto;
+  customers: SyncGroupChangesDto;
+  sites: SyncGroupChangesDto;
+  employees: SyncGroupChangesDto;
+}
+
+export interface SyncSummaryDto {
+  source?: string;
+  dryRun?: boolean;
+  latestScheduleDate?: string | null;
+  jobTypes?: { total: number; upserted: number };
+  customers?: {
+    total: number;
+    active: number;
+    inactive: number;
+    upserted: number;
+    classifiedPrivate?: number;
+    classifiedCompany?: number;
+    unclassified?: number;
+  };
+  sites?: { total: number; upserted: number };
+  employees?: {
+    total: number;
+    active: number;
+    inactive: number;
+    upserted: number;
+    customerLinksUpserted?: number;
+  };
+  changes?: SyncChangesReportDto;
+}
+
+export interface SyncRunDto {
+  id: string;
+  tenantId: string;
+  source: string;
+  externalSource?: string;
+  dryRun: boolean;
+  status: string;
+  summary?: SyncSummaryDto | null;
+  startedAt: string;
+  finishedAt: string | null;
+  errorMessage?: string | null;
+}
+
+export interface HemsConnectionSettingsDto {
+  host: string;
+  port: number;
+  database: string;
+  user: string;
+  hasPassword: boolean;
+  trustServerCertificate: boolean;
+  source: 'db' | 'env' | 'none';
+}
+
+export interface AdminOverviewResponse {
+  tenantId: string;
+  serverTimestamp: string;
+  counts: {
+    users: number;
+    activeUsers: number;
+    customers: number;
+    connectedCustomers: number;
+    employees: number;
+    connectedEmployees: number;
+    sites: number;
+    jobTypes: number;
+    templates: number;
+  };
+  hemsSyncConfigured: boolean;
+  recentSyncRuns: SyncRunDto[];
+}
+
+export interface RetentionRunSummary {
+  dryRun: boolean;
+  evaluatedAt: string;
+  warnedCustomerIds: string[];
+  inactivatedCustomerIds: string[];
+  purgedCustomerIds: string[];
+  deletedPhotoCount: number;
 }
 
 export interface InviteUserResult {
@@ -60,16 +173,16 @@ export interface InviteUserResult {
   expiresAt: string;
 }
 
-export type RoleScreenTarget = 'employee' | 'customer' | 'ops_lead';
+export type RoleScreenTarget = 'sys_admin' | 'ops_lead' | 'employee' | 'customer';
 
 /**
- * Maps an authenticated user's role to the primary mobile role-adaptive workspace.
- * Sys Admins use the Ops Lead mobile surface when signing in on a handheld device.
+ * Maps an authenticated user's role to its dedicated mobile workspace.
  */
 export function resolveRoleScreen(role: UserRole): RoleScreenTarget {
-  if (role === 'employee') return 'employee';
+  if (role === 'sys_admin') return 'sys_admin';
+  if (role === 'ops_lead') return 'ops_lead';
   if (role === 'customer') return 'customer';
-  return 'ops_lead';
+  return 'employee';
 }
 
 /**
@@ -80,7 +193,7 @@ export function resolveAvailableScreens(roles: readonly UserRole[]): RoleScreenT
   for (const role of roles) {
     seen.add(resolveRoleScreen(role));
   }
-  const order: RoleScreenTarget[] = ['ops_lead', 'employee', 'customer'];
+  const order: RoleScreenTarget[] = ['sys_admin', 'ops_lead', 'employee', 'customer'];
   return order.filter((target) => seen.has(target));
 }
 

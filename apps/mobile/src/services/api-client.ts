@@ -17,6 +17,7 @@ import type {
   UpdateUserRolesRequest,
   UserDto,
 } from '@checklist/shared';
+import { createAdminApi } from './admin-api';
 import { createOpsApi } from './ops-api';
 import type { ApiNotification, AuthMeResponse, AuthTokensPayload, InviteUserResult } from './types';
 
@@ -50,6 +51,7 @@ export class MobileApiClient {
   private readonly onTokensUpdated?: ApiClientConfig['onTokensUpdated'];
   private readonly onAuthExpired?: ApiClientConfig['onAuthExpired'];
   readonly ops: ReturnType<typeof createOpsApi>;
+  readonly admin: ReturnType<typeof createAdminApi>;
 
   constructor(config: ApiClientConfig = {}) {
     this.baseUrl = (config.baseUrl ?? DEFAULT_API_BASE_URL).replace(/\/+$/, '');
@@ -57,6 +59,7 @@ export class MobileApiClient {
     this.onTokensUpdated = config.onTokensUpdated;
     this.onAuthExpired = config.onAuthExpired;
     this.ops = createOpsApi((path, init) => this.request(path, init));
+    this.admin = createAdminApi((path, init) => this.request(path, init));
   }
 
   getBaseUrl(): string { return this.baseUrl; }

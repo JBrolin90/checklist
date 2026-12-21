@@ -11,6 +11,7 @@ import { CustomerJobsScreen } from './src/screens/CustomerJobsScreen';
 import { EmployeeHomeScreen } from './src/screens/EmployeeHomeScreen';
 import { EmployeeJobScreen } from './src/screens/EmployeeJobScreen';
 import { OpsLeadScreen } from './src/screens/OpsLeadScreen';
+import { SysAdminScreen } from './src/screens/SysAdminScreen';
 import { DEFAULT_API_BASE_URL, MobileApiClient } from './src/services/api-client';
 import { secureStorage } from './src/services/secure-storage';
 import { resolveAvailableScreens, resolveRoleScreen, type AuthSessionUser, type RoleScreenTarget } from './src/services/types';
@@ -141,13 +142,15 @@ function MobileAppShell() {
   const target: RoleScreenTarget =
     selectedScreen && availableScreens.includes(selectedScreen) ? selectedScreen : fallbackTarget;
   const headerTitle =
-    target === 'employee'
-      ? activeEmployeeJob
-        ? `Job #${activeEmployeeJob.id.slice(0, 8)}`
-        : t(locale, 'nav.myJobs')
-      : target === 'customer'
-        ? t(locale, 'customer.liveProgress')
-        : t(locale, 'opsLead.liveMonitor');
+    target === 'sys_admin'
+      ? t(locale, 'nav.admin')
+      : target === 'employee'
+        ? activeEmployeeJob
+          ? `Job #${activeEmployeeJob.id.slice(0, 8)}`
+          : t(locale, 'nav.myJobs')
+        : target === 'customer'
+          ? t(locale, 'customer.liveProgress')
+          : t(locale, 'opsLead.liveMonitor');
 
   return (
     <View style={styles.root}>
@@ -172,11 +175,13 @@ function MobileAppShell() {
             {availableScreens.map((screen) => {
               const active = screen === target;
               const label =
-                screen === 'employee'
-                  ? t(locale, 'role.employee')
-                  : screen === 'customer'
-                    ? t(locale, 'role.customer')
-                    : t(locale, 'role.ops_lead');
+                screen === 'sys_admin'
+                  ? t(locale, 'role.sys_admin')
+                  : screen === 'employee'
+                    ? t(locale, 'role.employee')
+                    : screen === 'customer'
+                      ? t(locale, 'role.customer')
+                      : t(locale, 'role.ops_lead');
               return (
                 <Pressable
                   key={screen}
@@ -197,7 +202,14 @@ function MobileAppShell() {
           </View>
         </View>
       ) : null}
-      {target === 'employee' ? (
+      {target === 'sys_admin' ? (
+        <SysAdminScreen
+          api={api}
+          locale={locale}
+          currentUserId={user.id}
+          onRolesUpdated={() => void refreshMe()}
+        />
+      ) : target === 'employee' ? (
         activeEmployeeJob ? (
           <EmployeeJobScreen
             api={api}

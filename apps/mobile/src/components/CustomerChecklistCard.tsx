@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   formatDwellingType,
+  formatScheduleRule,
   t,
   type ChecklistTemplateDto,
   type CustomerDto,
   type SiteDto,
   type SiteResolvedChecklistResponseDto,
+  type SiteScheduleDto,
   type SupportedLocale,
 } from '@checklist/shared';
 import { colors, radii, spacing, typography } from '@checklist/ui-design';
@@ -20,6 +22,8 @@ export interface CustomerChecklistCardProps {
   customers: CustomerDto[];
   sites: SiteDto[];
   templates: ChecklistTemplateDto[];
+  schedules?: SiteScheduleDto[];
+  initialSiteId?: string;
   onUpdated: () => void;
 }
 
@@ -29,16 +33,22 @@ export function CustomerChecklistCard({
   customers,
   sites,
   templates,
+  schedules = [],
+  initialSiteId,
   onUpdated,
 }: CustomerChecklistCardProps) {
   const { tokens, cardStyle } = usePlatformTheme();
   const [query, setQuery] = useState('');
   const [activeOnly, setActiveOnly] = useState(true);
-  const [selectedSiteId, setSelectedSiteId] = useState('');
+  const [selectedSiteId, setSelectedSiteId] = useState(initialSiteId ?? '');
   const [resolved, setResolved] = useState<SiteResolvedChecklistResponseDto | null>(null);
   const [sectionInput, setSectionInput] = useState('');
   const [textInput, setTextInput] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialSiteId) setSelectedSiteId(initialSiteId);
+  }, [initialSiteId]);
 
   const custMap = useMemo(() => new Map(customers.map((c) => [c.id, c])), [customers]);
   const activeTemplates = useMemo(() => templates.filter((tpl) => tpl.isActive !== false), [templates]);
@@ -179,6 +189,14 @@ export function CustomerChecklistCard({
               {selectedSite.areaSqm ? `${selectedSite.areaSqm} m²` : ''}
             </Text>
           ) : null}
+          {schedules
+            .filter((sc) => sc.siteId === selectedSite.id && sc.isActive)
+            .map((sc) => (
+              <Text key={sc.id} style={styles.metaSub}>
+                {sc.jobTypeName ? `${sc.jobTypeName}: ` : ''}
+                {formatScheduleRule(sc, locale)}
+              </Text>
+            ))}
         </View>
       ) : null}
 

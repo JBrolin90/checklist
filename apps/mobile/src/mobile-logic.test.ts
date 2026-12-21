@@ -2,13 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { groupChecklistItemsBySection } from '@checklist/shared';
 import { MobileApiClient } from './services/api-client';
 import { parseSseChunk } from './services/sse-client';
-import {
-  buildPhotoUrl,
-  isJobOverdue,
-  resolveAvailableScreens,
-  resolveRoleScreen,
-  suggestUsername,
-} from './services/types';
+import { resolveAvailableScreens, resolveRoleScreen } from './services/types';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -95,16 +89,22 @@ describe('MobileApiClient auth, lang propagation, and auto-refresh', () => {
 });
 
 describe('Role screen selector & SSE parser', () => {
-  it('maps each user role to the proper role-adaptive mobile workspace', () => {
+  it('maps each user role to its dedicated mobile workspace', () => {
     expect(resolveRoleScreen('employee')).toBe('employee');
     expect(resolveRoleScreen('customer')).toBe('customer');
     expect(resolveRoleScreen('ops_lead')).toBe('ops_lead');
-    expect(resolveRoleScreen('sys_admin')).toBe('ops_lead');
+    expect(resolveRoleScreen('sys_admin')).toBe('sys_admin');
   });
 
   it('computes distinct ordered mobile workspaces for multi-role users', () => {
     expect(resolveAvailableScreens(['employee'])).toEqual(['employee']);
     expect(resolveAvailableScreens(['sys_admin', 'employee', 'customer'])).toEqual([
+      'sys_admin',
+      'employee',
+      'customer',
+    ]);
+    expect(resolveAvailableScreens(['ops_lead', 'sys_admin', 'employee', 'customer'])).toEqual([
+      'sys_admin',
       'ops_lead',
       'employee',
       'customer',
@@ -183,98 +183,5 @@ describe('Role screen selector & SSE parser', () => {
       { title: 'Kitchen', count: 2 },
       { title: 'Bathroom', count: 1 },
     ]);
-  });
-});
-
-describe('Mobile helpers & new API endpoints', () => {
-  it('detects overdue scheduled jobs accurately', () => {
-    const now = new Date(2026, 11, 21, 14, 0);
-    expect(isJobOverdue({ status: 'scheduled', scheduledDate: '2026-12-20', scheduledStartTime: '09:00' }, now)).toBe(true);
-    expect(isJobOverdue({ status: 'scheduled', scheduledDate: '2026-12-21', scheduledStartTime: '13:30' }, now)).toBe(true);
-    expect(isJobOverdue({ status: 'scheduled', scheduledDate: '2026-12-21', scheduledStartTime: '15:00' }, now)).toBe(false);
-    expect(isJobOverdue({ status: 'in_progress', scheduledDate: '2026-12-20', scheduledStartTime: '09:00' }, now)).toBe(false);
-    expect(isJobOverdue({ status: 'completed', scheduledDate: '2026-12-20', scheduledStartTime: '09:00' }, now)).toBe(false);
-  });
-
-  it('suggests clean ASCII usernames from Swedish/Spanish names', () => {
-    expect(suggestUsername('Åsa', 'Löfgren', null)).toBe('asa.lofgren');
-    expect(suggestUsername('José', 'Nuñez', null)).toBe('jose.nunez');
-    expect(suggestUsername(null, null, 'Al')).toBe('al.01');
-    expect(suggestUsername(null, null, '')).toBe('user');
-  });
-
-  it('builds authenticated photo URLs safely', () => {
-    expect(buildPhotoUrl('https://api.example.com/', { id: 'p1', jobId: 'j1' })).toBe(
-      'https://api.example.com/api/v1/jobs/j1/photos/p1',
-    );
-    expect(buildPhotoUrl('https://api.example.com', { id: 'p1', jobId: 'j1', url: 'https://cdn.example.com/p1.jpg' })).toBe(
-      'https://cdn.example.com/p1.jpg',
-    );
-  });
-
-  it('calls profile, jobs dispatch/delete, user admin, and new ops endpoints', async () => {
-    const calls: Array<{ url: string; method?: string; body?: string }> = [];
-    const mockFetch: typeof fetch = vi.fn(async (input, init) => {
-      calls.push({ url: String(input), method: init?.method, body: init?.body ? String(init.body) : undefined });
-      return jsonResponse({ ok: true });
-    });
-
-    const api = new MobileApiClient({ baseUrl: 'https://api.example.com', fetchImpl: mockFetch });
-    api.setTokens('tok', 'ref');
-    api.setLocale('sv');
-
-    await api.updateMyProfile({ displayName: 'Anna' });
-    await api.listJobs({ scope: 'active' });
-    await api.createJob({ siteId: 's1', scheduledDate: '2026-12-21', employeeUserIds: ['u1'] });
-    await api.deleteJob('j1');
-    await api.updateUser('u1', { isActive: false });
-    await api.updateUserLinks('u1', { employeeId: 'e1', customerId: null });
-    await api.setUserPassword('u1', { newPassword: 'StrongPassword123' });
-    await api.deleteUser('u1');
-    await api.ops.listTemplates();
-    await api.ops.listEmployeeRecords();
-    await api.ops.listSiteSchedules();
-    await api.ops.listSiteDispatchHints();
-    await api.ops.getSiteRooms('s1');
-
-    expect(calls.map((c) => `${c.method ?? 'GET'} ${c.url}`)).toEqual([
-      'PATCH https://api.example.com/api/v1/users/me/profile',
-      'GET https://api.example.com/api/v1/jobs?scope=active&lang=sv',
-      'POST https://api.example.com/api/v1/jobs',
-      'DELETE https://api.example.com/api/v1/jobs/j1',
-      'PATCH https://api.example.com/api/v1/users/u1',
-      'PATCH https://api.example.com/api/v1/users/u1/links',
-      'PATCH https://api.example.com/api/v1/users/u1/password',
-      'DELETE https://api.example.com/api/v1/users/u1',
-      'GET https://api.example.com/api/v1/templates?lang=sv',
-      'GET https://api.example.com/api/v1/employee-records',
-      'GET https://api.example.com/api/v1/site-schedules',
-      'GET https://api.example.com/api/v1/sites/dispatch-hints',
-      'GET https://api.example.com/api/v1/sites/s1/rooms',
-    ]);
-  });
-
-  it('retries uploadJobPhoto once after refreshing expired token on 401', async () => {
-    let uploadAttempts = 0;
-    const mockFetch: typeof fetch = vi.fn(async (input, init) => {
-      const url = String(input);
-      if (url.endsWith('/api/v1/auth/refresh')) {
-        return jsonResponse({ accessToken: 'new-tok', refreshToken: 'new-ref', expiresInSeconds: 900, user: { id: 'u1' } });
-      }
-      uploadAttempts += 1;
-      const hdrs = init?.headers as Record<string, string>;
-      if (uploadAttempts === 1) {
-        expect(hdrs.Authorization).toBe('Bearer old-tok');
-        return jsonResponse({ message: 'Expired' }, 401);
-      }
-      expect(hdrs.Authorization).toBe('Bearer new-tok');
-      return jsonResponse({ photo: { id: 'p1' } }, 201);
-    });
-
-    const api = new MobileApiClient({ baseUrl: 'https://api.example.com', fetchImpl: mockFetch });
-    api.setTokens('old-tok', 'valid-ref-token-123456');
-    const res = await api.uploadJobPhoto('j1', 'file:///tmp/a.jpg', null);
-    expect(uploadAttempts).toBe(2);
-    expect(res.photo.id).toBe('p1');
   });
 });

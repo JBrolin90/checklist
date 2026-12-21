@@ -43,7 +43,7 @@ export function UsersRolesListCard({
 
   return (
     <View style={[styles.card, cardStyle]}>
-      <Text style={styles.cardTitle}>{t(locale, 'users.roles')}</Text>
+      <Text style={styles.cardTitle}>{t(locale, 'nav.users')}</Text>
       {users.length === 0 ? (
         <Text style={styles.muted}>{t(locale, 'common.empty')}</Text>
       ) : (
