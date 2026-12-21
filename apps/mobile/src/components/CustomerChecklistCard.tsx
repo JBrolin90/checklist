@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
+  formatDwellingType,
   t,
   type ChecklistTemplateDto,
   type CustomerDto,
@@ -11,6 +12,7 @@ import {
 import { colors, radii, spacing, typography } from '@checklist/ui-design';
 import { usePlatformTheme } from '../hooks/usePlatformTheme';
 import type { MobileApiClient } from '../services/api-client';
+import { CustomerTypeBadge } from './StatusBadge';
 
 export interface CustomerChecklistCardProps {
   api: MobileApiClient;
@@ -30,18 +32,34 @@ export function CustomerChecklistCard({
   onUpdated,
 }: CustomerChecklistCardProps) {
   const { tokens, cardStyle } = usePlatformTheme();
-  const [selectedSiteId, setSelectedSiteId] = useState(sites[0]?.id ?? '');
+  const [query, setQuery] = useState('');
+  const [activeOnly, setActiveOnly] = useState(true);
+  const [selectedSiteId, setSelectedSiteId] = useState('');
   const [resolved, setResolved] = useState<SiteResolvedChecklistResponseDto | null>(null);
   const [sectionInput, setSectionInput] = useState('');
   const [textInput, setTextInput] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!selectedSiteId && sites[0]?.id) setSelectedSiteId(sites[0].id);
-  }, [selectedSiteId, sites]);
+  const custMap = useMemo(() => new Map(customers.map((c) => [c.id, c])), [customers]);
+  const activeTemplates = useMemo(() => templates.filter((tpl) => tpl.isActive !== false), [templates]);
+
+  const filteredSites = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return sites
+      .filter((s) => {
+        const cust = s.customerId ? custMap.get(s.customerId) : undefined;
+        if (activeOnly && cust && cust.status !== 'active') return false;
+        if (!q) return true;
+        return `${s.name} ${s.address ?? ''} ${cust?.name ?? ''}`.toLowerCase().includes(q);
+      })
+      .slice(0, 10);
+  }, [sites, custMap, query, activeOnly]);
 
   const loadResolved = useCallback(async () => {
-    if (!selectedSiteId) return;
+    if (!selectedSiteId) {
+      setResolved(null);
+      return;
+    }
     setError(null);
     try {
       setResolved(await api.ops.getSiteResolvedChecklist(selectedSiteId));
@@ -92,7 +110,8 @@ export function CustomerChecklistCard({
     await loadResolved();
   };
 
-  const custMap = new Map(customers.map((c) => [c.id, c]));
+  const selectedSite = sites.find((s) => s.id === selectedSiteId) ?? null;
+  const selectedCustomer = selectedSite?.customerId ? custMap.get(selectedSite.customerId) : undefined;
   const subtractByTarget = new Map(
     (resolved?.overrides ?? [])
       .filter((o) => o.overrideType === 'subtract' && o.targetTemplateItemId)
@@ -105,23 +124,63 @@ export function CustomerChecklistCard({
       <Text style={styles.title}>{t(locale, 'opsLead.customizeChecklist')}</Text>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-      <View style={styles.chips}>
-        {sites.map((site) => (
-          <Pressable
-            key={site.id}
-            onPress={() => setSelectedSiteId(site.id)}
-            style={[
-              styles.chip,
-              site.id === selectedSiteId && styles.chipActive,
-              { minHeight: tokens.minTouchTarget },
-            ]}
-          >
-            <Text style={[styles.chipText, site.id === selectedSiteId && styles.chipTextActive]}>
-              {(site.customerId ? custMap.get(site.customerId)?.name : undefined) ?? ''} · {site.name}
-            </Text>
-          </Pressable>
-        ))}
+      <View style={styles.filterRow}>
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t(locale, 'premise.searchPlaceholder')}
+          placeholderTextColor={colors.text.muted}
+          style={[styles.input, styles.searchInput, { minHeight: tokens.minTouchTarget }]}
+        />
+        <Pressable
+          onPress={() => setActiveOnly((prev) => !prev)}
+          style={[styles.chip, activeOnly && styles.chipActive, { minHeight: tokens.minTouchTarget }]}
+        >
+          <Text style={[styles.chipText, activeOnly && styles.chipTextActive]}>
+            {t(locale, activeOnly ? 'customer.statusActiveOnly' : 'customer.statusAll')}
+          </Text>
+        </Pressable>
       </View>
+
+      <View style={styles.chips}>
+        {filteredSites.map((site) => {
+          const cust = site.customerId ? custMap.get(site.customerId) : undefined;
+          const active = site.id === selectedSiteId;
+          return (
+            <Pressable
+              key={site.id}
+              onPress={() => setSelectedSiteId(site.id)}
+              style={[styles.chip, active && styles.chipActive]}
+            >
+              <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                {cust ? `${cust.name} · ` : `${t(locale, 'premise.unassigned')} · `}
+                {site.name}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {selectedSite ? (
+        <View style={styles.metaBox}>
+          <Text style={styles.metaTitle}>
+            {selectedSite.name}
+            {selectedCustomer ? ` — ${selectedCustomer.name}` : ''}
+          </Text>
+          <CustomerTypeBadge
+            customerType={selectedCustomer?.customerType}
+            isRutEligible={selectedSite.isRutEligible ?? selectedCustomer?.isRutEligible}
+            locale={locale}
+          />
+          {selectedSite.dwellingType || selectedSite.areaSqm ? (
+            <Text style={styles.metaSub}>
+              {selectedSite.dwellingType ? formatDwellingType(selectedSite.dwellingType, locale) : ''}
+              {selectedSite.dwellingType && selectedSite.areaSqm ? ' · ' : ''}
+              {selectedSite.areaSqm ? `${selectedSite.areaSqm} m²` : ''}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
 
       {resolved ? (
         <>
@@ -133,15 +192,13 @@ export function CustomerChecklistCard({
             >
               <Text style={styles.chipText}>Default</Text>
             </Pressable>
-            {templates.map((tpl) => {
+            {activeTemplates.map((tpl) => {
               const active = resolved.site.baseTemplateId === tpl.id;
               return (
-                <Pressable
-                  key={tpl.id}
-                  onPress={() => void selectBaseTemplate(tpl.id)}
-                  style={[styles.chip, active && styles.chipActive]}
-                >
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{tpl.name}</Text>
+                <Pressable key={tpl.id} onPress={() => void selectBaseTemplate(tpl.id)} style={[styles.chip, active && styles.chipActive]}>
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                    {tpl.translatedName ?? tpl.name}
+                  </Text>
                 </Pressable>
               );
             })}
@@ -155,10 +212,7 @@ export function CustomerChecklistCard({
                   {item.sectionName ? `[${item.sectionName}] ` : ''}
                   {item.sourceText}
                 </Text>
-                <Pressable
-                  onPress={() => void toggleBaseItem(item.id, excludedId)}
-                  style={styles.smallBtn}
-                >
+                <Pressable onPress={() => void toggleBaseItem(item.id, excludedId)} style={styles.smallBtn}>
                   <Text style={styles.smallBtnText}>
                     {excludedId ? t(locale, 'opsLead.restoreItem') : t(locale, 'opsLead.subtractItem')}
                   </Text>
@@ -173,34 +227,15 @@ export function CustomerChecklistCard({
                 + {ov.sectionName ? `[${ov.sectionName}] ` : ''}
                 {ov.sourceText}
               </Text>
-              <Pressable
-                onPress={() => void api.ops.deleteSiteOverride(ov.id).then(loadResolved)}
-                style={styles.smallBtn}
-              >
+              <Pressable onPress={() => void api.ops.deleteSiteOverride(ov.id).then(loadResolved)} style={styles.smallBtn}>
                 <Text style={styles.smallBtnText}>{t(locale, 'common.delete')}</Text>
               </Pressable>
             </View>
           ))}
 
-          <TextInput
-            value={sectionInput}
-            onChangeText={setSectionInput}
-            placeholder={`${t(locale, 'opsLead.sectionName')} (optional)`}
-            placeholderTextColor={colors.text.muted}
-            style={styles.input}
-          />
-          <TextInput
-            value={textInput}
-            onChangeText={setTextInput}
-            placeholder={t(locale, 'opsLead.addItem')}
-            placeholderTextColor={colors.text.muted}
-            style={styles.input}
-          />
-          <Pressable
-            onPress={() => void addCustomItem()}
-            disabled={!resolved.effectiveTemplate || !textInput.trim()}
-            style={[styles.addBtn, { minHeight: tokens.minTouchTarget }]}
-          >
+          <TextInput value={sectionInput} onChangeText={setSectionInput} placeholder={`${t(locale, 'opsLead.sectionName')} (optional)`} placeholderTextColor={colors.text.muted} style={styles.input} />
+          <TextInput value={textInput} onChangeText={setTextInput} placeholder={t(locale, 'opsLead.addItem')} placeholderTextColor={colors.text.muted} style={styles.input} />
+          <Pressable onPress={() => void addCustomItem()} disabled={!resolved.effectiveTemplate || !textInput.trim()} style={[styles.addBtn, { minHeight: tokens.minTouchTarget }]}>
             <Text style={styles.addBtnText}>{t(locale, 'opsLead.addItem')}</Text>
           </Pressable>
         </>
@@ -214,7 +249,12 @@ const styles = StyleSheet.create({
   title: { fontSize: typography.scale.md.fontSize, fontWeight: typography.fontWeights.bold, color: colors.text.primary },
   label: { fontSize: typography.scale.xs.fontSize, color: colors.text.secondary, fontWeight: typography.fontWeights.semibold },
   errorText: { color: colors.status.danger.fg, fontSize: typography.scale.sm.fontSize },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  filterRow: { flexDirection: 'row', gap: spacing[2], alignItems: 'center' },
+  searchInput: { flex: 1 },
+  metaBox: { backgroundColor: colors.surface.surfaceSubtle, borderRadius: radii.md, padding: spacing[3], gap: spacing[1] },
+  metaTitle: { fontSize: typography.scale.sm.fontSize, fontWeight: typography.fontWeights.semibold, color: colors.text.primary },
+  metaSub: { fontSize: typography.scale.xs.fontSize, color: colors.text.secondary },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[1] },
   chip: { paddingHorizontal: spacing[3], paddingVertical: spacing[1], borderRadius: radii.full, borderWidth: 1, borderColor: colors.border.default, justifyContent: 'center' },
   chipActive: { backgroundColor: colors.accent.primaryMuted, borderColor: colors.accent.primary },
   chipText: { fontSize: typography.scale.xs.fontSize, color: colors.text.secondary },

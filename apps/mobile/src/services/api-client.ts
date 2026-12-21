@@ -1,7 +1,10 @@
 import type {
   ActivateAccountRequest,
+  AdminSetPasswordRequest,
+  AdminUpdateUserRequest,
   ClockEventMetadata,
   CreateJobNoteRequest,
+  CreateJobRequest,
   CustomerDto,
   InviteUserRequest,
   JobDto,
@@ -10,11 +13,12 @@ import type {
   LoginRequest,
   SupportedLocale,
   TimeEntryDto,
+  UpdateOwnProfileRequest,
   UpdateUserRolesRequest,
   UserDto,
 } from '@checklist/shared';
 import { createOpsApi } from './ops-api';
-import type { ApiNotification, AuthSessionUser, AuthTokensPayload, InviteUserResult } from './types';
+import type { ApiNotification, AuthMeResponse, AuthTokensPayload, InviteUserResult } from './types';
 
 export interface ApiClientConfig {
   baseUrl?: string;
@@ -140,67 +144,87 @@ export class MobileApiClient {
   login(payload: LoginRequest): Promise<AuthTokensPayload> {
     return this.request<AuthTokensPayload>('/api/v1/auth/login', { method: 'POST', body: payload, auth: false });
   }
-
   activate(payload: ActivateAccountRequest): Promise<AuthTokensPayload> {
     return this.request<AuthTokensPayload>('/api/v1/auth/activate', { method: 'POST', body: payload, auth: false });
   }
-
   logout(): Promise<void> {
-    const body = this.refreshToken ? { refreshToken: this.refreshToken } : {};
-    return this.request<void>('/api/v1/auth/logout', { method: 'POST', body });
+    return this.request<void>('/api/v1/auth/logout', {
+      method: 'POST',
+      body: this.refreshToken ? { refreshToken: this.refreshToken } : {},
+    });
   }
-
-  me(): Promise<{ user: AuthSessionUser }> {
-    return this.request<{ user: AuthSessionUser }>('/api/v1/auth/me');
-  }
-
+  me(): Promise<AuthMeResponse> { return this.request<AuthMeResponse>('/api/v1/auth/me'); }
   updateMyLocale(preferredLanguage: SupportedLocale): Promise<{ preferredLanguage: SupportedLocale | null }> {
     return this.request('/api/v1/users/me/preferences', { method: 'PATCH', body: { preferredLanguage } });
+  }
+  updateMyProfile(payload: UpdateOwnProfileRequest): Promise<{ user: UserDto }> {
+    return this.request('/api/v1/users/me/profile', { method: 'PATCH', body: payload });
   }
 
   getMyJobsToday(date?: string): Promise<{ viewerLanguage: SupportedLocale; serverTimestamp: string; jobs: JobDto[] }> {
     const q = date ? `?date=${encodeURIComponent(date)}` : '';
     return this.request(`/api/v1/my-jobs/today${q}`, { includeLang: true });
   }
-
-  listJobs(date?: string): Promise<{ serverTimestamp: string; jobs: JobDto[] }> {
-    const q = date ? `?date=${encodeURIComponent(date)}` : '';
+  listJobs(arg?: string | { date?: string; scope?: 'date' | 'active' }): Promise<{ serverTimestamp: string; jobs: JobDto[] }> {
+    const params: string[] = [];
+    if (typeof arg === 'string' && arg) {
+      params.push(`date=${encodeURIComponent(arg)}`);
+    } else if (arg && typeof arg === 'object') {
+      if (arg.date) params.push(`date=${encodeURIComponent(arg.date)}`);
+      if (arg.scope) params.push(`scope=${encodeURIComponent(arg.scope)}`);
+    }
+    const q = params.length > 0 ? `?${params.join('&')}` : '';
     return this.request(`/api/v1/jobs${q}`, { includeLang: true });
   }
-
   getJobDetail(jobId: string): Promise<{ viewerLanguage: SupportedLocale; job: JobDto }> {
-    return this.request(`/api/v1/jobs/${jobId}`, { includeLang: true });
+    return this.request(`/api/v1/jobs/${encodeURIComponent(jobId)}`, { includeLang: true });
   }
-
+  createJob(payload: CreateJobRequest): Promise<{ job: JobDto }> {
+    return this.request('/api/v1/jobs', { method: 'POST', body: payload });
+  }
+  deleteJob(jobId: string): Promise<{ deleted: boolean; jobId: string }> {
+    return this.request(`/api/v1/jobs/${encodeURIComponent(jobId)}`, { method: 'DELETE' });
+  }
   toggleChecklistItem(jobId: string, itemId: string, isCompleted: boolean): Promise<unknown> {
-    return this.request(`/api/v1/jobs/${jobId}/items/${itemId}`, { method: 'PATCH', body: { isCompleted } });
+    return this.request(`/api/v1/jobs/${encodeURIComponent(jobId)}/items/${encodeURIComponent(itemId)}`, {
+      method: 'PATCH',
+      body: { isCompleted },
+    });
   }
-
   addJobNote(jobId: string, payload: CreateJobNoteRequest): Promise<{ note: JobNoteDto }> {
-    return this.request(`/api/v1/jobs/${jobId}/notes`, { method: 'POST', body: payload, includeLang: true });
+    return this.request(`/api/v1/jobs/${encodeURIComponent(jobId)}/notes`, {
+      method: 'POST',
+      body: payload,
+      includeLang: true,
+    });
   }
-
   recordTimeAction(jobId: string, action: 'start' | 'stop', metadata: ClockEventMetadata = { source: 'manual_mobile' }): Promise<{ timeEntry: TimeEntryDto }> {
-    return this.request(`/api/v1/jobs/${jobId}/time`, { method: 'POST', body: { action, metadata } });
+    return this.request(`/api/v1/jobs/${encodeURIComponent(jobId)}/time`, { method: 'POST', body: { action, metadata } });
   }
-
   signOffJob(jobId: string, comment?: string): Promise<{ job: JobDto }> {
-    return this.request(`/api/v1/jobs/${jobId}/signoff`, { method: 'POST', body: comment ? { comment } : {} });
+    return this.request(`/api/v1/jobs/${encodeURIComponent(jobId)}/signoff`, { method: 'POST', body: comment ? { comment } : {} });
   }
 
-  async uploadJobPhoto(jobId: string, fileUri: string, jobChecklistItemId?: string | null): Promise<{ photo: JobPhotoDto }> {
+  async uploadJobPhoto(
+    jobId: string,
+    fileUri: string,
+    jobChecklistItemId?: string | null,
+    allowRetry = true,
+  ): Promise<{ photo: JobPhotoDto }> {
     const form = new FormData();
     form.append('file', { uri: fileUri, name: 'exception.jpg', type: 'image/jpeg' } as unknown as Blob);
     if (jobChecklistItemId) form.append('jobChecklistItemId', jobChecklistItemId);
-
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (this.accessToken) headers.Authorization = `Bearer ${this.accessToken}`;
-
-    const res = await this.fetchImpl(this.buildUrl(`/api/v1/jobs/${jobId}/photos`), {
+    const res = await this.fetchImpl(this.buildUrl(`/api/v1/jobs/${encodeURIComponent(jobId)}/photos`), {
       method: 'POST',
       headers,
       body: form,
     });
+    if (res.status === 401 && allowRetry && (await this.tryRefresh())) {
+      return this.uploadJobPhoto(jobId, fileUri, jobChecklistItemId, false);
+    }
+    if (res.status === 401) await this.onAuthExpired?.();
     if (!res.ok) throw new ApiError(res.status, `Photo upload failed (${res.status})`);
     return (await res.json()) as { photo: JobPhotoDto };
   }
@@ -211,10 +235,19 @@ export class MobileApiClient {
   inviteUser(payload: InviteUserRequest): Promise<InviteUserResult> {
     return this.request('/api/v1/auth/invite', { method: 'POST', body: payload });
   }
+  updateUser(userId: string, payload: AdminUpdateUserRequest): Promise<{ user: UserDto }> {
+    return this.request(`/api/v1/users/${encodeURIComponent(userId)}`, { method: 'PATCH', body: payload });
+  }
   updateUserRoles(userId: string, payload: UpdateUserRolesRequest): Promise<{ user: UserDto }> {
-    return this.request(`/api/v1/users/${encodeURIComponent(userId)}/roles`, {
-      method: 'PATCH',
-      body: payload,
-    });
+    return this.request(`/api/v1/users/${encodeURIComponent(userId)}/roles`, { method: 'PATCH', body: payload });
+  }
+  updateUserLinks(userId: string, payload: { customerId?: string | null; employeeId?: string | null }): Promise<{ user: UserDto }> {
+    return this.request(`/api/v1/users/${encodeURIComponent(userId)}/links`, { method: 'PATCH', body: payload });
+  }
+  setUserPassword(userId: string, payload: AdminSetPasswordRequest): Promise<{ updated: boolean; userId: string }> {
+    return this.request(`/api/v1/users/${encodeURIComponent(userId)}/password`, { method: 'PATCH', body: payload });
+  }
+  deleteUser(userId: string): Promise<{ deleted: boolean; userId: string }> {
+    return this.request(`/api/v1/users/${encodeURIComponent(userId)}`, { method: 'DELETE' });
   }
 }

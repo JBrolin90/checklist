@@ -2,7 +2,7 @@
 title: Android App Build & Sideloading Guide
 pillar: deployments
 status: active
-updated: 2026-12-12
+updated: 2026-12-21
 sources:
   - apps/mobile/package.json
   - apps/mobile/app.json
@@ -34,7 +34,7 @@ npm run build:android:apk --workspace=@checklist/mobile
 ```
 This bakes `EXPO_PUBLIC_API_URL=https://sincera.casacam.net`, runs `expo prebuild --platform android --no-install`, and executes `./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a` → outputting `apps/mobile/android/app/build/outputs/apk/release/app-release.apk` (~28 MB).
 
-*(Verified sideloaded and launched via USB ADB on Pixel 7 Pro `2B211FDH3009TG`.)*
+*(Verified sideloaded and launched via USB ADB on Pixel 7 Pro `2B211FDH3009TG`. Updated on branch `feat/android-updates` (`T7.27`) with full API compatibility and feature parity: self-service profile, overdue badges, authenticated photo gallery strip, sign-off comments, Ops Lead 3-tab `Jobs`/`Premises`/`Users` workspace with quick dispatch, checklist popup, searchable premises/users, inline password/link/delete editor, and `uploadJobPhoto` 401 refresh retry.)*
 
 ---
 

@@ -2,10 +2,14 @@ import type {
   ChecklistTemplateDto,
   CreateSiteOverrideRequest,
   CustomerDto,
+  EmployeeRecordDto,
   JobTypeDto,
+  SiteDispatchHintDto,
   SiteDto,
   SiteItemOverrideDto,
   SiteResolvedChecklistResponseDto,
+  SiteRoomDto,
+  SiteScheduleDto,
   UpdateCustomerRequest,
   UpdateSiteOverrideRequest,
   UpdateSiteRequest,
@@ -22,10 +26,22 @@ export function createOpsApi(request: MobileRequestFn) {
       return request('/api/v1/job-types', { includeLang: true });
     },
     listTemplates(): Promise<{ templates: ChecklistTemplateDto[] }> {
-      return request('/api/v1/templates');
+      return request('/api/v1/templates', { includeLang: true });
     },
     listSites(): Promise<{ sites: SiteDto[] }> {
       return request('/api/v1/sites');
+    },
+    listEmployeeRecords(): Promise<{ employees: EmployeeRecordDto[] }> {
+      return request('/api/v1/employee-records');
+    },
+    listSiteSchedules(): Promise<{ schedules: SiteScheduleDto[] }> {
+      return request('/api/v1/site-schedules');
+    },
+    listSiteDispatchHints(): Promise<{ hints: SiteDispatchHintDto[] }> {
+      return request('/api/v1/sites/dispatch-hints');
+    },
+    getSiteRooms(siteId: string): Promise<{ rooms: SiteRoomDto[] }> {
+      return request(`/api/v1/sites/${encodeURIComponent(siteId)}/rooms`);
     },
     updateCustomer(
       customerId: string,

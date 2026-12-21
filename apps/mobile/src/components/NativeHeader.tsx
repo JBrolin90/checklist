@@ -12,6 +12,7 @@ export interface NativeHeaderProps {
   role?: UserRole;
   roles?: readonly UserRole[];
   onRolePress?: (role: UserRole) => void;
+  onProfilePress?: () => void;
   onBack?: () => void;
   onLocaleChange: (next: SupportedLocale) => void;
   onSignOut?: () => void;
@@ -23,6 +24,7 @@ export function NativeHeader({
   role,
   roles,
   onRolePress,
+  onProfilePress,
   onBack,
   onLocaleChange,
   onSignOut,
@@ -105,6 +107,16 @@ export function NativeHeader({
         ) : null}
 
         <View style={styles.rightSlot}>
+          {onProfilePress ? (
+            <Pressable
+              onPress={onProfilePress}
+              accessibilityRole="button"
+              accessibilityLabel={t(locale, 'profile.myDetails')}
+              style={[styles.profilePill, { minHeight: tokens.minTouchTarget }]}
+            >
+              <Text style={styles.langText}>{t(locale, 'profile.myDetails')}</Text>
+            </Pressable>
+          ) : null}
           <Pressable
             onPress={cycleLocale}
             accessibilityRole="button"
@@ -185,6 +197,14 @@ const styles = StyleSheet.create({
     borderColor: colors.border.default,
     borderRadius: radii.full,
     paddingHorizontal: spacing[3],
+    justifyContent: 'center',
+  },
+  profilePill: {
+    backgroundColor: colors.accent.primaryMuted,
+    borderWidth: 1,
+    borderColor: colors.accent.primarySoft,
+    borderRadius: radii.full,
+    paddingHorizontal: spacing[2],
     justifyContent: 'center',
   },
   langText: {

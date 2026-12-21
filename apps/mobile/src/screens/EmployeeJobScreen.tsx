@@ -19,7 +19,8 @@ import { colors, radii, spacing, typography } from '@checklist/ui-design';
 import { GroupedChecklistItems } from '../components/GroupedChecklistItems';
 import { NotesSection } from '../components/NotesSection';
 import { PhotoCaptureModal } from '../components/PhotoCaptureModal';
-import { JobStatusBadge } from '../components/StatusBadge';
+import { PhotoGalleryStrip } from '../components/PhotoGalleryStrip';
+import { JobStatusBadge, OverdueBadge } from '../components/StatusBadge';
 import { usePlatformTheme } from '../hooks/usePlatformTheme';
 import type { MobileApiClient } from '../services/api-client';
 import {
@@ -29,6 +30,7 @@ import {
   type PhotoManifestEntry,
 } from '../services/photo-sandbox';
 import { subscribeJobEvents, type SseConnectionState } from '../services/sse-client';
+import { isJobOverdue } from '../services/types';
 
 export interface EmployeeJobScreenProps {
   api: MobileApiClient;
@@ -53,15 +55,20 @@ export function EmployeeJobScreen({
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [unsynced, setUnsynced] = useState<PhotoManifestEntry[]>([]);
   const [busyTime, setBusyTime] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const refreshJob = useCallback(async () => {
-    const [detail, pending] = await Promise.all([
-      api.getJobDetail(initialJob.id),
-      getUnsyncedPhotos(initialJob.id).catch(() => []),
-    ]);
-    setJob(detail.job);
-    setUnsynced(pending);
-  }, [api, initialJob.id]);
+    try {
+      const [detail, pending] = await Promise.all([
+        api.getJobDetail(initialJob.id),
+        getUnsyncedPhotos(initialJob.id).catch(() => []),
+      ]);
+      setJob(detail.job);
+      setUnsynced(pending);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t(locale, 'error.networkError'));
+    }
+  }, [api, initialJob.id, locale]);
 
   useEffect(() => {
     void refreshJob();
@@ -97,9 +104,12 @@ export function EmployeeJobScreen({
 
   const handleTimeAction = async (action: 'start' | 'stop') => {
     setBusyTime(true);
+    setError(null);
     try {
       await api.recordTimeAction(job.id, action, { source: 'manual_mobile' });
       await refreshJob();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t(locale, 'error.unknownError'));
     } finally {
       setBusyTime(false);
     }
@@ -107,11 +117,20 @@ export function EmployeeJobScreen({
 
   const handleToggleItem = async (item: JobChecklistItemDto) => {
     const nextCompleted = !item.isCompleted;
+    setError(null);
     setJob((prev) => ({
       ...prev,
       items: prev.items?.map((i) => (i.id === item.id ? { ...i, isCompleted: nextCompleted } : i)),
     }));
-    await api.toggleChecklistItem(job.id, item.id, nextCompleted);
+    try {
+      await api.toggleChecklistItem(job.id, item.id, nextCompleted);
+    } catch (err) {
+      setJob((prev) => ({
+        ...prev,
+        items: prev.items?.map((i) => (i.id === item.id ? { ...i, isCompleted: item.isCompleted } : i)),
+      }));
+      setError(err instanceof Error ? err.message : t(locale, 'error.unknownError'));
+    }
   };
 
   const handlePhotoCaptured = async (sourceUri: string) => {
@@ -132,66 +151,53 @@ export function EmployeeJobScreen({
   };
 
   return (
-    <ScrollView
-      style={styles.root}
-      contentContainerStyle={{
-        paddingHorizontal: tokens.screenHorizontalPadding,
-        paddingTop: spacing[4],
-        paddingBottom: Math.max(insets.bottom, spacing[6]),
-        gap: tokens.sectionGap,
-      }}
-    >
+    <ScrollView style={styles.root} contentContainerStyle={{ paddingHorizontal: tokens.screenHorizontalPadding, paddingTop: spacing[4], paddingBottom: Math.max(insets.bottom, spacing[6]), gap: tokens.sectionGap }}>
+      {error ? (
+        <View style={styles.errorBanner}><Text style={styles.errorText}>{error}</Text></View>
+      ) : null}
       {unsynced.length > 0 ? (
-        <View style={styles.warnBanner}>
-          <Text style={styles.warnText}>
-            {t(locale, 'employee.photoPendingWarning')} ({unsynced.length})
-          </Text>
-        </View>
+        <View style={styles.warnBanner}><Text style={styles.warnText}>{t(locale, 'employee.photoPendingWarning')} ({unsynced.length})</Text></View>
       ) : null}
 
       <View style={[styles.summaryCard, cardStyle]}>
         <View style={styles.rowBetween}>
-          <JobStatusBadge status={job.status} locale={locale} />
+          <View style={styles.badgeRow}>
+            <JobStatusBadge status={job.status} locale={locale} />
+            {isJobOverdue(job) ? <OverdueBadge locale={locale} /> : null}
+          </View>
           <Text style={styles.liveText}>
-            {sseState === 'connected'
-              ? t(locale, 'employee.peerLiveConnected')
-              : t(locale, 'employee.peerReconnecting')}
+            {sseState === 'connected' ? t(locale, 'employee.peerLiveConnected') : t(locale, 'employee.peerReconnecting')}
           </Text>
         </View>
+        <Text style={styles.dateHint}>{job.scheduledDate}{job.scheduledStartTime ? ` ${job.scheduledStartTime}` : ''}</Text>
+        {job.addons && job.addons.length > 0 ? (
+          <View style={styles.badgeRow}>
+            {job.addons.map((a) => (
+              <View key={a.id} style={styles.addonChip}>
+                <Text style={styles.addonText}>{a.translatedAddonName ?? a.addonName ?? a.addonCode ?? 'Add-on'} ×{a.quantity}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
         <View style={styles.timeActions}>
           <Pressable
             onPress={() => void handleTimeAction(activeTimeEntry ? 'stop' : 'start')}
             disabled={busyTime}
-            style={[
-              styles.timeBtn,
-              activeTimeEntry ? styles.stopBtn : styles.startBtn,
-              { minHeight: tokens.minTouchTarget },
-            ]}
+            style={[styles.timeBtn, activeTimeEntry ? styles.stopBtn : styles.startBtn, { minHeight: tokens.minTouchTarget }]}
           >
-            {busyTime ? (
-              <ActivityIndicator color={colors.text.inverse} />
-            ) : (
-              <Text style={styles.timeBtnText}>
-                {activeTimeEntry ? t(locale, 'employee.stopJob') : t(locale, 'employee.startJob')}
-              </Text>
+            {busyTime ? <ActivityIndicator color={colors.text.inverse} /> : (
+              <Text style={styles.timeBtnText}>{activeTimeEntry ? t(locale, 'employee.stopJob') : t(locale, 'employee.startJob')}</Text>
             )}
           </Pressable>
           <Pressable
-            onPress={() => {
-              setPhotoTarget(null);
-              setCameraOpen(true);
-            }}
+            onPress={() => { setPhotoTarget(null); setCameraOpen(true); }}
             style={[styles.photoBtn, { minHeight: tokens.minTouchTarget }]}
           >
-            <Text style={styles.photoBtnText}>
-              {uploadingPhoto ? t(locale, 'employee.photoUploading') : t(locale, 'employee.addPhoto')}
-            </Text>
+            <Text style={styles.photoBtnText}>{uploadingPhoto ? t(locale, 'employee.photoUploading') : t(locale, 'employee.addPhoto')}</Text>
           </Pressable>
         </View>
         <Text style={styles.immutableHint}>
-          {(job.estimatedMinutes ?? 0) > 0
-            ? `${t(locale, 'opsLead.estimatedTime')}: ${job.estimatedMinutes} min · `
-            : ''}
+          {(job.estimatedMinutes ?? 0) > 0 ? `${t(locale, 'opsLead.estimatedTime')}: ${job.estimatedMinutes} min · ` : ''}
           {t(locale, 'customer.exceptionPhotos')}: {job.photos?.length ?? 0} · {t(locale, 'employee.photoImmutableHint')}
         </Text>
       </View>
@@ -208,6 +214,8 @@ export function EmployeeJobScreen({
         }}
       />
 
+      <PhotoGalleryStrip api={api} photos={job.photos ?? []} locale={locale} />
+
       <NotesSection
         notes={job.notes ?? []}
         locale={locale}
@@ -215,13 +223,18 @@ export function EmployeeJobScreen({
         targetItemLabel={noteTarget?.translatedText ?? noteTarget?.sourceText ?? null}
         onClearTargetItem={() => setNoteTarget(null)}
         onSubmitNote={async (text) => {
-          await api.addJobNote(job.id, {
-            jobChecklistItemId: noteTarget?.id ?? null,
-            sourceLanguage: locale,
-            originalText: text,
-          });
-          setNoteTarget(null);
-          await refreshJob();
+          setError(null);
+          try {
+            await api.addJobNote(job.id, {
+              jobChecklistItemId: noteTarget?.id ?? null,
+              sourceLanguage: locale,
+              originalText: text,
+            });
+            setNoteTarget(null);
+            await refreshJob();
+          } catch (err) {
+            setError(err instanceof Error ? err.message : t(locale, 'error.unknownError'));
+          }
         }}
       />
 
@@ -237,33 +250,23 @@ export function EmployeeJobScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface.canvas },
-  warnBanner: {
-    backgroundColor: colors.status.warning.bg,
-    borderColor: colors.status.warning.border,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    padding: spacing[3],
-  },
+  errorBanner: { backgroundColor: colors.status.danger.bg, borderColor: colors.status.danger.border, borderWidth: 1, borderRadius: radii.md, padding: spacing[3] },
+  errorText: { color: colors.status.danger.fg, fontSize: typography.scale.sm.fontSize },
+  warnBanner: { backgroundColor: colors.status.warning.bg, borderColor: colors.status.warning.border, borderWidth: 1, borderRadius: radii.md, padding: spacing[3] },
   warnText: { color: colors.status.warning.fg, fontSize: typography.scale.sm.fontSize, fontWeight: typography.fontWeights.semibold },
   summaryCard: { padding: spacing[4], gap: spacing[3] },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: spacing[2] },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[1] },
+  dateHint: { fontSize: typography.scale.sm.fontSize, fontWeight: typography.fontWeights.semibold, color: colors.text.primary },
+  addonChip: { backgroundColor: colors.accent.primaryMuted, borderColor: colors.accent.primarySoft, borderWidth: 1, borderRadius: radii.full, paddingHorizontal: spacing[2], paddingVertical: 2 },
+  addonText: { fontSize: typography.scale.xs.fontSize, color: colors.accent.primary, fontWeight: typography.fontWeights.semibold },
   liveText: { fontSize: typography.scale.xs.fontSize, color: colors.text.muted },
   timeActions: { flexDirection: 'row', gap: spacing[2] },
   timeBtn: { flex: 1, borderRadius: radii.md, justifyContent: 'center', alignItems: 'center' },
   startBtn: { backgroundColor: colors.accent.primary },
   stopBtn: { backgroundColor: colors.status.warning.solid },
   timeBtnText: { color: colors.text.inverse, fontWeight: typography.fontWeights.bold, fontSize: typography.scale.sm.fontSize },
-  photoBtn: {
-    flex: 1,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.accent.primary,
-    backgroundColor: colors.accent.primaryMuted,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: spacing[2],
-  },
+  photoBtn: { flex: 1, borderRadius: radii.md, borderWidth: 1, borderColor: colors.accent.primary, backgroundColor: colors.accent.primaryMuted, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing[2] },
   photoBtnText: { color: colors.accent.primary, fontWeight: typography.fontWeights.semibold, fontSize: typography.scale.xs.fontSize },
   immutableHint: { fontSize: typography.scale.xs.fontSize, color: colors.text.muted },
-  list: { gap: spacing[2] },
 });

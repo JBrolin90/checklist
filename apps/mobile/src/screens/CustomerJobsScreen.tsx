@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,9 +14,11 @@ import { formatSekFromOre, t, type JobDto, type SupportedLocale } from '@checkli
 import { colors, radii, spacing, typography } from '@checklist/ui-design';
 import { GroupedChecklistItems } from '../components/GroupedChecklistItems';
 import { NotesSection } from '../components/NotesSection';
-import { JobStatusBadge } from '../components/StatusBadge';
+import { PhotoGalleryStrip } from '../components/PhotoGalleryStrip';
+import { JobStatusBadge, OverdueBadge } from '../components/StatusBadge';
 import { usePlatformTheme } from '../hooks/usePlatformTheme';
 import type { MobileApiClient } from '../services/api-client';
+import { isJobOverdue } from '../services/types';
 
 const POLL_INTERVAL_MS = 20_000;
 
@@ -29,6 +32,7 @@ export function CustomerJobsScreen({ api, locale }: CustomerJobsScreenProps) {
   const { tokens, cardStyle } = usePlatformTheme();
   const [jobs, setJobs] = useState<JobDto[]>([]);
   const [selectedJob, setSelectedJob] = useState<JobDto | null>(null);
+  const [signOffComment, setSignOffComment] = useState('');
   const [lastRefreshed, setLastRefreshed] = useState<string>('--:--');
   const [loading, setLoading] = useState(true);
   const [signingOff, setSigningOff] = useState(false);
@@ -56,6 +60,7 @@ export function CustomerJobsScreen({ api, locale }: CustomerJobsScreenProps) {
   const openJob = async (jobId: string) => {
     const detail = await api.getJobDetail(jobId);
     setSelectedJob(detail.job);
+    setSignOffComment('');
     setLastRefreshed(new Date().toLocaleTimeString());
   };
 
@@ -63,13 +68,20 @@ export function CustomerJobsScreen({ api, locale }: CustomerJobsScreenProps) {
     if (!selectedJob) return;
     setSigningOff(true);
     try {
-      const res = await api.signOffJob(selectedJob.id);
+      const res = await api.signOffJob(selectedJob.id, signOffComment.trim() || undefined);
       setSelectedJob(res.job);
+      setSignOffComment('');
       await loadData();
     } finally {
       setSigningOff(false);
     }
   };
+
+  const canSignOff =
+    selectedJob !== null &&
+    selectedJob.requiresSignoff &&
+    !selectedJob.signedOffAt &&
+    (selectedJob.status === 'awaiting_signoff' || selectedJob.status === 'in_progress');
 
   return (
     <ScrollView
@@ -105,8 +117,14 @@ export function CustomerJobsScreen({ api, locale }: CustomerJobsScreenProps) {
 
           <View style={[styles.card, cardStyle]}>
             <View style={styles.rowBetween}>
-              <Text style={styles.jobTitle}>{selectedJob.scheduledDate}</Text>
-              <JobStatusBadge status={selectedJob.status} locale={locale} />
+              <Text style={styles.jobTitle}>
+                {selectedJob.scheduledDate}
+                {selectedJob.scheduledStartTime ? ` ${selectedJob.scheduledStartTime}` : ''}
+              </Text>
+              <View style={styles.badgeRow}>
+                <JobStatusBadge status={selectedJob.status} locale={locale} />
+                {isJobOverdue(selectedJob) ? <OverdueBadge locale={locale} /> : null}
+              </View>
             </View>
             <Text style={styles.meta}>
               {(selectedJob.estimatedMinutes ?? 0) > 0
@@ -124,31 +142,37 @@ export function CustomerJobsScreen({ api, locale }: CustomerJobsScreenProps) {
               </Text>
             ) : null}
 
-            {selectedJob.requiresSignoff ? (
-              selectedJob.signedOffAt ? (
-                <Text style={styles.signedText}>
-                  {t(locale, 'customer.signedOffAt', {
-                    time: new Date(selectedJob.signedOffAt).toLocaleString(),
-                  })}
-                </Text>
-              ) : (
-                <View style={styles.signOffBox}>
-                  <Text style={styles.signOffHint}>{t(locale, 'customer.signOffConfirm')}</Text>
-                  <Pressable
-                    onPress={() => void handleSignOff()}
-                    disabled={signingOff}
-                    style={[styles.signOffBtn, { minHeight: tokens.minTouchTarget }]}
-                  >
-                    {signingOff ? (
-                      <ActivityIndicator color={colors.text.inverse} />
-                    ) : (
-                      <Text style={styles.signOffBtnText}>
-                        {t(locale, 'customer.signOffButton')}
-                      </Text>
-                    )}
-                  </Pressable>
-                </View>
-              )
+            {selectedJob.signedOffAt ? (
+              <Text style={styles.signedText}>
+                {t(locale, 'customer.signedOffAt', {
+                  time: new Date(selectedJob.signedOffAt).toLocaleString(),
+                })}
+              </Text>
+            ) : canSignOff ? (
+              <View style={styles.signOffBox}>
+                <Text style={styles.signOffHint}>{t(locale, 'customer.signOffConfirm')}</Text>
+                <TextInput
+                  value={signOffComment}
+                  onChangeText={setSignOffComment}
+                  placeholder={t(locale, 'customer.notes')}
+                  placeholderTextColor={colors.text.muted}
+                  multiline
+                  style={styles.commentInput}
+                />
+                <Pressable
+                  onPress={() => void handleSignOff()}
+                  disabled={signingOff}
+                  style={[styles.signOffBtn, { minHeight: tokens.minTouchTarget }]}
+                >
+                  {signingOff ? (
+                    <ActivityIndicator color={colors.text.inverse} />
+                  ) : (
+                    <Text style={styles.signOffBtnText}>
+                      {t(locale, 'customer.signOffButton')}
+                    </Text>
+                  )}
+                </Pressable>
+              </View>
             ) : null}
           </View>
 
@@ -158,6 +182,7 @@ export function CustomerJobsScreen({ api, locale }: CustomerJobsScreenProps) {
             editable={false}
           />
 
+          <PhotoGalleryStrip api={api} photos={selectedJob.photos ?? []} locale={locale} />
           <NotesSection notes={selectedJob.notes ?? []} locale={locale} editable={false} />
         </View>
       ) : jobs.length === 0 ? (
@@ -172,8 +197,14 @@ export function CustomerJobsScreen({ api, locale }: CustomerJobsScreenProps) {
             style={[styles.card, cardStyle, { minHeight: tokens.checklistRowMinHeight }]}
           >
             <View style={styles.rowBetween}>
-              <Text style={styles.jobTitle}>{job.scheduledDate}</Text>
-              <JobStatusBadge status={job.status} locale={locale} />
+              <Text style={styles.jobTitle}>
+                {job.scheduledDate}
+                {job.scheduledStartTime ? ` ${job.scheduledStartTime}` : ''}
+              </Text>
+              <View style={styles.badgeRow}>
+                <JobStatusBadge status={job.status} locale={locale} />
+                {isJobOverdue(job) ? <OverdueBadge locale={locale} /> : null}
+              </View>
             </View>
             <Text style={styles.meta}>
               Job #{job.id.slice(0, 8)}
@@ -197,19 +228,13 @@ const styles = StyleSheet.create({
   detailStack: { gap: spacing[3] },
   backLink: { justifyContent: 'center', alignSelf: 'flex-start' },
   card: { padding: spacing[4], gap: spacing[2] },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: spacing[2] },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[1] },
   jobTitle: { fontSize: typography.scale.md.fontSize, fontWeight: typography.fontWeights.bold, color: colors.text.primary },
   meta: { fontSize: typography.scale.sm.fontSize, color: colors.text.secondary },
-  signOffBox: {
-    marginTop: spacing[2],
-    padding: spacing[3],
-    borderRadius: radii.md,
-    backgroundColor: colors.status.awaiting_signoff.bg,
-    borderColor: colors.status.awaiting_signoff.border,
-    borderWidth: 1,
-    gap: spacing[2],
-  },
+  signOffBox: { marginTop: spacing[2], padding: spacing[3], borderRadius: radii.md, backgroundColor: colors.status.awaiting_signoff.bg, borderColor: colors.status.awaiting_signoff.border, borderWidth: 1, gap: spacing[2] },
   signOffHint: { color: colors.status.awaiting_signoff.fg, fontSize: typography.scale.sm.fontSize },
+  commentInput: { borderWidth: 1, borderColor: colors.border.default, borderRadius: radii.md, padding: spacing[2], backgroundColor: colors.surface.surface, color: colors.text.primary, fontSize: typography.scale.sm.fontSize },
   signOffBtn: { backgroundColor: colors.accent.primary, borderRadius: radii.md, justifyContent: 'center', alignItems: 'center' },
   signOffBtnText: { color: colors.text.inverse, fontWeight: typography.fontWeights.bold, fontSize: typography.scale.md.fontSize },
   signedText: { color: colors.status.completed.fg, fontSize: typography.scale.sm.fontSize, fontWeight: typography.fontWeights.semibold },

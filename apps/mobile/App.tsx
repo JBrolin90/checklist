@@ -5,6 +5,7 @@ import { t, userHasRole, type JobDto, type SupportedLocale } from '@checklist/sh
 import { colors, radii, spacing, typography } from '@checklist/ui-design';
 import { AuthScreen } from './src/components/AuthScreen';
 import { NativeHeader } from './src/components/NativeHeader';
+import { UserProfileModal } from './src/components/UserProfileModal';
 import { useLocale } from './src/hooks/useLocale';
 import { CustomerJobsScreen } from './src/screens/CustomerJobsScreen';
 import { EmployeeHomeScreen } from './src/screens/EmployeeHomeScreen';
@@ -20,6 +21,7 @@ function MobileAppShell() {
   const [serverUrl, setServerUrl] = useState(DEFAULT_API_BASE_URL);
   const [activeEmployeeJob, setActiveEmployeeJob] = useState<JobDto | null>(null);
   const [selectedScreen, setSelectedScreen] = useState<RoleScreenTarget | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
   const { locale, setLocale } = useLocale(user?.preferredLanguage);
 
   const api = useMemo(
@@ -158,6 +160,7 @@ function MobileAppShell() {
           setSelectedScreen(next);
           if (next !== 'employee') setActiveEmployeeJob(null);
         }}
+        onProfilePress={() => setProfileOpen(true)}
         onBack={activeEmployeeJob ? () => setActiveEmployeeJob(null) : undefined}
         onLocaleChange={handleLocaleChange}
         onSignOut={() => void handleSignOut()}
@@ -211,10 +214,19 @@ function MobileAppShell() {
         <OpsLeadScreen
           api={api}
           locale={locale}
+          currentUserId={user.id}
           allowSysAdmin={userHasRole(user, 'sys_admin')}
           onRolesUpdated={() => void refreshMe()}
         />
       )}
+      <UserProfileModal
+        visible={profileOpen}
+        api={api}
+        locale={locale}
+        onClose={() => setProfileOpen(false)}
+        onLocaleChange={handleLocaleChange}
+        onSaved={() => void refreshMe()}
+      />
     </View>
   );
 }

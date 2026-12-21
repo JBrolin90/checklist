@@ -11,10 +11,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t, type JobDto, type SupportedLocale } from '@checklist/shared';
 import { colors, radii, spacing, typography } from '@checklist/ui-design';
-import { JobStatusBadge } from '../components/StatusBadge';
+import { JobStatusBadge, OverdueBadge } from '../components/StatusBadge';
 import { usePlatformTheme } from '../hooks/usePlatformTheme';
 import type { MobileApiClient } from '../services/api-client';
 import { purgeExpiredSyncedPhotos } from '../services/photo-sandbox';
+import { isJobOverdue } from '../services/types';
 
 export interface EmployeeHomeScreenProps {
   api: MobileApiClient;
@@ -99,6 +100,7 @@ export function EmployeeHomeScreen({ api, locale, onSelectJob }: EmployeeHomeScr
         jobs.map((job) => {
           const total = job.items?.length ?? 0;
           const done = job.items?.filter((i) => i.isCompleted).length ?? 0;
+          const overdue = isJobOverdue(job);
           return (
             <Pressable
               key={job.id}
@@ -108,11 +110,16 @@ export function EmployeeHomeScreen({ api, locale, onSelectJob }: EmployeeHomeScr
               <View style={styles.jobHeader}>
                 <Text style={[styles.jobDate, { fontFamily: tokens.fontFamily }]}>
                   {job.scheduledDate}
+                  {job.scheduledStartTime ? ` ${job.scheduledStartTime}` : ''}
                 </Text>
-                <JobStatusBadge status={job.status} locale={locale} />
+                <View style={styles.badges}>
+                  <JobStatusBadge status={job.status} locale={locale} />
+                  {overdue ? <OverdueBadge locale={locale} /> : null}
+                </View>
               </View>
               <Text style={styles.jobMeta}>
                 Job #{job.id.slice(0, 8)} · {done}/{total}
+                {(job.estimatedMinutes ?? 0) > 0 ? ` · ${job.estimatedMinutes} min` : ''}
               </Text>
             </Pressable>
           );
@@ -141,7 +148,8 @@ const styles = StyleSheet.create({
   emptyCard: { padding: spacing[5], alignItems: 'center' },
   emptyText: { color: colors.text.muted, fontSize: typography.scale.md.fontSize },
   jobCard: { padding: spacing[4], gap: spacing[2] },
-  jobHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  jobHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: spacing[2] },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[1] },
   jobDate: { fontSize: typography.scale.md.fontSize, fontWeight: typography.fontWeights.bold, color: colors.text.primary },
   jobMeta: { fontSize: typography.scale.sm.fontSize, color: colors.text.secondary },
 });
