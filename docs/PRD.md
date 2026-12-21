@@ -192,7 +192,7 @@ stateDiagram-v2
 | **Operating Hours / Availability** | High availability **06:00–20:00**; overnight maintenance window **20:00–06:00** | 24/7 with rolling deploys |
 | **Live Update Latency** | Immediate push to peer employees (SSE); 15–30s refresh + manual refresh for O-L & Customer | Horizontal pub/sub adapter (Redis/PG LISTEN) |
 | **Security & Privacy** | TLS everywhere (DDNS + Caddy Let's Encrypt), fail-closed RBAC, OS Keychain/Keystore, sandboxed BYOD photos, `tenant_id` scoping; full GDPR suite deferred past V1 | PostgreSQL RLS, SSO/OIDC, immediate token revocation, full GDPR export/erasure |
-| **UI Look & Feel** | Platform-native iOS/Android UX via React Native (Expo); isolated design system (`packages/ui-design`) | White-label theming per SaaS tenant |
+| **UI Look & Feel** | Platform-native **iOS 27 SwiftUI + Liquid Glass** (`apps/ios`) and Android UX via React Native (Expo, `apps/mobile`); isolated design system (`packages/ui-design`) synced to native tokens | White-label theming per SaaS tenant |
 
 ---
 

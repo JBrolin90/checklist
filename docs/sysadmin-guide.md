@@ -379,6 +379,20 @@ su -s /bin/bash checklist -c "cd /opt/checklist && checklist-admin bootstrap-adm
 
 # Update deployment from dev workstation
 rsync -az --delete --exclude node_modules --exclude .git --exclude .env --exclude uploads --exclude dist --exclude .expo /home/joachim/lab/prj/checklist/ root@192.168.2.20:/opt/checklist/
+```
+
+---
+
+## Chapter 3: Client Assets & Native iOS 27 Build Preparation
+
+### Syncing Design Tokens & Localization for Native iOS (`apps/ios`)
+The native SwiftUI + Liquid Glass iOS 27 app (`apps/ios/ChecklistField.xcodeproj`, `com.checklist.field`) consumes design tokens from `@checklist/ui-design` and `en`/`sv`/`es` UI strings from `@checklist/shared` via an automated generator:
+
+```bash
+npm run build && npm run ios:sync
+```
+
+Whenever design tokens or translation bundles change, re-run `npm run ios:sync` to regenerate `apps/ios/ChecklistField/DesignSystem/GeneratedDesignTokens.swift` and `apps/ios/ChecklistField/Resources/Translations.json` before archiving in **Xcode 27** on macOS. See [apps/ios/README.md](../apps/ios/README.md) and [wiki/04-deployments/ios-deployment.md](../wiki/04-deployments/ios-deployment.md) for signing, simulator testing, and TestFlight distribution.
 ssh root@192.168.2.20 'chown -R checklist:checklist /opt/checklist && su -s /bin/bash checklist -c "cd /opt/checklist && npm ci --no-audit --no-fund && npm run build && checklist-admin migrate" && restorecon -Rv /opt/checklist/apps/web/dist && systemctl restart checklist-api caddy'
 ```
 

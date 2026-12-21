@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOTS = ['packages', 'apps'];
-const EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs']);
+const EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.swift']);
 const IGNORE_DIRS = new Set(['node_modules', 'dist', '.expo', 'coverage', '.git']);
 const WARN_LIMIT = 200;
 const HARD_LIMIT = 299;

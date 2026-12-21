@@ -86,7 +86,8 @@ checklist/
 ├── apps/
 │   ├── api/                 # Fastify HTTP + SSE server (thin composition root + route modules)
 │   ├── web/                 # React + Vite SPA (Employee, Customer, O-L, Sys Admin views)
-│   ├── mobile/              # React Native (Expo SDK 58) unified native iOS/Android app
+│   ├── mobile/              # React Native (Expo SDK 58) Android app (with legacy iOS fallback)
+│   ├── ios/                 # Native SwiftUI + Liquid Glass iOS 27 (SDK 27) app (ChecklistField)
 │   └── cli/                 # Sys Admin CLI (checklist-admin)
 ├── packages/
 │   ├── shared/              # Pure domain types, Zod schemas, OpenAPI DTOs, i18n bundles, JIT resolver
@@ -462,10 +463,15 @@ sequenceDiagram
 
 ### 7.2 UI Design System & Cross-Platform Strategy
 - **`packages/ui-design`:** Owned by the **UI Designer** role. Defines color palette, semantic status colors (pending/done/warning/error), spacing scale, typography tokens, layout blueprints, and accessibility contrast rules—versioned and testable in isolation. Zero hardcoded `#hex` literals in client apps.
-- **Mobile (`apps/mobile` — React Native / Expo SDK 58):**
+- **Mobile (`apps/mobile` — React Native / Expo SDK 58, Android + legacy iOS fallback):**
   - Single multi-role app (`resolveAvailableScreens(user.roles)`) displaying tappable role pills in `NativeHeader`, a workspace switcher bar when a user holds multiple workspaces (`ops_lead`, `employee`, `customer`), live self-role refresh via `api.me()` on updates, section-grouped checklists (`GroupedChecklistItems`), `CustomerChecklistCard` for selecting/customizing customer & site base checklists, and `RoleSelector` / `InviteUserCard` / `UsersRolesListCard` in Ops Lead view.
   - Uses native navigation headers/tabs (`react-native-screens` + `react-native-safe-area-context`) for authentic iOS and Android platform look & feel.
   - Local sandbox photo manager (`expo-camera` + `expo-image-manipulator` JPEG compression + `expo-file-system` private dir + startup/daily cleanup deleting **only server-confirmed synced** files older than 48h).
+- **Native iOS (`apps/ios` — SwiftUI + Liquid Glass, iOS 27 / SDK 27, Swift 6.0):**
+  - Zero-dependency Xcode 27 project (`ChecklistField.xcodeproj` using `objectVersion = 77` + `PBXFileSystemSynchronizedRootGroup`, plus reproducible `project.yml` XcodeGen manifest) targeting **`IPHONEOS_DEPLOYMENT_TARGET = 27.0`** (`SDKROOT = iphoneos`, `com.checklist.field`, no `UIDesignRequiresCompatibility`).
+  - **Single Source of Truth Asset Sync (`npm run ios:sync`):** `scripts/sync-ios-assets.mjs` generates `DesignSystem/GeneratedDesignTokens.swift` from `@checklist/ui-design` (with Light/Dark adaptive wrappers) and `Resources/Translations.json` (`en`/`sv`/`es`) from `@checklist/shared`. Hand-written `.swift` files are strictly forbidden from containing `#hex` or `Color(red:` literals.
+  - **Liquid Glass Chrome:** Uses native `TabView` with `.tabBarMinimizeBehavior(.onScrollDown)`, `NavigationStack` bars, `GlassEffectContainer`, `.glassEffect(...)`, `.buttonStyle(.glass)`, and `.buttonStyle(.glassProminent)` on functional/navigation layers while keeping checklist cards on high-contrast adaptive surfaces.
+  - **Security & Field Execution:** Tokens stored strictly in iOS Keychain (`Security.framework`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`); `actor APIClient` with single-flight refresh rotation; `actor SSEClient` streaming `GET /api/v1/jobs/:jobId/events` via `URLSession.bytes(for:)`; `AVFoundation` camera capturing compressed JPEGs (`maxWidth 1600`, quality `0.72`) straight into private `Application Support/checklist_photos/` (excluded from backup, zero `PHPhotoLibrary` access) with 48-hour purge of server-confirmed synced files only.
 - **Web (`apps/web` — React + Vite SPA):**
   - Role-aware layouts for Employee, Customer, Operation Lead, and Sys Admin with clickable top-left header role tabs (`role="tablist"` / `cl-role-chip`) when holding multiple roles, automatic `refreshUser()` (`GET /api/v1/auth/me`) after self-role updates, `RoleSelector` chip widgets on both Sys Admin (`SysAdminUsersCard`) and Ops Lead (`UsersInvitePanel`) user forms, plus Operation Lead LLM document import (`TemplateImportCard`), multi-job-type association editor (`TemplateListEditorCard`), customer/site base-checklist customizer (`SiteChecklistCustomizer`), and section-grouped checklists (`ChecklistSectionList`).
   - Visible **"Last refreshed"** timestamp + 15–30s auto-refresh + manual refresh button on tracking views.

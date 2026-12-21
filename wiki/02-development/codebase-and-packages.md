@@ -32,6 +32,7 @@ flowchart LR
     API["apps/api"]
     Web["apps/web"]
     Mobile["apps/mobile"]
+    iOS["apps/ios (SwiftUI)"]
     CLI["apps/cli"]
 
     DB --> Shared
@@ -55,6 +56,8 @@ flowchart LR
     Web --> UIDesign
     Mobile --> Shared
     Mobile --> UIDesign
+    iOS -. "ios:sync" .-> Shared
+    iOS -. "ios:sync" .-> UIDesign
     CLI --> Shared
     CLI --> DB
     CLI --> LLM
@@ -84,14 +87,15 @@ flowchart LR
 |---|---|---|
 | `@checklist/api` | `apps/api/` | Fastify 5 modular monolith, fail-closed auth, SSE hub, OpenAPI 3.1 (`/openapi.json`), `pino` redaction |
 | `@checklist/web` | `apps/web/` | React 19.3 + Vite 6 SPA (Employee, Customer, Operation Lead, Sys Admin) |
-| `@checklist/mobile` | `apps/mobile/` | Expo SDK 58 (React Native 0.88) unified native iOS & Android app (`com.checklist.field`) |
+| `@checklist/mobile` | `apps/mobile/` | Expo SDK 58 (React Native 0.88) Android app (`com.checklist.field`) + legacy iOS fallback |
+| `ChecklistField` | `apps/ios/` | Native SwiftUI + Liquid Glass iOS 27 (SDK 27, Swift 6.0) app synced via `npm run ios:sync` |
 | `@checklist/cli` | `apps/cli/` | `checklist-admin` CLI (`commander`) for local DB lifecycle & remote Admin API operations |
 
 ---
 
 ## 3. Code Quality & AI Agent Ownership
 
-- **File Size Limit:** Every source file targets **~200 lines** and is strictly capped at **299 lines** via ESLint `max-lines` ([eslint.config.mjs](../../eslint.config.mjs)) and [check-file-lines.mjs](../../scripts/check-file-lines.mjs). Zero `any` is allowed.
+- **File Size Limit:** Every source file (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.swift`) targets **~200 lines** and is strictly capped at **299 lines** via ESLint `max-lines` ([eslint.config.mjs](../../eslint.config.mjs)) and [check-file-lines.mjs](../../scripts/check-file-lines.mjs). Zero `any` is allowed.
 - **Role Separation:**
   - **Principal Architect:** `docs/*`, `wiki/*`, `packages/shared`
   - **UI Designer:** `packages/ui-design` (isolated from API/business logic)

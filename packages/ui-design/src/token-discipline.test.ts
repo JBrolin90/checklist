@@ -39,4 +39,32 @@ describe('@checklist/ui-design token discipline', () => {
 
     expect(violations).toEqual([]);
   });
+
+  it('forbids hardcoded hex or Color(red:) literals in hand-written SwiftUI files', () => {
+    const swiftRoot = path.join(REPO_ROOT, 'apps', 'ios', 'ChecklistField');
+    const colorRedRe = /Color\s*\(\s*red\s*:/g;
+    const violations: string[] = [];
+
+    const walkSwift = (dir: string) => {
+      if (!fs.existsSync(dir)) return;
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walkSwift(full);
+        else if (entry.name.endsWith('.swift') && entry.name !== 'GeneratedDesignTokens.swift') {
+          const content = fs.readFileSync(full, 'utf8');
+          const matches = [
+            ...(content.match(HEX_COLOR_RE) ?? []),
+            ...(content.match(colorRedRe) ?? []),
+          ];
+          if (matches.length > 0) {
+            violations.push(`${path.relative(REPO_ROOT, fileLabel(full))}: ${matches.join(', ')}`);
+          }
+        }
+      }
+    };
+    const fileLabel = (p: string) => p;
+    walkSwift(swiftRoot);
+
+    expect(violations).toEqual([]);
+  });
 });
